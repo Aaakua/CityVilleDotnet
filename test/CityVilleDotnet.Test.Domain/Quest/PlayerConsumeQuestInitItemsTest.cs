@@ -152,4 +152,32 @@ public class PlayerConsumeQuestInitItemsTest
 
         quest.Progress.Should().Equal(0, 1);
     }
+
+    [Fact]
+    public void Player_ConsumeQuestInitItems_OnlyConsumesRemainingRequirement()
+    {
+        var faker = new Faker();
+        var player = faker.Player();
+        var quest = faker.Quest(name: QuestName, length: 2);
+        quest.Progress[0] = 4;
+        player.Quests.Add(quest);
+        player.InventoryItems.Add(faker.InventoryItem(itemName: "test_pamphlet", amount: 10));
+
+        player.ConsumeQuestInitItems();
+
+        quest.Progress[0].Should().Be(5);
+        player.CountInventoryItem("test_pamphlet").Should().Be(9);
+    }
+
+    [Fact]
+    public void Quest_MissingTaskCounters_IsNotCompleted()
+    {
+        var faker = new Faker();
+        var quest = faker.Quest(name: QuestName, length: 0);
+        quest.IsCompleted().Should().BeFalse();
+        quest.EnsureTaskCount(2);
+        quest.Progress.Should().Equal(0, 0);
+        quest.Purchased.Should().Equal(0, 0);
+        quest.IsCompleted().Should().BeFalse();
+    }
 }
