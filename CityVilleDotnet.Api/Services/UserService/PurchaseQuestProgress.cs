@@ -29,7 +29,18 @@ public class PurchaseQuestProgress(CityVilleDbContext context, ILogger<PurchaseQ
 
         if (questItem is null) throw new Exception("Quest settings not found");
 
-        var task = questItem.Tasks.Tasks[request.TaskIndex];
+        var tasks = questItem.Tasks.Tasks;
+        if (request.TaskIndex < 0 || request.TaskIndex >= tasks.Count)
+            return new CityVilleResponse().Error(GameErrorType.InvalidData);
+
+        var task = tasks[request.TaskIndex];
+        if (!int.TryParse(task.Total, out var required) || required < 0)
+            return new CityVilleResponse().Error(GameErrorType.InvalidData);
+
+        currentQuest.EnsureTaskCount(tasks.Count);
+        if ((long)currentQuest.Progress[request.TaskIndex] + currentQuest.Purchased[request.TaskIndex] >= required)
+            return new CityVilleResponse();
+
         var cashCost = task.CashCost ?? 0;
 
         if (cashCost > 0)
@@ -59,5 +70,6 @@ public class PurchaseQuestProgressValidator : AbstractValidator<PurchaseQuestPro
     public PurchaseQuestProgressValidator()
     {
         RuleFor(x => x.QuestName).NotEmpty().MaximumLength(64);
+        RuleFor(x => x.TaskIndex).GreaterThanOrEqualTo(0);
     }
 }
