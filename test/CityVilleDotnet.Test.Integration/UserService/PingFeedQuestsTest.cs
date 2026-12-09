@@ -205,4 +205,29 @@ public class PingFeedQuestsTest(DatabaseFixture fixture) : IntegrationTest(fixtu
         quest.QuestType.Should().Be(QuestType.Completed);
         quest.Progress.Should().Equal(12, 5, 1);
     }
+
+    [Fact]
+    public async Task PingFeedQuests_LegacyDuplicate_DoesNotGrantRewardAgain()
+    {
+        var user = Faker.Player();
+        var completed = Faker.Quest(name: QuestName, length: 2, questType: QuestType.Completed);
+        var duplicate = Faker.Quest(name: QuestName, length: 2);
+        duplicate.Progress = [5, 5];
+        user.Quests.AddRange([completed, duplicate]);
+        var ct = TestContext.Current.CancellationToken;
+        await Context.AddAsync(user, ct);
+        await Context.SaveChangesAsync(ct);
+        var xp = user.Xp;
+        Context.ChangeTracker.Clear();
+
+        var handler = new PingFeedQuests(Context);
+        await handler.HandlePacket([], user.Id, ct);
+        Context.ChangeTracker.Clear();
+        await handler.HandlePacket([], user.Id, ct);
+        Context.ChangeTracker.Clear();
+
+        var saved = await Context.Set<Player>().Include(x => x.Quests).FirstAsync(x => x.Id == user.Id, ct);
+        saved.Xp.Should().Be(xp);
+        saved.Quests.Where(x => x.Name == QuestName).Should().OnlyContain(x => x.QuestType == QuestType.Completed);
+    }
 }
