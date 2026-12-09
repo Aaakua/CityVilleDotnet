@@ -542,13 +542,23 @@ public partial class Player
     {
         var newQuests = new List<Quest>();
         var knownNames = Quests.Select(q => q.Name).ToHashSet(StringComparer.Ordinal);
+        var completedNames = Quests.Where(q => q.QuestType == QuestType.Completed)
+            .Select(q => q.Name).ToHashSet(StringComparer.Ordinal);
         var consumedItems = new List<InventoryItem>();
 
-        foreach (var item in Quests.Where(x => x.QuestType == QuestType.Active))
+        foreach (var item in Quests.Where(x => x.QuestType == QuestType.Active).ToList())
         {
+            // Older saves can contain duplicate quest rows. Never grant their rewards twice.
+            if (completedNames.Contains(item.Name))
+            {
+                item.QuestType = QuestType.Completed;
+                continue;
+            }
+
             if (item.IsCompleted())
             {
                 item.QuestType = QuestType.Completed;
+                completedNames.Add(item.Name);
                 item.ClaimRewards(this);
                 consumedItems.AddRange(ConsumeQuestItems(item.Name));
 
