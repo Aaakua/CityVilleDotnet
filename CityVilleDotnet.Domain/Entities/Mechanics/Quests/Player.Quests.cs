@@ -246,6 +246,14 @@ public partial class Player
                     continue;
                 }
 
+                // Quest prerequisites depend on quest history, not on loaded world objects.
+                if (actionTask == "isQuestCompleted")
+                {
+                    if (Quests.Any(q => q.Name == task.Type && q.QuestType == QuestType.Completed))
+                        quest.Progress[index] = Math.Max(quest.Progress[index], 1);
+                    continue;
+                }
+
                 // Here we can check global values like counting population or buildings
 
                 if (!IsWorldLoaded() || task.Type is null) continue;
@@ -328,9 +336,7 @@ public partial class Player
 
                         quest.Progress[index] = value;
                         continue;
-                    case "isQuestCompleted":
-                        quest.Progress[index] = Quests.Any(q => q.Name == task.Type && q.QuestType == QuestType.Completed) ? 1 : 0;
-                        continue;
+
                     case "countPlayerMapExpansions":
                         quest.Progress[index] = ExpansionsPurchased;
                         continue;
