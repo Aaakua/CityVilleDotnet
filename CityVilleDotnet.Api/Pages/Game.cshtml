@@ -286,6 +286,6 @@
 		deviceFontRenderer: "canvas",
 		maxExecutionDuration: 360,
 		quality: cvTouch ? "low" : "high",
-		preferredRenderer: cvIos ? "wgpu-webgl" : null
+		preferredRenderer: (cvIos || new URLSearchParams(window.location.search).get("renderer") === "webgl") ? "wgpu-webgl" : null
 	};
 </script>
