@@ -125,7 +125,8 @@ public class FallbackAssetMiddleware(
     {
         context.Response.StatusCode = 200;
         context.Response.ContentType = contentType;
-        context.Response.Headers.CacheControl = "private, max-age=2592000"; // 1 month
-        context.Response.Headers.Expires = DateTime.UtcNow.AddMonths(1).ToString("R");
+        // A fallback is not the requested asset. Retry after assets are restored.
+        context.Response.Headers.CacheControl = "no-store";
+        context.Response.Headers.Remove("Expires");
     }
 }
