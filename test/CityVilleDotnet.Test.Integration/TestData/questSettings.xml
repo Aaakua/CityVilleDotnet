@@ -379,4 +379,10 @@
             <questRewards xp="5"/>
         </resourceModifiers>
     </quest>
+
+    <quest name="qm_test_dependency" delay="1" visible="true" spawns_from="_manual">
+        <tasks>
+            <task action="isQuestCompleted" type="qm_test_quest" total="1"/>
+        </tasks>
+    </quest>
 </quests>
