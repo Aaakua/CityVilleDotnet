@@ -111,4 +111,42 @@ public class PurchaseQuestProgressTest(DatabaseFixture fixture) : IntegrationTes
 
         result.ShouldHaveValidationErrorFor(x => x.QuestName);
     }
+
+    [Fact]
+    public async Task PurchaseQuestProgress_RepeatedPurchase_DoesNotChargeTwice()
+    {
+        var user = Faker.Player();
+        user.Quests.Add(Faker.Quest(name: QuestName, length: 3));
+        user.SetCash(100);
+        var ct = TestContext.Current.CancellationToken;
+        await Context.AddAsync(user, ct);
+        await Context.SaveChangesAsync(ct);
+        var handler = new PurchaseQuestProgress(Context, NullLogger<PurchaseQuestProgress>.Instance);
+        var request = new PurchaseQuestProgressRequest { QuestName = QuestName, TaskIndex = 2 };
+
+        await handler.HandlePacket(request, user.Id, ct);
+        var response = await handler.HandlePacket(request, user.Id, ct);
+
+        response["errorType"].Should().Be(0);
+        user.Cash.Should().Be(50);
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(3)]
+    public async Task PurchaseQuestProgress_InvalidIndex_DoesNotCharge(int index)
+    {
+        var user = Faker.Player();
+        user.Quests.Add(Faker.Quest(name: QuestName, length: 3));
+        user.SetCash(100);
+        var ct = TestContext.Current.CancellationToken;
+        await Context.AddAsync(user, ct);
+        await Context.SaveChangesAsync(ct);
+
+        var response = await new PurchaseQuestProgress(Context, NullLogger<PurchaseQuestProgress>.Instance)
+            .HandlePacket(new PurchaseQuestProgressRequest { QuestName = QuestName, TaskIndex = index }, user.Id, ct);
+
+        response["errorType"].Should().Be((int)GameErrorType.InvalidData);
+        user.Cash.Should().Be(100);
+    }
 }
