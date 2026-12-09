@@ -18,7 +18,7 @@ public class HandleQuestProgress(CityVilleDbContext context) : AmfService<Handle
 
         var player = await context.Set<Player>()
             .AsSplitQuery()
-            .Include(x => x.Quests.Where(q => q.QuestType == QuestType.Active))
+            .Include(x => x.Quests)
             .FirstOrDefaultAsync(x => x.Id == playerId, cancellationToken);
 
         if (player is null) throw new Exception("Can't to find user with UserId");
