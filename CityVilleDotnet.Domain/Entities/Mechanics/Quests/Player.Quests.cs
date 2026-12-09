@@ -608,9 +608,12 @@ public partial class Player
     public List<InventoryItem> ConsumeQuestInitItems()
     {
         var removed = new List<InventoryItem>();
+        var completedNames = Quests.Where(q => q.QuestType == QuestType.Completed)
+            .Select(q => q.Name).ToHashSet(StringComparer.Ordinal);
 
         foreach (var quest in Quests.Where(x => x.QuestType == QuestType.Active))
         {
+            if (completedNames.Contains(quest.Name)) continue;
             var tasks = QuestSettingsManager.Instance.GetItem(quest.Name)?.Tasks.Tasks;
             if (tasks is null) continue;
             quest.EnsureTaskCount(tasks.Count);
