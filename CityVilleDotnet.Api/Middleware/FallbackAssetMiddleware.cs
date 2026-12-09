@@ -36,6 +36,15 @@ public class FallbackAssetMiddleware(
 
             if (contentType != null)
             {
+                // Linux is case-sensitive; historical asset archives sometimes are not.
+                var recoveredFile = FindCaseInsensitiveAsset(env.WebRootPath, requestPath);
+                if (recoveredFile is not null)
+                {
+                    logger.LogDebug("Recovered asset with different casing: {RequestPath}", logPath);
+                    await SendFallbackAsync(context, recoveredFile, contentType);
+                    return;
+                }
+
                 var fallbackFile = GetConfiguredFallback(requestPath, logPath);
 
                 if (fallbackFile is not null)
@@ -82,6 +91,44 @@ public class FallbackAssetMiddleware(
                 }
             }
         }
+    }
+
+    internal static string? FindCaseInsensitiveAsset(string webRoot, string requestPath)
+    {
+        var parts = requestPath.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length < 2 || !parts[0].Equals("assets", StringComparison.OrdinalIgnoreCase) ||
+            parts.Any(p => p is "." or ".." || p.Contains('\\') || p.Contains(':') || p.Contains('\0')))
+            return null;
+
+        try
+        {
+            var current = Path.GetFullPath(webRoot);
+            foreach (var part in parts)
+            {
+                if (!Directory.Exists(current)) return null;
+                var exact = Path.Combine(current, part);
+                if (File.Exists(exact) || Directory.Exists(exact))
+                {
+                    current = exact;
+                }
+                else
+                {
+                    var matches = Directory.EnumerateFileSystemEntries(current)
+                        .Where(p => string.Equals(Path.GetFileName(p), part, StringComparison.OrdinalIgnoreCase))
+                        .Take(2).ToArray();
+                    if (matches.Length != 1) return null;
+                    current = matches[0];
+                }
+
+                // Do not follow symbolic links outside the asset tree.
+                if ((File.GetAttributes(current) & FileAttributes.ReparsePoint) != 0) return null;
+            }
+
+            return File.Exists(current) ? current : null;
+        }
+        catch (IOException) { return null; }
+        catch (UnauthorizedAccessException) { return null; }
+        catch (ArgumentException) { return null; }
     }
 
     private string? GetConfiguredFallback(string requestPath, string logPath)
