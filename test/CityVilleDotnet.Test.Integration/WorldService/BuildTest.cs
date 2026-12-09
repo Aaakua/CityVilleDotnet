@@ -160,4 +160,24 @@ public class BuildTest(DatabaseFixture fixture) : IntegrationTest(fixture)
         (await act.Should().ThrowAsync<DomainException>()).Which.Reason.Should().Be(GameErrorType.ForceReload);
         site.Stage.Should().Be(0);
     }
+
+    [Fact]
+    public async Task Build_AlreadyAtGate_DoesNotChargeOrAdvanceAgain()
+    {
+        var site = CreateConstructionSite();
+        site.AddConstructionStage();
+        site.AddConstructionStage();
+        var player = Faker.Player(world: Faker.World(objects: [site]));
+        var ct = TestContext.Current.CancellationToken;
+        await Context.AddAsync(player, ct);
+        await Context.SaveChangesAsync(ct);
+        var energy = player.Energy;
+
+        var response = await new Build(Context).HandlePacket(CreateBuildRequest(site.WorldFlatId), player.Id, ct);
+
+        response["errorType"].Should().Be(0);
+        player.Energy.Should().Be(energy);
+        site.Stage.Should().Be(2);
+        site.CurrentState.Should().Be(ConstructionState.AtGate);
+    }
 }
