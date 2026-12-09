@@ -1,0 +1,22 @@
+@page
+@model CityVilleDotnet.Api.Pages.CityLiteModel
+@{
+    Layout = "Shared/_GameLayout";
+}
+<div class="card border-0 shadow-sm">
+    <div class="card-body">
+        <h4>CityLite — vista sin Flash / Flash-free preview</h4>
+        <p class="text-muted">Mapa de diagnóstico de la ciudad principal. Solo lectura / Main city diagnostic map, read-only.</p>
+        <p>Monedas / Coins: @Model.Gold · Cash: @Model.Cash · Energy: @Model.Energy</p>
+        <div class="mb-2">
+            <a asp-page="/Game" class="btn btn-primary btn-sm">Versión clásica / Classic</a>
+            <button id="cvLiteZoomIn" class="btn btn-outline-secondary btn-sm" type="button">+</button>
+            <button id="cvLiteZoomOut" class="btn btn-outline-secondary btn-sm" type="button">−</button>
+            <button id="cvLiteCenter" class="btn btn-outline-secondary btn-sm" type="button">Centrar / Fit</button>
+        </div>
+        <canvas id="cvLiteMap" width="960" height="560" style="width:100%;height:auto;background:#dcebd4;touch-action:none" aria-label="City map"></canvas>
+        <p id="cvLiteInfo" class="mt-2" aria-live="polite">Selecciona un objeto / Select an object.</p>
+    </div>
+</div>
+<script id="cvLiteData" type="application/json">@Json.Serialize(Model.Markers)</script>
+<script src="~/cv-lite.js" defer></script>
