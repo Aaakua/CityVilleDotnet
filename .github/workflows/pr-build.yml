@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - '2012'
+      - validation-2012-asset-recovery
   pull_request:
     branches:
       - main
