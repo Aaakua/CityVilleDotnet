@@ -125,3 +125,7 @@ Protección de lectura de atlas opcionales y geometría de múltiples variantes.
 Integridad de construcción y mejoras: dos regresiones aprobadas; integradas en ambas ramas.
 
 Validación CV-021/CV-022: 911/911 en ambos candidatos, 0 fallidas/omitidas, 14 warnings conocidos. [CVPRIV](https://github.com/Aaakua/CVPRIV/actions/runs/48607213748) / [CityVilleDotnet](https://github.com/Aaakua/CityVilleDotnet/actions/runs/48607352579). Integrados 2026-12-10; prueba en cliente real pendiente.
+
+### Candidato CV-023
+
+Protección de almacenamiento: conservar entradas que no pueden restaurarse inequívocamente. Place no consume StorageType; PlaceFromStorage necesita un contrato separado para apilables. Player.AddItem agrupa por nombre y storageKey aunque exista StoredObject; investigar sin migrar datos. Clone tampoco conserva todos los atributos. CI pendiente.

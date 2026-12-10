@@ -187,3 +187,7 @@ El backend valida firma PNG e IHDR completo antes de adoptar un atlas opcional; 
 Build rechaza construcción con etapas completas antes de gastar energía o avanzar contador. Finish conserva su contrato. Las mejoras múltiples comprueban unicidad de identidad persistida tras resolver IDs de cliente y antes de cobrar. La regla de cobro por lote sigue intacta. 911/911 aprobadas antes de integrar.
 
 Validación CV-021/CV-022: 911/911 en ambos candidatos, 0 fallidas/omitidas, 14 warnings conocidos. [CVPRIV](https://github.com/Aaakua/CVPRIV/actions/runs/48607213748) / [CityVilleDotnet](https://github.com/Aaakua/CityVilleDotnet/actions/runs/48607352579). Integrados 2026-12-10; prueba en cliente real pendiente.
+
+## 14. Almacenamiento: riesgo de pérdida y contrato pendiente (CV-023)
+
+Observado: SendToStorage distingue IsStackable y no conserva objeto para esas clases. PlaceFromStorage retira inventario y solo crea objeto si existe StoredObject. Player.AddItem agrupa por nombre y StorageType, incluso con StoredObject; Clone copia campos básicos y reinicia tiempos, no todos los estados. Place usa inventario sin StorageType. Requisito: conservar unidades, estado e identidad; nunca consumir sin colocar. Candidato de protección rechaza entradas sin objeto o cantidad distinta de uno antes de mutar; no es implementación completa de apilables. Investigar firmas reales, datos y migración antes de cambiar restauración de objetos. Tres regresiones pendientes.

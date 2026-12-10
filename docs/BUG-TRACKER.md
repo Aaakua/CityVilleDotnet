@@ -28,6 +28,8 @@ Actualizado 2026-12-10. Estados: investigación, candidato, CI aprobado, integra
 | CV-021 | Alta | Build acepta otra etapa tras alcanzar AtGate | Integrado: rechazo antes de gastar energía; 911/911 CI |
 | CV-022 | Alta | IDs temporal y permanente pueden resolver al mismo edificio en mejoras múltiples | Integrado: identidad persistida antes de cobrar; 911/911 CI |
 
+| CV-023 | Alta | PlaceFromStorage consume unidad sin StoredObject o clona repetidamente una entrada agrupada | Candidato: preservar inventario y mundo ante entrada sin objeto o cantidad distinta de uno; 3 casos CI pendientes. Restauración de apilables y entradas históricas requiere contrato SWF |
+
 ## Registro de validación
 
 - 883/883 inicial; 890/890 iconos; 895/895 orientaciones; 902/902 iconos de cadenas.

@@ -1,6 +1,7 @@
 ﻿using CityVilleDotnet.Api.Common.Amf;
 using CityVilleDotnet.Api.Services.WorldService.Common;
 using CityVilleDotnet.Domain.Entities;
+using CityVilleDotnet.Common.Enums;
 using CityVilleDotnet.Persistence;
 using FluentValidation;
 using FluorineFx;
@@ -28,6 +29,11 @@ public class PlaceFromStorage(CityVilleDbContext context) : AmfService<PlaceFrom
         var item = player.InventoryItems.FirstOrDefault(x => x.StorageType == storageRequest.Key && x.Name == request.Building.ItemName);
 
         if (item is null) throw new Exception("Item can't be found from inventory");
+
+        // Never consume an inventory unit when this transaction cannot place an object.
+        // Stackable recreation and legacy merged rows require a verified client contract.
+        if (item.StoredObject is null || item.Amount != 1)
+            return new CityVilleResponse().Error(GameErrorType.InvalidState);
 
         var inventoryItem = player.RemoveItem(request.Building.ItemName, 1, storageRequest.Key);
         var world = player.GetWorld();

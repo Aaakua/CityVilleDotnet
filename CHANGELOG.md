@@ -28,3 +28,7 @@ Los cambios integrados se distinguen de candidatos. Mantener créditos, GPL-3.0 
 Rechazar Build tras completar etapas y alias duplicados en mejoras múltiples antes de mutar. Dos regresiones nuevas, 911/911 aprobadas antes de integrar. Sin cambios en coste de lote.
 
 Validación CV-021/CV-022: 911/911 en ambos candidatos, 0 fallidas/omitidas, 14 warnings conocidos. [CVPRIV](https://github.com/Aaakua/CVPRIV/actions/runs/48607213748) / [CityVilleDotnet](https://github.com/Aaakua/CityVilleDotnet/actions/runs/48607352579). Integrados 2026-12-10; prueba en cliente real pendiente.
+
+## Candidato — CV-023 (no integrado)
+
+Protección contra pérdida de inventario en PlaceFromStorage: rechazar antes de consumir cuando no existe objeto persistido o la cantidad no es uno. Tres regresiones, objetivo 914. No recupera aún apilables ni migra datos históricos.
