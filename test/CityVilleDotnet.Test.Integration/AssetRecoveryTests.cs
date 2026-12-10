@@ -37,6 +37,31 @@ public sealed class AssetRecoveryTests : IDisposable
         AssertIcon(response, 64);
     }
 
+    [Theory]
+    [InlineData("mixed_tree", 1)]
+    [InlineData("mixed_tree", 2)]
+    [InlineData("mixed_tree", 3)]
+    [InlineData("panda_balloon", 1)]
+    [InlineData("panda_balloon", 2)]
+    [InlineData("panda_balloon", 3)]
+    public async Task OriginalQuestChain_UsesSurvivingStageZeroIcon(string family, int stage)
+    {
+        WriteIcon($"assets/missions/{family}0_icon.png", 64);
+        var response = await Request($"/assets/missions/{family}{stage}_icon.png");
+        Assert.Equal(200, response.StatusCode);
+        Assert.Equal("same-item-thumbnail", response.Headers["X-CityVille-Asset"].ToString());
+        AssertIcon(response, 64);
+    }
+
+    [Fact]
+    public async Task MissingChainDonor_UsesNeutralIconRatherThanUnrelatedArt()
+    {
+        WriteIcon("assets/missions/panda_balloon0_icon.png", 64);
+        var response = await Request("/assets/missions/mixed_tree3_icon.png");
+        Assert.Equal(200, response.StatusCode);
+        Assert.Equal("missing-ui-icon", response.Headers["X-CityVille-Asset"].ToString());
+    }
+
     [Fact]
     public async Task IndexedQuestIconOutsideViralFolder_ResizesSameStem()
     {

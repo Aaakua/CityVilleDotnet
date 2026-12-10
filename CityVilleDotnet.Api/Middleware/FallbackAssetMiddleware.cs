@@ -349,6 +349,13 @@ public class FallbackAssetMiddleware(
         for (var stage = 1; stage <= 3; stage++)
             result[$"/assets/missions/equality_district{stage}_icon.png"] = "/assets/missions/equality_district0_icon.png";
 
+        // Original 2012 questSettings.xml references the same chain art for each of
+        // these quests. Only stage 0 survives in the supplied archive; never substitute
+        // unrelated character portraits or modify quest objectives.
+        foreach (var family in new[] { "mixed_tree", "panda_balloon" })
+            for (var stage = 1; stage <= 3; stage++)
+                result[$"/assets/missions/{family}{stage}_icon.png"] = $"/assets/missions/{family}0_icon.png";
+
         // Verified surviving Saturn art belongs to the same space-shuttle mission family.
         foreach (var stage in new[] { 0, 1 })
             result[$"/assets/missions/saturn{stage}_icon.png"] = "/assets/spaceShuttle/Destinations/destination_saturn.png";
