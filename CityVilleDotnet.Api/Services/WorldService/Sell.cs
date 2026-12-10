@@ -1,6 +1,8 @@
 ﻿using CityVilleDotnet.Api.Common.Amf;
 using CityVilleDotnet.Common.Settings;
 using CityVilleDotnet.Domain.Entities;
+using CityVilleDotnet.Domain.Enums;
+using CityVilleDotnet.Domain.GameEntities;
 using CityVilleDotnet.Persistence;
 using FluorineFx;
 using Microsoft.EntityFrameworkCore;
@@ -26,6 +28,7 @@ internal sealed class Sell(CityVilleDbContext context) : AmfService<SellRequest>
             .ThenInclude(x => x.Objects)
             .ThenInclude(x => x.Slots)
             .Include(x => x.InventoryItems)
+            .Include(x => x.Quests.Where(q => q.QuestType == QuestType.Active))
             .Include(x => x.GlobalTableOverrides)
             .FirstOrDefaultAsync(x => x.Id == playerId, cancellationToken);
 
@@ -65,9 +68,10 @@ internal sealed class Sell(CityVilleDbContext context) : AmfService<SellRequest>
 
         world.CalculatePopulation();
 
+        user.RefreshGlassFactoryObjectives();
         await context.SaveChangesAsync(cancellationToken);
 
-        return new CityVilleResponse();
+        return new CityVilleResponse().MetaData(new ASObject { ["QuestComponent"] = AmfConverter.Convert(user.Quests.ToQuestComponent()) });
     }
 }
 

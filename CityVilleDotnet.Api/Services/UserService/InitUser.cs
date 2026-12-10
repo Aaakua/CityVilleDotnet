@@ -64,6 +64,7 @@ internal sealed class InitUser(CityVilleDbContext context) : AmfService
         trackedUser.UpdateEnergy();
         trackedUser.GetWorld().CleanTempIDs();
         trackedUser.SpawnEligibleQuests();
+        trackedUser.RefreshGlassFactoryObjectives();
         
 
         await context.SaveChangesAsync(cancellationToken);

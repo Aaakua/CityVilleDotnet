@@ -269,4 +269,20 @@
             <task action="checkStreakEffect" type="test_bus" total="1" streak="2"/>
         </tasks>
     </quest>
+    <quest name="q_dtwn_glassfactory_1" delay="1" visible="true" spawns_from="_manual" level_block="99">
+        <tasks>
+            <task action="seenQuest" type="q_dtwn_glassfactory_1" total="1"/>
+            <task action="finishConstructionByName" type="glass_factory_wing_1" total="1"/>
+            <task action="checkItemsAtInit" type="glass_part_tong" total="6"/>
+            <task action="harvestByKeyword" type="Downtown" total="20"/>
+        </tasks>
+    </quest>
+    <quest name="q_dtwn_glassfactory_2" delay="1" visible="true" spawns_from="_manual" level_block="99">
+        <tasks>
+            <task action="seenQuest" type="q_dtwn_glassfactory_2" total="1"/>
+            <task action="countWorldObjectByName" type="deco_glass_trees,deco_glass_lamp,deco_glass_clocktower,deco_glass_sculpture" total="3"/>
+            <task action="harvestByKeyword" type="Premium" total="15"/>
+            <task action="countPlayerResourceByType" type="appraisal" total="12000"/>
+        </tasks>
+    </quest>
 </quests>

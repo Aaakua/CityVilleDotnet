@@ -4,6 +4,7 @@ using CityVilleDotnet.Common.Enums;
 using CityVilleDotnet.Common.Settings;
 using CityVilleDotnet.Domain.Entities;
 using CityVilleDotnet.Domain.Enums;
+using CityVilleDotnet.Domain.GameEntities;
 using CityVilleDotnet.Persistence;
 using FluorineFx;
 using Microsoft.EntityFrameworkCore;
@@ -96,9 +97,10 @@ public sealed class Finish(CityVilleDbContext context) : AmfService<FinishReques
             player.OpenCityAtNight(finishedItem.Name);
         }
 
+        player.RefreshGlassFactoryObjectives();
         await context.SaveChangesAsync(cancellationToken);
 
-        return new CityVilleResponse().Data(new ASObject
+        return new CityVilleResponse().MetaData(new ASObject { ["QuestComponent"] = AmfConverter.Convert(player.Quests.ToQuestComponent()) }).Data(new ASObject
         {
             ["id"] = obj.WorldFlatId
         });

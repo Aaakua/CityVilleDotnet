@@ -2,6 +2,8 @@ using CityVilleDotnet.Api.Common.Amf;
 using CityVilleDotnet.Api.Features.Gateway.Endpoint;
 using CityVilleDotnet.Common.Settings;
 using CityVilleDotnet.Domain.Entities;
+using CityVilleDotnet.Domain.Enums;
+using CityVilleDotnet.Domain.GameEntities;
 using CityVilleDotnet.Persistence;
 using FluorineFx;
 using Microsoft.EntityFrameworkCore;
@@ -24,6 +26,7 @@ public class MacroObject(CityVilleDbContext context) : AmfService<MacroObjectReq
             .ThenInclude(x => x.Objects)
             .ThenInclude(x => x.MechanicCounters)
             .Include(x => x.InventoryItems)
+            .Include(x => x.Quests.Where(q => q.QuestType == QuestType.Active))
             .FirstOrDefaultAsync(x => x.Id == playerId, cancellationToken) ?? throw new Exception("Player not found");
 
         var world = player.GetWorld();
@@ -68,9 +71,10 @@ public class MacroObject(CityVilleDbContext context) : AmfService<MacroObjectReq
             world.CalculatePopulation();
         }
 
+        player.RefreshGlassFactoryObjectives();
         await context.SaveChangesAsync(cancellationToken);
 
-        return GatewayService.CreateEmptyResponse();
+        return new CityVilleResponse().MetaData(new ASObject { ["QuestComponent"] = AmfConverter.Convert(player.Quests.ToQuestComponent()) });
     }
 }
 

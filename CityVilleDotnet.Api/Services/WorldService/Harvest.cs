@@ -7,6 +7,7 @@ using CityVilleDotnet.Common.Utils;
 using CityVilleDotnet.Domain.Entities;
 using CityVilleDotnet.Domain.EnumExtensions;
 using CityVilleDotnet.Domain.Enums;
+using CityVilleDotnet.Domain.GameEntities;
 using CityVilleDotnet.Persistence;
 using FluorineFx;
 using Microsoft.EntityFrameworkCore;
@@ -128,12 +129,18 @@ internal sealed class Harvest(CityVilleDbContext context, ILogger<Harvest> logge
             user.HandleQuestsProgress("harvestBusinessByKeyword", itemName: itemName);
         }
 
+        if (user.HasActiveGlassFactoryQuest())
+        {
+            await context.Entry(world).Collection(w => w.Objects).Query().LoadAsync(cancellationToken);
+            user.RefreshGlassFactoryObjectives();
+        }
+
         var objectPopulation = gameItem.Population?.Min ?? -1;
         var worldPopulation = world.GetCurrentPopulation();
 
         await context.SaveChangesAsync(cancellationToken);
 
-        return new CityVilleResponse().Data(new ASObject
+        return new CityVilleResponse().MetaData(new ASObject { ["QuestComponent"] = AmfConverter.Convert(user.Quests.ToQuestComponent()) }).Data(new ASObject
         {
             ["retCoinYield"] = coinYield,
             ["retCashYield"] = cashYield,

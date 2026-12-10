@@ -110,9 +110,158 @@ public static class CompatibleGameSettings
                     ReplaceMissing(item, "assets/residences/res_equality_building02/res_equality_building02_SW.png", 185, 314, -1, -1, true);
                     break;
                 // Same bull, original icon, static and low resolution, no invented atlas/texture.
+                case "city_center_1_district_equality":
+                case "city_center_2_district_equality":
+                case "city_center_3_district_equality":
+                    ReplaceMissing(item, "assets/residences/res_equality_building02/res_equality_building02_SW.png", 185, 314, -1, -1, true);
+                    break;
+                case "mall_level1_district_equality":
+                case "mall_level2_district_equality":
+                case "mall_level3_district_equality":
+                    ReplaceMissing(item, "assets/residences/res_equality_building04/res_equality_building04_SW.png", 202, 232, -1, 3, true);
+                    break;
+                case "deco_macro_district_equality_base":
+                    // The original layer spans the entire 12x12 macro, not the 4x4 logical anchor.
+                    // Keep its original group geometry and offset; use an existing 12x12 ground tile.
+                    foreach (var group in item.Elements("image").Where(e => (string?)e.Attribute("name") == "static"))
+                    {
+                        const string ground = "assets/bases/base_tanconcrete/base_tanconcrete_12x12.png";
+                        var layer = group.Elements("image").FirstOrDefault();
+                        if (layer is not null && exact.Contains(ground) && !exact.Contains((string?)layer.Attribute("url") ?? ""))
+                            layer.SetAttributeValue("url", ground);
+                    }
+                    break;
                 case "deco_buckingbull":
                     ReplaceMissing(item, "assets/decorations/deco_buckingbull/deco_buckingbull01_icon.png", 75, 75, 0, 0, false);
                     break;
+            }
+        }
+    }
+
+    // Preserve real artwork whenever present. Substitute only a known original of the same
+    // building family, and preserve the server's item definitions and construction requirements.
+    private static void RepairFactoryParkAndBalloons(XDocument doc, HashSet<string> exact, ILogger logger)
+    {
+        foreach (var container in doc.Descendants("items"))
+        {
+            var items = container.Elements("item").Where(i => i.Attribute("name") is not null)
+                .GroupBy(i => (string)i.Attribute("name")!).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
+            XElement? Find(string name) => items.GetValueOrDefault(name);
+            bool Exists(string? path) => path is not null && exact.Contains(path);
+            var factory = "assets/factories/bus_glass_factory/bus_glass_factory_stage_3_sw.png";
+            if (Exists(factory))
+            {
+                foreach (var item in items.Values.Where(i => Regex.IsMatch((string)i.Attribute("name")!, @"^(glass_factory_wing_[1-4](_construction)?|macro_glass_factory)$")))
+                {
+                    foreach (var layer in item.Elements("image").SelectMany(i => i.DescendantsAndSelf("image")))
+                    {
+                        var url = (string?)layer.Attribute("url");
+                        if (url is null || Exists(url) || !Regex.IsMatch(url, @"^assets/factories/bus_glass_factory/bus_glass_factory_stage_[124]_SW\.png$", RegexOptions.IgnoreCase)) continue;
+                        // Wing 3 is a surviving 236x132 factory component. Retain each wing's
+                        // original attachment point, especially the macro's four separate layers.
+                        layer.SetAttributeValue("url", factory);
+                        logger.LogInformation("Glass factory visual substitute: {Missing}", url);
+                    }
+                }
+            }
+
+            var park = Find("mun_national_park_hq_1");
+            var parkDonor = park?.Elements("image").FirstOrDefault(i => (string?)i.Attribute("name") == "static" &&
+                i.DescendantsAndSelf().Attributes("url").Any() && i.DescendantsAndSelf().Attributes("url").All(a => Exists(a.Value)));
+            if (parkDonor is not null)
+            {
+                foreach (var item in items.Values.Where(i => Regex.IsMatch((string)i.Attribute("name")!, @"^mun_national_park_hq_[1-4]$")))
+                {
+                    foreach (var group in item.Elements("image").Where(i => (string?)i.Attribute("name") == "static").ToArray())
+                    {
+                        var building = group.Elements("image").FirstOrDefault(i => (string?)i.Attribute("type") == "building");
+                        if (building is null || Exists((string?)building.Attribute("url"))) continue;
+                        var donor = park!.Elements("image").FirstOrDefault(i => (string?)i.Attribute("name") == "static" &&
+                            (string?)i.Attribute("direction") == (string?)group.Attribute("direction") &&
+                            i.DescendantsAndSelf().Attributes("url").Any() && i.DescendantsAndSelf().Attributes("url").All(a => Exists(a.Value))) ?? parkDonor;
+                        var replacement = new XElement(donor);
+                        replacement.SetAttributeValue("direction", (string?)group.Attribute("direction"));
+                        group.ReplaceWith(replacement);
+                    }
+                }
+            }
+
+            foreach (var family in new[] { "labrador", "panda", "pink_unicorn", "t_rex" })
+            {
+                var prefix = "partnerbuild_" + family + "_balloon";
+                var completed = Find(prefix + "_7");
+                if (completed is null) continue;
+                var donorGroups = completed.Elements("image").Where(i => (string?)i.Attribute("name") == "static")
+                    .Select(i => (Group: i, Sprite: i.Elements("image").FirstOrDefault(x => (string?)x.Attribute("type") == "building" && Exists((string?)x.Attribute("url")))))
+                    .Where(x => x.Sprite is not null).ToArray();
+                if (donorGroups.Length == 0) continue;
+                for (var stage = 1; stage <= 7; stage++)
+                {
+                    var item = Find(stage == 1 ? prefix : prefix + "_" + stage);
+                    if (item is null) continue;
+                    foreach (var group in item.Elements("image").Where(i => (string?)i.Attribute("name") is "static" or "present" or "partnerBuildDialogIcon").ToArray())
+                    {
+                        var sprite = group.Elements("image").FirstOrDefault(i => (string?)i.Attribute("type") == "building");
+                        if (sprite is null) continue;
+                        if (!Exists((string?)sprite.Attribute("url")))
+                        {
+                            var donor = donorGroups.FirstOrDefault(x => (string?)x.Group.Attribute("direction") == (string?)group.Attribute("direction"));
+                            if (donor.Sprite is null) donor = donorGroups[0];
+                            var replacement = new XElement(donor.Sprite!);
+                            // Dialog images have their own positioning; do not reuse map offsets there.
+                            if ((string?)group.Attribute("name") == "partnerBuildDialogIcon")
+                            {
+                                replacement.SetAttributeValue("offsetX", (string?)sprite.Attribute("offsetX"));
+                                replacement.SetAttributeValue("offsetY", (string?)sprite.Attribute("offsetY"));
+                            }
+                            else
+                            {
+                                group.SetAttributeValue("width", (string?)donor.Group.Attribute("width"));
+                                group.SetAttributeValue("height", (string?)donor.Group.Attribute("height"));
+                            }
+                            sprite.ReplaceWith(replacement);
+                        }
+                        // Missing scaffolding/shadow overlays used to render construction placeholders
+                        // on top of the balloon. Do not remove any overlay that actually survives.
+                        foreach (var layer in group.Elements("image").Where(i => (string?)i.Attribute("type") != "building").ToArray())
+                        {
+                            var url = (string?)layer.Attribute("url");
+                            if (url is not null && !Exists(url) && (url.StartsWith("assets/roadattractions/scaffolding/", StringComparison.OrdinalIgnoreCase) ||
+                                url.Equals("assets/decorations/shadow_large.png", StringComparison.OrdinalIgnoreCase)))
+                                layer.Remove();
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+
+    // Explicit same-object icon substitutes, only for wholly missing render groups.
+    // These are low-resolution static approximations, not recovered animations.
+    private static void RepairOtherBalloons(XDocument doc, HashSet<string> exact)
+    {
+        var allowed = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "deco_hotairballoon", "npc_hotairballoon", "deco_mjballoon",
+            "deco_hotair_balloon_repairshop", "bus_hotairballoon_repairshop",
+            "mun_supermuni_weather_balloon"
+        };
+        foreach (var item in doc.Descendants("items").Elements("item").Where(i => allowed.Contains((string?)i.Attribute("name") ?? "")))
+        {
+            var icon = item.Elements("image").FirstOrDefault(i => (string?)i.Attribute("name") == "icon");
+            var path = (string?)icon?.Attribute("url");
+            if (path is null || !exact.Contains(path)) continue;
+            foreach (var group in item.Elements("image").Where(i => (string?)i.Attribute("name") == "static").ToArray())
+            {
+                var urls = group.DescendantsAndSelf().Attributes("url").ToArray();
+                if (urls.Length == 0 || urls.Any(a => exact.Contains(a.Value))) continue;
+                group.Elements("image").Remove();
+                group.Elements("asset").Remove();
+                group.Attribute("url")?.Remove();
+                group.Attribute("className")?.Remove();
+                group.Add(new XElement("image", new XAttribute("type", "building"),
+                    new XAttribute("url", path), new XAttribute("offsetX", 0), new XAttribute("offsetY", 0)));
             }
         }
     }
@@ -127,6 +276,8 @@ public static class CompatibleGameSettings
         var exact = assets.ToHashSet(StringComparer.OrdinalIgnoreCase);
         RepairDamVisuals(doc, exact, logger);
         RepairEqualityAndBullVisuals(doc, exact, logger);
+        RepairFactoryParkAndBalloons(doc, exact, logger);
+        RepairOtherBalloons(doc, exact);
         var folders = assets.Where(p => Dimensions.IsMatch(p)).ToLookup(p => Path.GetDirectoryName(p)!, StringComparer.OrdinalIgnoreCase);
         var changed = 0;
         var otherAngles = 0;

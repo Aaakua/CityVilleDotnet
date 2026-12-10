@@ -5,6 +5,7 @@ using CityVilleDotnet.Common.Settings;
 using CityVilleDotnet.Common.Utils;
 using CityVilleDotnet.Domain.Entities;
 using CityVilleDotnet.Domain.Enums;
+using CityVilleDotnet.Domain.GameEntities;
 using CityVilleDotnet.Persistence;
 using FluentValidation;
 using FluorineFx;
@@ -109,9 +110,10 @@ public sealed class Place(CityVilleDbContext context, ILogger<Place> logger) : A
         player.HandleQuestsProgress("placeBuildingByName", itemName: request.Building.ItemName);
         player.HandleQuestsProgress("placeByKeyword", itemName: request.Building.ItemName);
 
+        player.RefreshGlassFactoryObjectives();
         await context.SaveChangesAsync(cancellationToken);
 
-        return new CityVilleResponse().Data(new ASObject
+        return new CityVilleResponse().MetaData(new ASObject { ["QuestComponent"] = AmfConverter.Convert(player.Quests.ToQuestComponent()) }).Data(new ASObject
         {
             { "id", obj.WorldFlatId }
         });

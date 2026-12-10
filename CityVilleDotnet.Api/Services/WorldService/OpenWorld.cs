@@ -85,12 +85,14 @@ public class OpenWorld(CityVilleDbContext context, ILogger<OpenWorld> logger) : 
             };
         }
 
+        ASObject metadata = new();
         if (playerToLoad.Id == playerId)
         {
             var trackedPlayer = await context.Set<Player>()
                 .Include(x => x.Quests)
                 .Include(x => x.InventoryItems)
                 .Include(x => x.Worlds.Where(w => w.Type == request.WorldType))
+                .ThenInclude(w => w.Objects)
                 .FirstOrDefaultAsync(x => x.Id == playerId, cancellationToken);
 
             if (trackedPlayer is null)
@@ -100,8 +102,10 @@ public class OpenWorld(CityVilleDbContext context, ILogger<OpenWorld> logger) : 
             trackedPlayer.SpawnEligibleQuests();
             
             trackedPlayer.HandleQuestsProgress("travel", itemName: request.WorldType.ToDescriptionString());
+            trackedPlayer.RefreshGlassFactoryObjectives();
 
             await context.SaveChangesAsync(cancellationToken);
+            metadata["QuestComponent"] = AmfConverter.Convert(trackedPlayer.Quests.ToQuestComponent());
         }
 
         response!["franchises"] = new List<object>();
@@ -113,7 +117,7 @@ public class OpenWorld(CityVilleDbContext context, ILogger<OpenWorld> logger) : 
         response["ugc"] = null;
         response["orders"] = new List<object>();
 
-        return new CityVilleResponse().Data(response);
+        return new CityVilleResponse().MetaData(metadata).Data(response);
     }
 }
 

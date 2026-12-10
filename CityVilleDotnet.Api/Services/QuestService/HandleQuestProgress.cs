@@ -24,6 +24,13 @@ public class HandleQuestProgress(CityVilleDbContext context) : AmfService<Handle
         if (player is null) throw new Exception("Can't to find user with UserId");
 
         player.HandleQuestsProgress(request.ActionType);
+        if (player.HasActiveGlassFactoryQuest())
+        {
+            await context.Entry(player).Collection(p => p.InventoryItems).LoadAsync(cancellationToken);
+            await context.Entry(player).Collection(p => p.Worlds).Query()
+                .Where(w => w.Type == player.LastPlayedWorldType).Include(w => w.Objects).LoadAsync(cancellationToken);
+            player.RefreshGlassFactoryObjectives();
+        }
 
         await context.SaveChangesAsync(cancellationToken);
 

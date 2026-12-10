@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Buffers.Binary;
 using System.Text.RegularExpressions;
+using System.Xml.Linq;
 using CityVilleDotnet.Common.Utils;
 using CityVilleDotnet.Common.Settings;
 using SkiaSharp;
@@ -16,6 +17,8 @@ public class FallbackAssetMiddleware(
     private readonly Dictionary<string, string> _fallbacks = new(configuration.GetSection("assetFallbacks").Get<Dictionary<string, string>>() ?? [], StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<(string File, int Height), byte[]> _resizedPlaceholders = new();
     private readonly ConcurrentDictionary<string, byte[]> _resizedViralIcons = new(StringComparer.Ordinal);
+    private readonly Lazy<Dictionary<string, string?>> _uiIconFallbacks = new(() => BuildUiIconFallbacks(env.WebRootPath));
+    private readonly ConcurrentDictionary<int, byte[]> _neutralIcons = new();
 
     public async Task InvokeAsync(HttpContext context)
     {
@@ -119,6 +122,8 @@ public class FallbackAssetMiddleware(
 
                     return;
                 }
+
+                if (await TryRecoverUiIconAsync(context, requestPath)) return;
 
                 var defaultFile = Path.Combine(env.WebRootPath, "assets", $"default{extension}");
 
@@ -238,7 +243,7 @@ public class FallbackAssetMiddleware(
     {
         const string suffix = "_64x64.png";
         if (!requestPath.EndsWith(suffix, StringComparison.OrdinalIgnoreCase) ||
-            !Regex.IsMatch(requestPath, @"/(?:feed_virals|virals|mun_material_icons)/", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
+            !Regex.IsMatch(requestPath, @"/(?:feed_virals|virals|mun_material_icons|missions|recipes|quest_icons)/", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
             return false;
 
         var stem = requestPath[..^suffix.Length];
@@ -289,6 +294,108 @@ public class FallbackAssetMiddleware(
         canvas.DrawBitmap(source, SKRect.Create(0, 0, 64, 64), SKSamplingOptions.Default);
         using var image = SKImage.FromBitmap(resized);
         using var data = image.Encode(SKEncodedImageFormat.Png, 100);
+        return data.ToArray();
+    }
+
+
+    // The magenta default is retained for map art: a missing icon must not turn into a fake
+    // building texture. Index only the actual quest/HUD/store icon references in original XML.
+    private static Dictionary<string, string?> BuildUiIconFallbacks(string root)
+    {
+        var result = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+        var mapArt = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        static string? IconPath(string? raw) => raw is not null &&
+            raw.StartsWith("assets/", StringComparison.OrdinalIgnoreCase) &&
+            raw.EndsWith(".png", StringComparison.OrdinalIgnoreCase) &&
+            !raw.Split('/').Any(p => p is "." or ".." || p.Contains('\\') || p.Contains(':')) ? "/" + raw : null;
+        void Add(string? raw, string? donor = null)
+        {
+            var path = IconPath(raw);
+            if (path is null) return;
+            var source = IconPath(donor);
+            if (result.TryGetValue(path, out var previous) && previous != source) result[path] = null;
+            else result.TryAdd(path, source);
+        }
+        var game = XDocument.Load(Path.Combine(root, "gameSettings.xml"));
+        foreach (var item in game.Descendants("items").Elements("item"))
+        {
+            foreach (var group in item.Elements("image").Where(i => (string?)i.Attribute("name") != "icon"))
+                foreach (var a in group.DescendantsAndSelf().Attributes("url"))
+                    if (IconPath(a.Value) is { } mapPath) mapArt.Add(mapPath);
+            var donor = item.Elements("image").Where(i => (string?)i.Attribute("name") == "static")
+                .SelectMany(i => i.Elements("image").Where(e => (string?)e.Attribute("type") == "building"))
+                .Select(e => (string?)e.Attribute("url"))
+                .FirstOrDefault(v => IconPath(v) is { } p && FindCaseInsensitiveAsset(root, p) is not null);
+            foreach (var icon in item.Elements("image").Where(i => (string?)i.Attribute("name") == "icon"))
+                foreach (var a in icon.DescendantsAndSelf().Attributes("url")) Add(a.Value, donor);
+        }
+        foreach (var icon in game.Descendants("icons").Elements("icon"))
+            foreach (var image in icon.Elements("image").Where(i => i.Attribute("numFrames") is null && i.Attribute("frameWidth") is null))
+                foreach (var a in image.DescendantsAndSelf().Attributes("url")) Add(a.Value);
+        foreach (var quest in XDocument.Load(Path.Combine(root, "questSettings.xml")).Descendants())
+            foreach (var attr in quest.Attributes().Where(a => a.Name.LocalName.Contains("icon", StringComparison.OrdinalIgnoreCase) ||
+                (quest.Name.LocalName == "quest" && a.Name.LocalName == "url"))) Add(attr.Value);
+        foreach (var path in mapArt) result.Remove(path);
+        return result;
+    }
+
+    private async Task<bool> TryRecoverUiIconAsync(HttpContext context, string requestPath)
+    {
+        if (!requestPath.EndsWith(".png", StringComparison.OrdinalIgnoreCase)) return false;
+        if (!_uiIconFallbacks.Value.TryGetValue(requestPath, out var donor)) return false;
+        var size = requestPath.EndsWith("_64x64.png", StringComparison.OrdinalIgnoreCase) ? 64 : 75;
+        byte[]? bytes = null;
+        if (donor is not null && FindCaseInsensitiveAsset(env.WebRootPath, donor) is { } source)
+        {
+            using var image = SKBitmap.Decode(source);
+            if (image is not null && image.Width > 0 && image.Height > 0)
+            {
+                using var thumb = new SKBitmap(size, size);
+                using var canvas = new SKCanvas(thumb);
+                canvas.Clear(SKColors.Transparent);
+                var factor = Math.Min((size - 6f) / image.Width, (size - 6f) / image.Height);
+                var width = image.Width * factor;
+                var height = image.Height * factor;
+                canvas.DrawBitmap(image, SKRect.Create((size-width)/2, (size-height)/2, width, height), SKSamplingOptions.Default);
+                using var output = SKImage.FromBitmap(thumb);
+                using var data = output.Encode(SKEncodedImageFormat.Png, 100);
+                bytes = data.ToArray();
+                context.Response.Headers["X-CityVille-Asset"] = "same-item-thumbnail";
+            }
+        }
+        if (bytes is null)
+        {
+            bytes = _neutralIcons.GetOrAdd(size, RenderNeutralIcon);
+            context.Response.Headers["X-CityVille-Asset"] = "missing-ui-icon";
+        }
+        SetFallbackHeaders(context, "image/png");
+        context.Response.ContentLength = bytes.Length;
+        if (!HttpMethods.IsHead(context.Request.Method))
+            await context.Response.Body.WriteAsync(bytes, context.RequestAborted);
+        return true;
+    }
+
+    private static byte[] RenderNeutralIcon(int size)
+    {
+        using var bitmap = new SKBitmap(size, size);
+        using var canvas = new SKCanvas(bitmap);
+        canvas.Clear(SKColors.Transparent);
+        canvas.Scale(size / 75f);
+        using var paint = new SKPaint { IsAntialias = true, Color = new SKColor(231, 242, 249) };
+        canvas.DrawRoundRect(new SKRect(3, 3, 72, 72), 10, 10, paint);
+        paint.Color = new SKColor(64, 109, 139);
+        paint.Style = SKPaintStyle.Stroke;
+        paint.StrokeWidth = 3;
+        canvas.DrawRoundRect(new SKRect(3, 3, 72, 72), 10, 10, paint);
+        paint.StrokeWidth = 7;
+        paint.StrokeCap = SKStrokeCap.Round;
+        // Draw with supported canvas primitives rather than obsolete mutable SKPath methods.
+        canvas.DrawArc(new SKRect(24, 14, 53, 43), 180, 260, false, paint);
+        canvas.DrawLine(39, 42, 37, 48, paint);
+        paint.Style = SKPaintStyle.Fill;
+        canvas.DrawCircle(37, 59, 4, paint);
+        using var output = SKImage.FromBitmap(bitmap);
+        using var data = output.Encode(SKEncodedImageFormat.Png, 100);
         return data.ToArray();
     }
 
