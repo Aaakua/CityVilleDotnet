@@ -116,6 +116,6 @@ Ver README y LICENSE. Referencias: besuper/CityVilleDotnet y AllGamersRD17/CityV
 - [Historial de cambios](../CHANGELOG.md): entregas integradas y pruebas.
 - CI posterior a integración aprobado 902/902 en ambas ramas (ver tracker). Cada mejora debe actualizar estos registros; separar CI de prueba visual.
 
-### Candidato CV-009
+### CV-009 integrado
 
-Protección de lectura de atlas opcionales y geometría de múltiples variantes. 7 regresiones adicionales, pendiente de CI; no integrado en las ramas de uso. Véase tracker y changelog.
+Protección de lectura de atlas opcionales y geometría de múltiples variantes. 7 regresiones adicionales, 909/909 aprobadas en ambos candidatos; integrado en las ramas de uso, prueba visual pendiente. Véase tracker y changelog.

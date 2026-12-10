@@ -178,3 +178,6 @@ Línea base actual 902 pruebas aprobadas en ambos repositorios; no prueba cobert
 ## 11. Créditos
 
 Zynga Inc. (juego original), besuper y AllGamersRD17 (referencias de implementación), xmohamedX1, Captain Rusty, MissTery, Antonio225 y nidzo (preservación según README), comunidad Raise the Empires, Aaakua (restauración 2012). Preservar LICENSE y avisos originales. No afirmar afiliación con Zynga.
+## 12. Actualización de compatibilidad CV-009 (2026-12-10)
+
+El backend valida firma PNG e IHDR completo antes de adoptar un atlas opcional; omite candidatos con error de lectura y grupos con múltiples elementos asset. Comprueba divisibilidad y capacidad de fotogramas sin cambiar numFrames. Esto no equivale a decodificar todo el PNG. 909/909 pruebas aprobadas en ambos candidatos; integrado, render real pendiente. No hay cambio en requisitos funcionales ni economía.

@@ -12,7 +12,7 @@ Actualizado 2026-12-10. Estados: investigación, candidato, CI aprobado, integra
 | CV-006 | Alta | q_factory_municipal_1: Show Me/Place bloquea UI | Investigación: GlassFactoryBuildableDoober.xml y DowntownFactory.xml ausentes; no inventar diálogo |
 | CV-007 | Media | WonderCraft: planos, madera, cabecera y SWF ausente | Parcial: variantes 75/64; revisar rutas y UI, no fabricar SWF |
 | CV-008 | Alta | Geometría al reutilizar orientación | Integrado, 5 regresiones aprobadas; visual pendiente |
-| CV-009 | Alta | Atlas: formato inválido/archivo que desaparece puede interrumpir arranque | Candidato: IHDR completo, captura de IO y protección de múltiples atlas; 7 pruebas nuevas pendientes de CI |
+| CV-009 | Alta | Atlas: formato inválido/archivo que desaparece puede interrumpir arranque | Integrado, 7 regresiones aprobadas; cabecera IHDR, IO y múltiples atlas; decodificación completa y SWF pendientes |
 | CV-010 | Alta | Colocación/movimiento no valida todas las colisiones | Investigación: excepciones, agua, macro, puentes, tamaño y rotación |
 | CV-011 | Alta | Mejoras: requisitos crew/población y alias de IDs | Investigación, verificar SWF antes de alterar economía |
 | CV-012 | Alta | Expiración de misiones activas basada en nombres de cliente | Investigación: confirmar semántica original de CheckInvalidQuests y fechas |
@@ -30,3 +30,5 @@ Actualizado 2026-12-10. Estados: investigación, candidato, CI aprobado, integra
 - 883/883 inicial; 890/890 iconos; 895/895 orientaciones; 902/902 iconos de cadenas.
 - 902/902 después de integración: [CVPRIV](https://github.com/Aaakua/CVPRIV/actions/runs/48604372575) / [CityVilleDotnet](https://github.com/Aaakua/CityVilleDotnet/actions/runs/48604382622).
 - No se ha confirmado aquí el render de la ciudad del propietario. Registrar cada prueba local con ID de bug, objeto/misión, mundo, etapa, commit, pasos, resultado esperado/real, log AMF y cabecera X-CityVille-Asset. No publicar datos privados.
+
+- CV-009: 909/909 en ambos candidatos ([privado](https://github.com/Aaakua/CVPRIV/actions/runs/48606045889), [público](https://github.com/Aaakua/CityVilleDotnet/actions/runs/48606132805)); integrado 2026-12-10.
