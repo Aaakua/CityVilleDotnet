@@ -15,8 +15,28 @@ public class Move(CityVilleDbContext context) : AmfService<MoveRequest>
         var user = await context.Set<Player>()
             .AsSplitQuery()
             .Include(x => x.Worlds.Where(w => w.Type == w.Player!.LastPlayedWorldType))
-            .ThenInclude(x => x.Objects.Where(o => o.WorldFlatId == request.Building.Id || o.TempId == request.Building.Id))
-            .Include(x => x.Quests.Where(q => q.QuestType == QuestType.Active))
+            // Quest progress also recalculates world and inventory snapshots.
+            // Loading only the moved object would erase counts of unrelated objects.
+            .ThenInclude(x => x.Objects)
+            .ThenInclude(x => x.CrewMembers)
+            .Include(x => x.Worlds.Where(w => w.Type == w.Player!.LastPlayedWorldType))
+            .ThenInclude(x => x.Objects)
+            .ThenInclude(x => x.StorageItems)
+            .Include(x => x.Worlds.Where(w => w.Type == w.Player!.LastPlayedWorldType))
+            .ThenInclude(x => x.Objects)
+            .ThenInclude(x => x.Slots)
+            .Include(x => x.Worlds.Where(w => w.Type == w.Player!.LastPlayedWorldType))
+            .ThenInclude(x => x.MapRects)
+            .Include(x => x.Worlds.Where(w => w.Type == w.Player!.LastPlayedWorldType))
+            .ThenInclude(x => x.IncentivizedExpansions)
+            .Include(x => x.InventoryItems)
+            .Include(x => x.Collections).ThenInclude(x => x.Items)
+            .Include(x => x.Masteries)
+            .Include(x => x.Coupons)
+            .Include(x => x.Cars)
+            .Include(x => x.CraftingParts)
+            .Include(x => x.Franchises).ThenInclude(x => x.Locations)
+            .Include(x => x.Quests)
             .FirstOrDefaultAsync(x => x.Id == playerId, cancellationToken);
 
         if (user is null) throw new Exception("Player not found");
