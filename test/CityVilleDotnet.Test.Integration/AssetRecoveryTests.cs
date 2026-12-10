@@ -1,0 +1,125 @@
+using CityVilleDotnet.Api.Middleware;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.FileProviders;
+using Microsoft.Extensions.Logging.Abstractions;
+using SkiaSharp;
+
+namespace CityVilleDotnet.Test.Integration;
+
+public sealed class AssetRecoveryTests : IDisposable
+{
+    private readonly string _root = Path.Combine(Path.GetTempPath(), "cityville-assets-" + Guid.NewGuid().ToString("N"));
+
+    public AssetRecoveryTests()
+    {
+        Directory.CreateDirectory(_root);
+        File.WriteAllText(Path.Combine(_root, "gameSettings.xml"), "<gameSettings><items /></gameSettings>");
+        File.WriteAllText(Path.Combine(_root, "questSettings.xml"), """
+            <quests><quest name="test"><task icon_url="assets/aircraft_carrier/viral_crate_stamp_64x64.png" /></quest></quests>
+            """);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public async Task EqualityDistrict_UsesSurvivingChainIcon(int stage)
+    {
+        WriteIcon("assets/missions/equality_district0_icon.png", 64);
+        var response = await Request($"/assets/missions/equality_district{stage}_icon.png");
+        Assert.Equal(200, response.StatusCode);
+        Assert.Equal("same-item-thumbnail", response.Headers["X-CityVille-Asset"].ToString());
+        AssertIcon(response, 64);
+    }
+
+    [Fact]
+    public async Task IndexedQuestIconOutsideViralFolder_ResizesSameStem()
+    {
+        WriteIcon("assets/aircraft_carrier/viral_crate_stamp_75x75_burst.png", 75);
+        var response = await Request("/assets/aircraft_carrier/viral_crate_stamp_64x64.png");
+        Assert.Equal(200, response.StatusCode);
+        Assert.Equal("same-icon-resized", response.Headers["X-CityVille-Asset"].ToString());
+        AssertIcon(response, 64);
+    }
+
+    [Fact]
+    public async Task UnindexedMapArt_IsNotResizedAsIcon()
+    {
+        WriteIcon("assets/buildings/unknown_75x75.png", 75);
+        var response = await Request("/assets/buildings/unknown_64x64.png");
+        Assert.Equal(404, response.StatusCode);
+        Assert.Equal("missing", response.Headers["X-CityVille-Asset"].ToString());
+    }
+
+    [Fact]
+    public async Task IncorrectSourceDimensions_AreNotAccepted()
+    {
+        WriteIcon("assets/aircraft_carrier/viral_crate_stamp_75x75_burst.png", 80);
+        var response = await Request("/assets/aircraft_carrier/viral_crate_stamp_64x64.png");
+        Assert.Equal(200, response.StatusCode);
+        Assert.Equal("missing-ui-icon", response.Headers["X-CityVille-Asset"].ToString());
+    }
+
+    [Fact]
+    public async Task OriginalSuccessfulResponse_IsNotReplaced()
+    {
+        WriteIcon("assets/missions/equality_district0_icon.png", 64);
+        var response = await Request("/assets/missions/equality_district1_icon.png", 200);
+        Assert.Equal(200, response.StatusCode);
+        Assert.False(response.Headers.ContainsKey("X-CityVille-Asset"));
+        Assert.Equal(0, response.Body.Length);
+    }
+
+    private void WriteIcon(string relativePath, int size)
+    {
+        var path = Path.Combine(_root, relativePath);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        using var bitmap = new SKBitmap(size, size);
+        using var canvas = new SKCanvas(bitmap);
+        canvas.Clear(SKColors.Transparent);
+        using var paint = new SKPaint { Color = SKColors.Blue };
+        canvas.DrawRect(SKRect.Create(8, 8, size - 16, size - 16), paint);
+        using var image = SKImage.FromBitmap(bitmap);
+        using var data = image.Encode(SKEncodedImageFormat.Png, 100);
+        File.WriteAllBytes(path, data.ToArray());
+    }
+
+    private async Task<HttpResponse> Request(string path, int downstreamStatus = 404)
+    {
+        var context = new DefaultHttpContext();
+        context.Request.Path = path;
+        context.Request.Method = HttpMethods.Get;
+        context.Response.Body = new MemoryStream();
+        var middleware = new FallbackAssetMiddleware(
+            ctx => { ctx.Response.StatusCode = downstreamStatus; return Task.CompletedTask; },
+            new TestEnvironment { WebRootPath = _root },
+            new ConfigurationBuilder().Build(),
+            NullLogger<FallbackAssetMiddleware>.Instance);
+        await middleware.InvokeAsync(context);
+        return context.Response;
+    }
+
+    private static void AssertIcon(HttpResponse response, int size)
+    {
+        using var bitmap = SKBitmap.Decode(((MemoryStream)response.Body).ToArray());
+        Assert.NotNull(bitmap);
+        Assert.Equal(size, bitmap!.Width);
+        Assert.Equal(size, bitmap.Height);
+        Assert.Equal((byte)0, bitmap.GetPixel(0, 0).Alpha);
+        Assert.True(bitmap.GetPixel(size / 2, size / 2).Alpha > 0);
+    }
+
+    public void Dispose() => Directory.Delete(_root, recursive: true);
+
+    private sealed class TestEnvironment : IWebHostEnvironment
+    {
+        public string ApplicationName { get; set; } = "AssetRecoveryTests";
+        public string EnvironmentName { get; set; } = "Testing";
+        public string ContentRootPath { get; set; } = "";
+        public IFileProvider ContentRootFileProvider { get; set; } = new NullFileProvider();
+        public string WebRootPath { get; set; } = "";
+        public IFileProvider WebRootFileProvider { get; set; } = new NullFileProvider();
+    }
+}
