@@ -13,16 +13,19 @@
 		</h6>
 		<input type="search" id="itemSearch" class="form-control mb-2" placeholder="@Localizer["SearchItem"]"
 		       autocomplete="off" autofocus/>
+		<select id="itemType" class="form-control mb-2" aria-label="Tipo de objeto"><option value="">Todos los tipos / All types</option></select>
+		<small class="text-muted d-block mb-2">Fechas configuradas en XML / XML configured dates — no equivalen necesariamente al lanzamiento original.</small>
 		<small id="itemCount" class="text-muted"></small>
-		<table class="table table-sm table-hover mt-2 mb-0">
+		<div class="table-responsive"><table class="table table-sm table-hover mt-2 mb-0">
 			<thead>
 			<tr>
 				<th style="width: 80px">@Localizer["Icon"]</th>
 				<th>@Localizer["ItemName"]</th>
+				<th>Tipo / Type</th><th>Monedas / Coins</th><th>Cash</th><th>Nivel / Level</th><th>Inicio / Start</th><th>Fin / End</th>
 			</tr>
 			</thead>
 			<tbody id="itemRows"></tbody>
-		</table>
+		</table></div>
 		<ul class="pagination pagination-sm justify-content-center mt-3 mb-0">
 			<li class="page-item">
 				<button id="itemPrev" type="button" class="page-link"><i class="bi bi-chevron-left"></i></button>
@@ -43,6 +46,8 @@
 		const pageSize = 50;
 		const search = document.getElementById('itemSearch');
 		const rows = document.getElementById('itemRows');
+		const type = document.getElementById('itemType');
+		[...new Set(items.map(item => item[2]).filter(Boolean))].sort().forEach(value => type.add(new Option(value, value)));
 		const count = document.getElementById('itemCount');
 		const prev = document.getElementById('itemPrev');
 		const next = document.getElementById('itemNext');
@@ -66,6 +71,8 @@
 					icon.width = 64;
 					icon.height = 64;
 					icon.alt = '';
+					icon.loading = 'lazy';
+					icon.style.objectFit = 'contain';
 					iconCell.appendChild(icon);
 				}
 
@@ -75,6 +82,12 @@
 
 				row.appendChild(iconCell);
 				row.appendChild(nameCell);
+				for (const value of [matches[i][2], matches[i][4], matches[i][5], matches[i][6], matches[i][7], matches[i][8]]) {
+					const cell = document.createElement('td');
+					cell.className = 'align-middle';
+					cell.textContent = value ?? '—';
+					row.appendChild(cell);
+				}
 				fragment.appendChild(row);
 			}
 
@@ -92,14 +105,15 @@
 			window.scrollTo(0, 0);
 		}
 
-		search.addEventListener('input', function () {
+		function applyFilters() {
 			const query = search.value.trim().toLowerCase();
-			matches = items.filter(function (item) {
-				return item[0].toLowerCase().indexOf(query) !== -1;
-			});
+			matches = items.filter(item => (!type.value || item[2] === type.value) &&
+				[item[0], item[2], item[3]].some(value => (value || '').toLowerCase().includes(query)));
 			page = 0;
 			render();
-		});
+		}
+		search.addEventListener('input', applyFilters);
+		type.addEventListener('change', applyFilters);
 		
 		prev.addEventListener('click', function () {
 			if (page > 0) {

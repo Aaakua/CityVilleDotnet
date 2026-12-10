@@ -31,6 +31,9 @@ internal sealed class Build(CityVilleDbContext context) : AmfService<BuildReques
             return new CityVilleResponse().Error(GameErrorType.ForceReload).ErrorMessage($"No builds element in object {obj.WorldFlatId} {obj.ItemName} {obj.TargetBuildingName}");
         }
 
+        if (obj.IsConstructionComplete())
+            return new CityVilleResponse().Data(new ASObject { ["id"] = obj.WorldFlatId });
+
         var gameItem = GameSettingsManager.Instance.GetItem(obj.ItemName) ?? throw new Exception($"Can't find game item for {obj.ItemName}");
 
         if (gameItem.NumberOfStages is null)
@@ -59,7 +62,7 @@ internal sealed class Build(CityVilleDbContext context) : AmfService<BuildReques
 
         obj.AddConstructionStage();
 
-        if (obj.Stage != gameItem.NumberOfStages)
+        if (!obj.IsConstructionComplete())
         {
             player.CollectDoobersRewards(obj.TargetBuildingName!, construction: true);
         }

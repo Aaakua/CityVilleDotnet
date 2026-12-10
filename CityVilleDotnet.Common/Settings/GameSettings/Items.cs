@@ -73,6 +73,7 @@ public class GameItem
     [XmlElement("upgrade")] public UpgradeItem? Upgrade { get; set; }
 
     [XmlElement("cost")] public int? Cost { get; set; }
+    [XmlElement("startDate")] public string? StartDate { get; set; }
     [XmlElement("endDate")] public string? EndDate { get; set; }
     [XmlElement("unlock")] public string? Unlock { get; set; }
 

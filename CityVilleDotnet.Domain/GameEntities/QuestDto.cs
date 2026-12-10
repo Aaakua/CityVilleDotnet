@@ -27,13 +27,16 @@ public static class QuestDtoMapper
 {
     public static QuestDto ToDto(this Quest model, Player player)
     {
+        var tasks = QuestSettingsManager.Instance.GetItem(model.Name)?.Tasks.Tasks;
+        if (tasks is not null) model.EnsureTaskCount(tasks.Count);
+
         return new QuestDto
         {
             Name = model.Name,
             Complete = model.QuestType == QuestType.Completed,
             Progress = model.Progress,
             Purchased = model.Purchased,
-            Expired = false,
+            Expired = model.QuestType == QuestType.Expired,
             ActivatedTime = new DateTimeOffset(model.CreatedAt).ToUnixTimeSeconds(),
             IsNew = (ServerUtils.GetCurrentDateTime() - model.CreatedAt) < TimeSpan.FromSeconds(10),
             ExtraData = BuildExtraData(model, player)

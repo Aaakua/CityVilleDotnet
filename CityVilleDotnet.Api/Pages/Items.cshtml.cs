@@ -14,7 +14,9 @@ public class ItemsModel(CityVilleDbContext dbContext) : PageModel
 {
     public List<string?[]> Items { get; } = GameSettingsManager.Instance.GetItems()
         .OrderBy(x => x.Name)
-        .Select(x => new[] { x.Name, x.Images.FirstOrDefault(i => i.Name == "icon")?.Url })
+        .Select(x => new[] { x.Name, x.Images.FirstOrDefault(i => i.Name == "icon")?.Url,
+            x.Type, x.ClassName, x.Cost?.ToString(), x.Cash?.ToString(),
+            x.RequiredLevel?.ToString(), x.StartDate, x.EndDate })
         .ToList();
 
     public async Task<IActionResult> OnGetAsync(CancellationToken ct)

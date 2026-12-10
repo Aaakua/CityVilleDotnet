@@ -33,7 +33,7 @@ public sealed class Finish(CityVilleDbContext context) : AmfService<FinishReques
             .Include(x => x.Worlds.Where(w => w.Type == w.Player!.LastPlayedWorldType))
             .ThenInclude(x => x.MapRects)
             .Include(x => x.InventoryItems)
-            .Include(x => x.Quests.Where(q => q.QuestType == QuestType.Active))
+            .Include(x => x.Quests)
             .Include(x => x.Collections)
             .ThenInclude(x => x.Items)
             .Include(x => x.GlobalTableOverrides)

@@ -65,4 +65,42 @@ public class QuestDtoTest
 
         component.Should().ContainSingle().Which.Name.Should().Be(active.Name);
     }
+
+    [Fact]
+    public void Quest_ToDto_RepairsShortCounters()
+    {
+        var faker = new Faker();
+        var quest = faker.Quest(name: "qm_test_quest", length: 1);
+        quest.Progress[0] = 1;
+
+        var dto = quest.ToDto(faker.Player());
+
+        dto.Progress.Should().Equal(1, 0, 0);
+        dto.Purchased.Should().Equal(0, 0, 0);
+    }
+
+    [Fact]
+    public void Quest_ToDto_ReportsExpiredState()
+    {
+        var faker = new Faker();
+        var quest = faker.Quest(questType: QuestType.Expired);
+        quest.ToDto(faker.Player()).Expired.Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData(QuestType.Active, 0)]
+    [InlineData(QuestType.Expired, 0)]
+    [InlineData(QuestType.Completed, 1)]
+    public void Quest_Dependency_RequiresCompletedState(QuestType state, int expected)
+    {
+        var faker = new Faker();
+        var player = faker.Player();
+        var dependent = faker.Quest(name: "qm_test_dependency", length: 1);
+        player.Quests.Add(dependent);
+        player.Quests.Add(faker.Quest(name: "qm_test_quest", length: 3, questType: state));
+
+        player.HandleQuestsProgress("");
+
+        dependent.Progress[0].Should().Be(expected);
+    }
 }

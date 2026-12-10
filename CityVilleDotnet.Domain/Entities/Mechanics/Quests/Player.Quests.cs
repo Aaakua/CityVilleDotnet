@@ -22,13 +22,15 @@ public partial class Player
 
             if (questItem is null) continue;
 
+            quest.EnsureTaskCount(questItem.Tasks.Tasks.Count);
             var index = -1;
 
             foreach (var task in questItem.Tasks.Tasks)
             {
                 index++;
 
-                if (quest.Progress[index] + quest.Purchased[index] >= int.Parse(task.Total)) continue;
+                if (!int.TryParse(task.Total, out var required) || required < 0) continue;
+                if ((long)quest.Progress[index] + quest.Purchased[index] >= required) continue;
 
                 // GameQuestUtility::isQuestTaskAutoComplete
                 if (task.AutoComplete)
@@ -244,6 +246,14 @@ public partial class Player
                     continue;
                 }
 
+                // Quest prerequisites depend on quest history, not on loaded world objects.
+                if (actionTask == "isQuestCompleted")
+                {
+                    if (Quests.Any(q => q.Name == task.Type && q.QuestType == QuestType.Completed))
+                        quest.Progress[index] = Math.Max(quest.Progress[index], 1);
+                    continue;
+                }
+
                 // Here we can check global values like counting population or buildings
 
                 if (!IsWorldLoaded() || task.Type is null) continue;
@@ -326,9 +336,7 @@ public partial class Player
 
                         quest.Progress[index] = value;
                         continue;
-                    case "isQuestCompleted":
-                        quest.Progress[index] = Quests.Count(q => q.Name == task.Type);
-                        continue;
+
                     case "countPlayerMapExpansions":
                         quest.Progress[index] = ExpansionsPurchased;
                         continue;
@@ -533,17 +541,28 @@ public partial class Player
     public List<InventoryItem> CheckCompletedQuests()
     {
         var newQuests = new List<Quest>();
+        var knownNames = Quests.Select(q => q.Name).ToHashSet(StringComparer.Ordinal);
+        var completedNames = Quests.Where(q => q.QuestType == QuestType.Completed)
+            .Select(q => q.Name).ToHashSet(StringComparer.Ordinal);
         var consumedItems = new List<InventoryItem>();
 
-        foreach (var item in Quests.Where(x => x.QuestType == QuestType.Active))
+        foreach (var item in Quests.Where(x => x.QuestType == QuestType.Active).ToList())
         {
+            // Older saves can contain duplicate quest rows. Never grant their rewards twice.
+            if (completedNames.Contains(item.Name))
+            {
+                item.QuestType = QuestType.Completed;
+                continue;
+            }
+
             if (item.IsCompleted())
             {
                 item.QuestType = QuestType.Completed;
+                completedNames.Add(item.Name);
                 item.ClaimRewards(this);
                 consumedItems.AddRange(ConsumeQuestItems(item.Name));
 
-                newQuests.AddRange(item.StartSequels());
+                newQuests.AddRange(item.StartSequels().Where(q => knownNames.Add(q.Name)));
             }
         }
 
@@ -569,7 +588,8 @@ public partial class Player
         foreach (var consumption in consumptions.Where(x => x.Type == "inventory"))
         {
             var owned = CountInventoryItem(consumption.Name);
-            var amount = consumption.Number == "all" ? owned : Math.Min(int.Parse(consumption.Number ?? "0"), owned);
+            var amount = consumption.Number == "all" ? owned :
+                int.TryParse(consumption.Number, out var requested) ? Math.Min(requested, owned) : 0;
 
             if (amount <= 0) continue;
 
@@ -588,22 +608,28 @@ public partial class Player
     public List<InventoryItem> ConsumeQuestInitItems()
     {
         var removed = new List<InventoryItem>();
+        var completedNames = Quests.Where(q => q.QuestType == QuestType.Completed)
+            .Select(q => q.Name).ToHashSet(StringComparer.Ordinal);
 
         foreach (var quest in Quests.Where(x => x.QuestType == QuestType.Active))
         {
-            var tasks = QuestSettingsManager.Instance.GetItem(quest.Name)?.Tasks.Tasks ?? [];
+            if (completedNames.Contains(quest.Name)) continue;
+            var tasks = QuestSettingsManager.Instance.GetItem(quest.Name)?.Tasks.Tasks;
+            if (tasks is null) continue;
+            quest.EnsureTaskCount(tasks.Count);
 
             for (var index = 0; index < tasks.Count; index++)
             {
                 var task = tasks[index];
 
                 if (task.Action != "consumeItemsAtInit" || task.Type is null) continue;
-                if (quest.Progress[index] + quest.Purchased[index] >= int.Parse(task.Total)) continue;
+                if (!int.TryParse(task.Total, out var required) || required < 0) continue;
 
-                foreach (var name in task.Type.Split(','))
+                foreach (var name in task.Type.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).Distinct())
                 {
-                    var owned = CountInventoryItem(name);
-
+                    var remaining = (long)required - quest.Progress[index] - quest.Purchased[index];
+                    if (remaining <= 0) break;
+                    var owned = (int)Math.Min(CountInventoryItem(name), remaining);
                     if (owned <= 0) continue;
 
                     quest.Progress[index] += owned;

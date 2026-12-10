@@ -5,6 +5,8 @@ on:
     branches:
       - '2012'
       - '2013'
+      - 'questfix'
+  workflow_dispatch:
   pull_request:
     branches:
       - '2012'

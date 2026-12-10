@@ -26,6 +26,30 @@
 		}
 	</script>
 	
+	<script>
+		// Configure the emulator before its script loads.
+		const cvOptions = new URLSearchParams(location.search);
+		const cvQuality = cvOptions.get("quality");
+		const cvRenderer = cvOptions.get("renderer");
+		const cvDebug = cvOptions.get("diagnostics") === "1";
+		const cvWeak = cvTouch && ((navigator.hardwareConcurrency || 8) <= 4 ||
+			(navigator.deviceMemory && navigator.deviceMemory <= 3));
+		window.RufflePlayer = window.RufflePlayer || {};
+		window.RufflePlayer.config = {
+			allowScriptAccess: true,
+			autoplay: "on",
+			unmuteOverlay: "hidden",
+			logLevel: "warn",
+			polyfills: true,
+			allowFullscreen: true,
+			wmode: "window",
+			deviceFontRenderer: "canvas",
+			maxExecutionDuration: 360,
+			quality: ["low", "medium", "high"].includes(cvQuality) ? cvQuality : (cvWeak ? "low" : cvTouch ? "medium" : "high"),
+			preferredRenderer: cvRenderer === "webgl" || cvIos ? "wgpu-webgl" :
+				["webgpu", "wgpu-webgl", "canvas"].includes(cvRenderer) ? cvRenderer : null
+		};
+	</script>
 	@if (Model.UseSwf2Es)
 	{
 		<script type="module">
@@ -40,6 +64,8 @@
 	{
 		<script type="text/javascript" src="ruffle/ruffle.js?v=3"></script>
 	}
+
+	<script src="@Url.Content("~/cv-performance.js")" defer></script>
 
 	<style>
 		#cvGame { width: 960px; height: 756px; }
@@ -146,11 +172,11 @@
 	}
 
 	function ZStatsCount() {
-		console.log("ZStats", Array.prototype.slice.call(arguments));
+		if (cvDebug) console.debug("ZStats", Array.prototype.slice.call(arguments));
 	}
 
 	function ZStatsCountSample() {
-		console.log("ZStats", Array.prototype.slice.call(arguments));
+		if (cvDebug) console.debug("ZStats", Array.prototype.slice.call(arguments));
 	}
 
 	function recordLoadStats(step) {
@@ -274,18 +300,5 @@
 		fitGame();
 	}
 
-	window.RufflePlayer = window.RufflePlayer || {};
-	window.RufflePlayer.config = {
-		allowScriptAccess: true,
-		autoplay: "on",
-		unmuteOverlay: "hidden",
-		logLevel: "warn",
-		polyfills: true,
-		allowFullscreen: true,
-		wmode: "window",
-		deviceFontRenderer: "canvas",
-		maxExecutionDuration: 360,
-		quality: cvTouch ? "low" : "high",
-		preferredRenderer: cvIos ? "wgpu-webgl" : null
-	};
+
 </script>
