@@ -1,0 +1,20 @@
+# Changelog — restauración CityVille 2012
+
+Los cambios integrados se distinguen de candidatos. Mantener créditos, GPL-3.0 y archivos originales. Consultar [registro de bugs](docs/BUG-TRACKER.md), [manual](docs/CITYVILLE-2012-RESTORATION.md) y [especificación de ingeniería inversa](docs/CITYVILLE-2012-REVERSE-ENGINEERING.md).
+
+## 2026-12-10 — línea base integrada
+
+### Correcciones
+- CV-001: orden correcto de validación del coste de mejoras múltiples, sin cambiar cobro.
+- CV-002/CV-003/CV-004/CV-005: recuperación automática de iconos indexados en XML, Equality District, mixed_tree y panda_balloon; original tiene prioridad.
+- CV-008: reutilización de grupos visuales estáticos simples con geometría y anclajes de una orientación superviviente.
+- CV-019: CI privado en legacy2012 sin importación de main.
+- Créditos ampliados con referencias a besuper, AllGamersRD17 y Zynga; GPL y autores existentes conservados.
+
+### Pruebas
+- 883 -> 890 -> 895 -> 902 aprobadas; 537 dominio y 365 integración. Sin omitidas ni fallidas. 14 warnings FluorineFX conocidos.
+- Validación posterior a integración [privada](https://github.com/Aaakua/CVPRIV/actions/runs/48604372575) y [pública](https://github.com/Aaakua/CityVilleDotnet/actions/runs/48604382622).
+- Visual real y mecánicas pendientes según tracker. No cambios en tiempos, balance, datos de usuarios ni assets originales.
+
+### Documentación
+- Manual maestro, especificación funcional/no funcional de ingeniería inversa, registro de bugs y este historial. Actualizar cuando se integren mejoras.

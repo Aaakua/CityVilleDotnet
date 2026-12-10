@@ -108,3 +108,10 @@ Checklist de aceptación visual: abrir misiones Igualdad, Parque Nacional y atra
 ## Créditos
 
 Ver README y LICENSE. Referencias: besuper/CityVilleDotnet y AllGamersRD17/CityVilleDotnet-AllowGames, comunidad de preservación xmohamedX1, Captain Rusty, MissTery, Antonio225 y nidzo; Zynga Inc. es titular del juego y sus assets. Aaakua mantiene la restauración de 2012. Registrar procedencia de cada nueva adaptación y mantener avisos de autores y licencias.
+
+## Documentación viva y estado actual
+
+- [Especificación de ingeniería inversa](CITYVILLE-2012-REVERSE-ENGINEERING.md): requisitos, contratos y guía desde cero.
+- [Registro de bugs](BUG-TRACKER.md): evidencia, prioridad y estado de validación.
+- [Historial de cambios](../CHANGELOG.md): entregas integradas y pruebas.
+- CI posterior a integración aprobado 902/902 en ambas ramas (ver tracker). Cada mejora debe actualizar estos registros; separar CI de prueba visual.

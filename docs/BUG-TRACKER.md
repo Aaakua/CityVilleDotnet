@@ -1,0 +1,32 @@
+# Registro de bugs y validaciones de CityVille 2012
+
+Actualizado 2026-12-10. Estados: investigación, candidato, CI aprobado, integrado, validación visual pendiente, verificado en juego. No cerrar por compilar. Cada cambio debe actualizar este documento, CHANGELOG.md y, cuando cambie arquitectura o reglas, el manual y la especificación de ingeniería inversa.
+
+| ID | Prioridad | Incidencia / evidencia | Estado / siguiente paso |
+| --- | --- | --- | --- |
+| CV-001 | Alta | BuyUpgradeBuildings devolvía InvalidData en lugar de InvalidState si no había cashCost | Integrado, regresión aprobada; conservar cobro de lote hasta evidencia |
+| CV-002 | Alta | Misiones rosa: iconos faltantes; 1.388 referencias sin candidato en auditoría | Parcial, recuperación automática y 19 nuevas pruebas aprobadas; auditar causas funcionales |
+| CV-003 | Alta | Distrito Igualdad: macro y componentes con texturas perdidas | Parcial, iconos integrados; validar geometría y cadena en SWF |
+| CV-004 | Alta | Parque Nacional nivel 4: faltan vistas; cosecha y misión pendientes | Parcial, iconos integrados; comprobar efectos y contadores; no alterar tiempos |
+| CV-005 | Alta | q_roadside_attract_3: mediciones/socios y diálogo | Investigación: PartnerBuildDataService, MeasureDelegate; no fabricar mediciones |
+| CV-006 | Alta | q_factory_municipal_1: Show Me/Place bloquea UI | Investigación: GlassFactoryBuildableDoober.xml y DowntownFactory.xml ausentes; no inventar diálogo |
+| CV-007 | Media | WonderCraft: planos, madera, cabecera y SWF ausente | Parcial: variantes 75/64; revisar rutas y UI, no fabricar SWF |
+| CV-008 | Alta | Geometría al reutilizar orientación | Integrado, 5 regresiones aprobadas; visual pendiente |
+| CV-009 | Alta | Atlas: formato inválido/archivo que desaparece puede interrumpir arranque | Investigación, validar cabecera y captura de IO sin ocultar error del XML esencial |
+| CV-010 | Alta | Colocación/movimiento no valida todas las colisiones | Investigación: excepciones, agua, macro, puentes, tamaño y rotación |
+| CV-011 | Alta | Mejoras: requisitos crew/población y alias de IDs | Investigación, verificar SWF antes de alterar economía |
+| CV-012 | Alta | Expiración de misiones activas basada en nombres de cliente | Investigación: confirmar semántica original de CheckInvalidQuests y fechas |
+| CV-013 | Media | Tienda de monedas/CV Cash | Pendiente, controles Flash; conservar moneda interna |
+| CV-014 | Media | Clasificación estacional y fechas incoherentes | Investigación histórica, no cambiar fechas automáticamente |
+| CV-015 | Alta | Recolección infinita/ciclos cortos (15 objetos auditados) | Solo investigación, prohibida modificación |
+| CV-016 | Media | FluorineFX: 14 warnings, SYSLIB0054 y CA2022 | Investigación separada con regresiones AMF |
+| CV-017 | Media | Globos, represa, eléctrica, rescate alien, árboles de invierno, tren, rascacielos acuáticos, vecindario 16 | Sustitutos parciales y casos pendientes, ver auditorías originales |
+| CV-018 | Alta | Fábrica de vidrio, alas y objetivos Downtown | Parcial; verificar capas, mundo completo y requisitos |
+| CV-019 | Media | CI privado no ejecutaba pruebas de legacy2012 | Integrado, workflow privado de solo lectura, 902/902 |
+| CV-020 | Media | Assets con case incorrecto y rutas alternativas | Parcial; resolver originales sin ambigüedad, no confundir fallback con original |
+
+## Registro de validación
+
+- 883/883 inicial; 890/890 iconos; 895/895 orientaciones; 902/902 iconos de cadenas.
+- 902/902 después de integración: [CVPRIV](https://github.com/Aaakua/CVPRIV/actions/runs/48604372575) / [CityVilleDotnet](https://github.com/Aaakua/CityVilleDotnet/actions/runs/48604382622).
+- No se ha confirmado aquí el render de la ciudad del propietario. Registrar cada prueba local con ID de bug, objeto/misión, mundo, etapa, commit, pasos, resultado esperado/real, log AMF y cabecera X-CityVille-Asset. No publicar datos privados.
