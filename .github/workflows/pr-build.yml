@@ -12,6 +12,7 @@ on:
       - validation-2012-action-integrity
       - validation-2012-move-quests
       - validation-2012-icon-fidelity
+      - validation-2012-icon-read-safety
   pull_request:
     branches:
       - main

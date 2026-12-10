@@ -383,14 +383,26 @@ public class FallbackAssetMiddleware(
         byte[]? bytes = null;
         if (donor is not null && FindCaseInsensitiveAsset(env.WebRootPath, donor) is { } source)
         {
-            using var image = SKBitmap.Decode(source);
-            if (image is not null && image.Width > 0 && image.Height > 0)
+            try
             {
-                // The original same-chain icon may already match the requested size.
-                // Do not add margins or resample genuine compatible artwork.
+                // Decode and serve the same snapshot; do not read the donor twice.
+                var original = await File.ReadAllBytesAsync(source, context.RequestAborted);
+                if (original.Length < 33 ||
+                    !original.AsSpan(0, 8).SequenceEqual(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }) ||
+                    BinaryPrimitives.ReadUInt32BigEndian(original.AsSpan(8, 4)) != 13 ||
+                    !original.AsSpan(12, 4).SequenceEqual("IHDR"u8))
+                    throw new InvalidDataException("Icon donor is not a PNG");
+                var sourceWidth = BinaryPrimitives.ReadInt32BigEndian(original.AsSpan(16, 4));
+                var sourceHeight = BinaryPrimitives.ReadInt32BigEndian(original.AsSpan(20, 4));
+                if (sourceWidth <= 0 || sourceHeight <= 0 || (long)sourceWidth * sourceHeight > 32_000_000)
+                    throw new InvalidDataException("Invalid icon donor dimensions");
+                using var image = SKBitmap.Decode(original);
+                if (image is null || image.Width != sourceWidth || image.Height != sourceHeight)
+                    throw new InvalidDataException("Unable to decode icon donor");
+
                 if (image.Width == size && image.Height == size)
                 {
-                    bytes = await File.ReadAllBytesAsync(source, context.RequestAborted);
+                    bytes = original;
                 }
                 else
                 {
@@ -406,6 +418,10 @@ public class FallbackAssetMiddleware(
                     bytes = data.ToArray();
                 }
                 context.Response.Headers["X-CityVille-Asset"] = "same-item-thumbnail";
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException or InvalidOperationException)
+            {
+                logger.LogWarning(ex, "Skipping incompatible optional icon donor {Path}", requestPath);
             }
         }
         if (bytes is null)

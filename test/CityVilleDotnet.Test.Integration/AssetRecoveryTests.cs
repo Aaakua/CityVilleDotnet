@@ -76,6 +76,36 @@ public sealed class AssetRecoveryTests : IDisposable
     }
 
     [Fact]
+    public async Task MislabeledJpegDonor_DoesNotServeJpegAsPng()
+    {
+        const string donor = "assets/missions/equality_district0_icon.png";
+        WriteIcon(donor, 64);
+        var path = Path.Combine(_root, donor);
+        using var bitmap = SKBitmap.Decode(path);
+        using var image = SKImage.FromBitmap(bitmap);
+        using var data = image.Encode(SKEncodedImageFormat.Jpeg, 100);
+        File.WriteAllBytes(path, data.ToArray());
+        var response = await Request("/assets/missions/equality_district1_icon.png");
+        Assert.Equal(200, response.StatusCode);
+        Assert.Equal("missing-ui-icon", response.Headers["X-CityVille-Asset"].ToString());
+        Assert.Equal("image/png", response.ContentType);
+        AssertIcon(response, 64);
+    }
+
+    [Fact]
+    public async Task TruncatedPngDonor_UsesNeutralIcon()
+    {
+        const string donor = "assets/missions/equality_district0_icon.png";
+        WriteIcon(donor, 64);
+        var path = Path.Combine(_root, donor);
+        File.WriteAllBytes(path, File.ReadAllBytes(path)[..24]);
+        var response = await Request("/assets/missions/equality_district1_icon.png");
+        Assert.Equal(200, response.StatusCode);
+        Assert.Equal("missing-ui-icon", response.Headers["X-CityVille-Asset"].ToString());
+        AssertIcon(response, 64);
+    }
+
+    [Fact]
     public async Task MissingChainDonor_UsesNeutralIconRatherThanUnrelatedArt()
     {
         WriteIcon("assets/missions/panda_balloon0_icon.png", 64);
