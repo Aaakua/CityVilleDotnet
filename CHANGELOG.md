@@ -23,6 +23,8 @@ Los cambios integrados se distinguen de candidatos. Mantener créditos, GPL-3.0 
 
 - Validación de cabecera PNG IHDR de atlas opcionales y tolerancia a errores de lectura; no modificar grupos con múltiples assets de calidad. 7 pruebas nuevas; 909/909 aprobadas en ambos candidatos antes de integrar. No se valida decodificación completa ni se altera gameplay.
 
-## Candidato — CV-021/CV-022 (no integrado)
+## 2026-12-10 — CV-021/CV-022 integrados
 
-Rechazar Build tras completar etapas y alias duplicados en mejoras múltiples antes de mutar. Dos regresiones nuevas, objetivo 911; pendiente CI. Sin cambios en coste de lote.
+Rechazar Build tras completar etapas y alias duplicados en mejoras múltiples antes de mutar. Dos regresiones nuevas, 911/911 aprobadas antes de integrar. Sin cambios en coste de lote.
+
+Validación CV-021/CV-022: 911/911 en ambos candidatos, 0 fallidas/omitidas, 14 warnings conocidos. [CVPRIV](https://github.com/Aaakua/CVPRIV/actions/runs/48607213748) / [CityVilleDotnet](https://github.com/Aaakua/CityVilleDotnet/actions/runs/48607352579). Integrados 2026-12-10; prueba en cliente real pendiente.

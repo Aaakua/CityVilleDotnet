@@ -25,8 +25,8 @@ Actualizado 2026-12-10. Estados: investigación, candidato, CI aprobado, integra
 | CV-019 | Media | CI privado no ejecutaba pruebas de legacy2012 | Integrado, workflow privado de solo lectura, 902/902 |
 | CV-020 | Media | Assets con case incorrecto y rutas alternativas | Parcial; resolver originales sin ambigüedad, no confundir fallback con original |
 
-| CV-021 | Alta | Build acepta otra etapa tras alcanzar AtGate | Candidato: rechazar antes de gastar energía; CI pendiente |
-| CV-022 | Alta | IDs temporal y permanente pueden resolver al mismo edificio en mejoras múltiples | Candidato: validar identidad persistida antes de cobrar; CI pendiente |
+| CV-021 | Alta | Build acepta otra etapa tras alcanzar AtGate | Integrado: rechazo antes de gastar energía; 911/911 CI |
+| CV-022 | Alta | IDs temporal y permanente pueden resolver al mismo edificio en mejoras múltiples | Integrado: identidad persistida antes de cobrar; 911/911 CI |
 
 ## Registro de validación
 
@@ -35,3 +35,5 @@ Actualizado 2026-12-10. Estados: investigación, candidato, CI aprobado, integra
 - No se ha confirmado aquí el render de la ciudad del propietario. Registrar cada prueba local con ID de bug, objeto/misión, mundo, etapa, commit, pasos, resultado esperado/real, log AMF y cabecera X-CityVille-Asset. No publicar datos privados.
 
 - CV-009: 909/909 en ambos candidatos ([privado](https://github.com/Aaakua/CVPRIV/actions/runs/48606045889), [público](https://github.com/Aaakua/CityVilleDotnet/actions/runs/48606132805)); integrado 2026-12-10.
+
+Validación CV-021/CV-022: 911/911 en ambos candidatos, 0 fallidas/omitidas, 14 warnings conocidos. [CVPRIV](https://github.com/Aaakua/CVPRIV/actions/runs/48607213748) / [CityVilleDotnet](https://github.com/Aaakua/CityVilleDotnet/actions/runs/48607352579). Integrados 2026-12-10; prueba en cliente real pendiente.

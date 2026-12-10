@@ -120,6 +120,8 @@ Ver README y LICENSE. Referencias: besuper/CityVilleDotnet y AllGamersRD17/CityV
 
 Protección de lectura de atlas opcionales y geometría de múltiples variantes. 7 regresiones adicionales, 909/909 aprobadas en ambos candidatos; integrado en las ramas de uso, prueba visual pendiente. Véase tracker y changelog.
 
-### Candidatos CV-021/CV-022
+### CV-021/CV-022 integrados
 
-Integridad de construcción y mejoras: dos regresiones pendientes de CI; no integradas.
+Integridad de construcción y mejoras: dos regresiones aprobadas; integradas en ambas ramas.
+
+Validación CV-021/CV-022: 911/911 en ambos candidatos, 0 fallidas/omitidas, 14 warnings conocidos. [CVPRIV](https://github.com/Aaakua/CVPRIV/actions/runs/48607213748) / [CityVilleDotnet](https://github.com/Aaakua/CityVilleDotnet/actions/runs/48607352579). Integrados 2026-12-10; prueba en cliente real pendiente.
