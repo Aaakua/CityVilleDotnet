@@ -8,6 +8,9 @@ using SkiaSharp;
 
 namespace CityVilleDotnet.Test.Integration;
 
+// Use the existing collection fixture so the global game settings are initialized
+// before the middleware looks up construction placeholders.
+[Collection("Database")]
 public sealed class AssetRecoveryTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "cityville-assets-" + Guid.NewGuid().ToString("N"));
