@@ -43,8 +43,13 @@ public static class QuestDtoMapper
     
     public static List<QuestDto> ToQuestComponent(this List<Quest> model)
     {
+        return model.ActiveQuestRows().Select(x => x.ToDto()).ToList();
+    }
+
+    public static IEnumerable<Quest> ActiveQuestRows(this IEnumerable<Quest> model)
+    {
         var completed = model.Where(x => x.QuestType == QuestType.Completed).Select(x => x.Name).ToHashSet(StringComparer.Ordinal);
         return model.Where(x => x.QuestType == QuestType.Active && !completed.Contains(x.Name))
-            .DistinctBy(x => x.Name).Select(x => x.ToDto()).ToList();
+            .DistinctBy(x => x.Name);
     }
 }

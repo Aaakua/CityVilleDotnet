@@ -1,0 +1,93 @@
+using CityVilleDotnet.Api.Data;
+using Microsoft.Extensions.Logging.Abstractions;
+using SkiaSharp;
+using System.Xml.Linq;
+
+namespace CityVilleDotnet.Test.Integration;
+
+public sealed class ReportedVisualRegressionTests : IDisposable
+{
+    private readonly string _root = Path.Combine(Path.GetTempPath(), "cv-reported-" + Guid.NewGuid().ToString("N"));
+    private const string Fox = "assets/zoo/animals_mountain/animal_fox/";
+    private const string Atlas = Fox + "animal_fox_SE_pb_51x48.png";
+    private const string Tex = Fox + "animal_fox_tex_01.png";
+    private const string Icon = "assets/test/fox_icon.png";
+    public ReportedVisualRegressionTests() => Directory.CreateDirectory(Path.Combine(_root, "assets"));
+
+    private void Png(string path, int w, int h)
+    {
+        var file = Path.Combine(_root, path);
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        using var bitmap = new SKBitmap(w, h);
+        using var image = SKImage.FromBitmap(bitmap);
+        using var data = image.Encode(SKEncodedImageFormat.Png, 100);
+        File.WriteAllBytes(file, data.ToArray());
+    }
+
+    private XDocument Build(string body)
+    {
+        var file = Path.Combine(_root, "gameSettings.xml");
+        var original = "<settings>" + body + "</settings>";
+        File.WriteAllText(file, original);
+        var bytes = CompatibleGameSettings.Build(_root, NullLogger.Instance);
+        Assert.Equal(original, File.ReadAllText(file));
+        return XDocument.Parse(System.Text.Encoding.UTF8.GetString(bytes).TrimStart('\uFEFF'));
+    }
+
+    [Theory]
+    [InlineData("animal_fox", "ALL", "SE", 52)]
+    [InlineData("animal_natlpark_fox", "SE", "SE", 52)]
+    [InlineData("animal_natlpark_fox", "SW", "SW", 50)]
+    public void FoxShader_RepairsOnlyAnimation(string name, string direction, string angle, int width)
+    {
+        Png(Atlas, 306, 288);
+        Png(Tex, 128, 128);
+        var doc = Build($"<items><item name='{name}'><sizeX>1</sizeX><image name='static' direction='{direction}'><image className='AnimatedShaderBitmap' numFrames='35' frameWidth='{width}' frameHeight='48' fps='18' offsetX='-16' offsetY='1'><asset name='animation' url='{Fox}animal_fox_{angle}_pb_{width}x48.png'/><asset name='texture' url='{Tex}'/></image></image></item></items>");
+        var img = doc.Descendants("image").Single(x => x.Attribute("className") is not null);
+        Assert.Equal("51", (string?)img.Attribute("frameWidth"));
+        Assert.Equal("35", (string?)img.Attribute("numFrames"));
+        Assert.Equal("18", (string?)img.Attribute("fps"));
+        Assert.Equal("-16", (string?)img.Attribute("offsetX"));
+        Assert.Equal(Atlas, (string?)img.Elements("asset").First().Attribute("url"));
+        Assert.Equal(Tex, (string?)img.Elements("asset").Last().Attribute("url"));
+        Assert.Equal(direction, (string?)img.Parent!.Attribute("direction"));
+    }
+
+    [Fact]
+    public void FoxShader_InsufficientFramesDoesNotReplace()
+    {
+        Png(Atlas, 51, 48);
+        Png(Tex, 128, 128);
+        var doc = Build($"<items><item name='animal_fox'><image name='static' direction='ALL'><image className='AnimatedShaderBitmap' numFrames='35' frameWidth='52' frameHeight='48'><asset name='animation' url='{Fox}animal_fox_SE_pb_52x48.png'/><asset name='texture' url='{Tex}'/></image></image></item></items>");
+        Assert.Equal("52", (string?)doc.Descendants("image").Last().Attribute("frameWidth"));
+    }
+
+    [Fact]
+    public void CollectionToken_UsesExactSourceItemIcon()
+    {
+        Png(Icon, 75, 75);
+        var doc = Build($"<collections><collection><collectables><collectable name='animal_natlpark_fox_token'/></collectables></collection></collections><items><item name='animal_natlpark_fox_token'><cost>100</cost></item><item name='animal_natlpark_fox'><image name='icon' url='{Icon}'/></item><item name='unrelated_token'/></items>");
+        var token = doc.Descendants("item").First();
+        Assert.Equal(2, token.Elements("image").Count());
+        Assert.All(token.Elements("image"), x => Assert.Equal(Icon, (string?)x.Attribute("url")));
+        Assert.Equal("100", token.Element("cost")!.Value);
+        Assert.Empty(doc.Descendants("item").Last().Elements("image"));
+    }
+
+    [Fact]
+    public void CollectionIcon_UsesSurvivingSameItemVariant()
+    {
+        Png(Icon, 75, 75);
+        var doc = Build($"<collections><collection><collectables><collectable name='test_pin'/></collectables></collection></collections><items><item name='test_pin'><image name='icon' url='{Icon}'/><image name='initial' url='assets/test/missing.png'/></item></items>");
+        Assert.All(doc.Descendants("image"), x => Assert.Equal(Icon, (string?)x.Attribute("url")));
+    }
+
+    [Fact]
+    public void CollectionToken_WithoutOriginalDonorRemainsUnchanged()
+    {
+        var doc = Build("<collections><collection><collectables><collectable name='animal_natlpark_fox_token'/></collectables></collection></collections><items><item name='animal_natlpark_fox_token'/><item name='animal_natlpark_fox'><image name='icon' url='assets/test/missing.png'/></item></items>");
+        Assert.Empty(doc.Descendants("item").First().Elements("image"));
+    }
+
+    public void Dispose() => Directory.Delete(_root, true);
+}

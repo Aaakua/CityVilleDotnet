@@ -33,7 +33,12 @@ Actualizado 2026-12-10. Estados: investigación, candidato, CI aprobado, integra
 
 | CV-025 | Media | Iconos originales de tamaño compatible se reescalan innecesariamente y pierden nitidez | Integrado: conserva bytes originales; 914/914 CI |
 
-| CV-026 | Media | Donante de icono ilegible, truncado o con extensión PNG incorrecta puede causar fallo o respuesta MIME incorrecta | Candidato: validar y decodificar una sola lectura; dos pruebas pendientes |
+| CV-026 | Media | Donante de icono ilegible, truncado o con extensión PNG incorrecta puede causar fallo o respuesta MIME incorrecta | Integrado: 916/916; validación de donante PNG |
+
+| CV-027 | Alta | Popup de misión terminada reaparece al iniciar | Candidato: alinear secuencia y QuestComponent; verificar caso real |
+| CV-028 | Alta | Colecciones sin imágenes | Candidato: 27 tokens y 20 variantes en ZIP; validar en SWF |
+| CV-029 | Alta | Zorro muestra cuadro transparente | Candidato: atlas shader original, 35 frames, ambas variantes |
+| CV-030 | Alta | Rascacielos marino roto | Investigación: seis iconos originales; sprites de mapa ausentes |
 
 ## Registro de validación
 
@@ -59,6 +64,10 @@ Los iconos PNG donantes que coincidan en ancho y alto con el tamaño solicitado 
 
 Validación CV-025: 914/914 en ambos candidatos, 0 fallidas y omitidas, integrado 2026-12-10. [CVPRIV](https://github.com/Aaakua/CVPRIV/actions/runs/48613326167) / [CityVilleDotnet](https://github.com/Aaakua/CityVilleDotnet/actions/runs/48613447396). No confundir con las 914 pruebas de la rama de almacenamiento retenida.
 
-### CV-026 — candidato, no integrado
+### CV-026 — integrado
 
-Validar firma e IHDR PNG y dimensiones del donante antes de decodificar; utilizar los mismos bytes para validar y servir, omitir donantes opcionales ilegibles y conservar el fallback neutral documentado. No alterar archivos originales ni ampliar el conjunto de sustituciones. Dos regresiones para JPEG con nombre PNG y cabecera truncada; objetivo 916 sobre base integrada 914. Pendiente CI y cliente real.
+Validar firma e IHDR PNG y dimensiones del donante antes de decodificar; utilizar los mismos bytes para validar y servir, omitir donantes opcionales ilegibles y conservar el fallback neutral documentado. No alterar archivos originales ni ampliar el conjunto de sustituciones. Dos regresiones para JPEG con nombre PNG y cabecera truncada; 916/916 en ambos candidatos; integrado. Cliente real pendiente.
+
+### Informe de pruebas locales y candidatos, 2026-12-10
+
+CV-026: 916/916 en ambos repositorios, integrado antes de este lote ([privado](https://github.com/Aaakua/CVPRIV/actions/runs/48621395765), [público](https://github.com/Aaakua/CityVilleDotnet/actions/runs/48621523710)). CV-027: el usuario reporta que ¡Al corriente de todo! vuelve a mostrar finalización en cada inicio. Inconsistencia observada: UserDto construía savedQuestSequence con activos que QuestComponent excluía si había fila completada homónima; candidato unifica selección, sin cambiar recompensas, filas ni estados. No se demuestra aún que sea causa única del popup. CV-028: XML original contiene 462 piezas distintas, 435 con icono presente, 415 con initial presente (comparación sin distinguir mayúsculas); 27 tokens sin imágenes tienen icono original de objeto homónimo sin sufijo _token; 20 referencias faltantes cuentan con variante icon/initial del mismo item. Candidato aplica solo al XML visual; conservar originales. CV-029: zorro zoo y parque, atlas SE 51x48 original de 306x288 (36 celdas para 35 frames), textura original 128x128; reparar combinación shader y ambas orientaciones cuando faltan. CV-030: rascacielos marino skyscraper_water_1..6: seis iconos 75x75 originales, ninguna textura SW principal ni animación de nivel 6 en ZIP. Requiere reconstrucción visual proporcional basada en iconos o recuperación auténtica, no usar un edificio ajeno. CV-003 Igualdad y CV-017 Alien Rescue reabiertos por pruebas locales; macro y componentes requieren contraste con XML servido y logs, sprites de los cuatro aliens ausentes, no confundir icono grupal con personaje individual. Ocho regresiones nuevas previstas (924 sobre base 916), sin modificar tiempos, economy, huella o datos. Los candidatos de este lote no están integrados.

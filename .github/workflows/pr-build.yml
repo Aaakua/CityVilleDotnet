@@ -13,6 +13,7 @@ on:
       - validation-2012-move-quests
       - validation-2012-icon-fidelity
       - validation-2012-icon-read-safety
+      - validation-2012-fox-collections-quests
   pull_request:
     branches:
       - main

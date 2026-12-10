@@ -20,9 +20,8 @@ public static class UserDtoMapper
 {
     public static UserDto ToDto(this Player model, IEnumerable<World>? additionalWorlds = null)
     {
-        var activeQuests = model.Quests
-            .Where(q => q.QuestType == QuestType.Active)
-            .ToList();
+        // All login payloads must agree: completed legacy duplicates must not reappear in savedQuestSequence.
+        var activeQuests = model.Quests.ActiveQuestRows().ToList();
 
         // The client replaces its whole summaries map on each response, so every world must always be present
         var summaryWorlds = model.Worlds
@@ -49,7 +48,7 @@ public static class UserDtoMapper
                 CreationTimestamp = model.CreationTimestamp.ToUnixTimeMilliseconds(),
                 FirstDay = model.FirstDay,
                 IsNew = model.IsNew,
-                CompletedQuests = model.Quests.Where(q => q.QuestType == QuestType.Completed).Select(q => q.Name).ToList(),
+                CompletedQuests = model.Quests.Where(q => q.QuestType == QuestType.Completed).Select(q => q.Name).Distinct(StringComparer.Ordinal).ToList(),
                 QuestsExpired = model.Quests.Where(q => q.QuestType == QuestType.Expired).Select(q => q.Name).ToList(),
                 LastPlayedWorldId = model.LastPlayedWorldType.ToDescriptionString(),
                 Player = new PlayerDto

@@ -4,6 +4,9 @@ using CityVilleDotnet.Common.Utils;
 using CityVilleDotnet.Domain.Enums;
 using CityVilleDotnet.Domain.GameEntities;
 using CityVilleDotnet.Factory.Quest;
+using CityVilleDotnet.Factory.Player;
+using CityVilleDotnet.Factory.World;
+using FluorineFx;
 using CityVilleDotnet.Test.Domain.Fixtures;
 using Microsoft.Extensions.Time.Testing;
 
@@ -61,4 +64,23 @@ public class QuestDtoTest
 
         component.Should().ContainSingle().Which.Name.Should().Be(active.Name);
     }
+
+    [Fact]
+    public void UserDto_CompletedLegacyDuplicate_IsNotInAnyActiveQuestPayload()
+    {
+        var faker = new Faker();
+        var player = faker.Player(world: faker.World(objects: []));
+        var done = faker.Quest(name: "qm_test_quest", questType: QuestType.Completed);
+        var stale = faker.Quest(name: done.Name);
+        stale.SetOrder(1, QuestLocation.Sidebar);
+        var active = faker.Quest(name: "qm_visitor_center", length: 2);
+        active.SetOrder(2, QuestLocation.Sidebar);
+        player.Quests.AddRange([done, stale, active]);
+        var info = player.ToDto().UserInfo;
+        info.CompletedQuests.Should().ContainSingle(x => x == done.Name);
+        info.Player.ActiveQuests.Should().ContainSingle().Which.Name.Should().Be(active.Name);
+        var summary = (ASObject)info.WorldSummary.Values.Single();
+        ((List<string>)summary["savedQuestSequence"]).Should().Equal(active.Name);
+    }
+
 }

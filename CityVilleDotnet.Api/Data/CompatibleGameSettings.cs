@@ -378,6 +378,80 @@ public static class CompatibleGameSettings
         }
     }
 
+    // Verified original fox atlas: 306x288, cells 51x48, 36 slots for 35 frames.
+    // Preserve the original shader texture and all animation settings except frame width.
+    private static void RepairFoxShader(XDocument doc, HashSet<string> exact, string root, ILogger logger)
+    {
+        const string folder = "assets/zoo/animals_mountain/animal_fox/";
+        const string donor = folder + "animal_fox_SE_pb_51x48.png";
+        const string texture = folder + "animal_fox_tex_01.png";
+        if (!exact.Contains(donor) || !exact.Contains(texture) ||
+            !TryReadAtlasDimensions(Path.Combine(root, donor), logger, out var w, out var h) ||
+            w % 51 != 0 || h % 48 != 0 || (long)(w / 51) * (h / 48) < 35) return;
+        foreach (var item in doc.Descendants("items").Elements("item").Where(i =>
+            (string?)i.Attribute("name") is "animal_fox" or "animal_natlpark_fox"))
+        {
+            foreach (var image in item.Elements("image").Where(g => (string?)g.Attribute("name") == "static").Elements("image"))
+            {
+                if ((string?)image.Attribute("className") != "AnimatedShaderBitmap" ||
+                    !WholeNumber((string?)image.Attribute("numFrames"), out var frames) || frames != 35 ||
+                    !WholeNumber((string?)image.Attribute("frameHeight"), out var height) || height != 48 ||
+                    image.Elements("asset").Count() != 2) continue;
+                var animation = image.Elements("asset").SingleOrDefault(a => (string?)a.Attribute("name") == "animation");
+                var shader = image.Elements("asset").SingleOrDefault(a => (string?)a.Attribute("name") == "texture");
+                var requested = (string?)animation?.Attribute("url");
+                if (requested is null || exact.Contains(requested) ||
+                    (requested != folder + "animal_fox_SE_pb_52x48.png" &&
+                     requested != folder + "animal_fox_SW_pb_50x48.png") ||
+                    (string?)shader?.Attribute("url") != texture) continue;
+                animation!.SetAttributeValue("url", donor);
+                image.SetAttributeValue("frameWidth", 51);
+                logger.LogInformation("Fox shader atlas repaired: {Asset}", requested);
+            }
+        }
+    }
+
+    // Collection token names correspond to their source object in the original XML.
+    // Only visual icon/initial groups are changed, never collection rewards or mechanics.
+    private static void RepairCollectionIcons(XDocument doc, HashSet<string> exact, ILogger logger)
+    {
+        var names = doc.Descendants("collections").Elements("collection").Elements("collectables")
+            .Elements("collectable").Select(c => (string?)c.Attribute("name")).OfType<string>()
+            .ToHashSet(StringComparer.Ordinal);
+        static bool IsIcon(XElement e) => (string?)e.Attribute("name") is "icon" or "initial";
+        bool Available(string? p) => p is not null && p.StartsWith("assets/", StringComparison.Ordinal) &&
+            p.EndsWith(".png", StringComparison.OrdinalIgnoreCase) &&
+            !p.Split('/').Any(s => s is "." or ".." || s.Contains('\\') || s.Contains(':')) && exact.Contains(p);
+        foreach (var container in doc.Descendants("items"))
+        {
+            var items = container.Elements("item").Where(i => i.Attribute("name") is not null)
+                .GroupBy(i => (string)i.Attribute("name")!).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
+            foreach (var name in names)
+            {
+                if (!items.TryGetValue(name, out var item)) continue;
+                var icons = item.Elements("image").Where(IsIcon).ToArray();
+                var donor = icons.Select(g => (string?)g.Attribute("url")).FirstOrDefault(Available);
+                if (donor is null && icons.Length == 0 && name.EndsWith("_token", StringComparison.Ordinal) &&
+                    items.TryGetValue(name[..^6], out var source))
+                {
+                    donor = source.Elements("image").Where(g => (string?)g.Attribute("name") == "icon")
+                        .Select(g => (string?)g.Attribute("url")).FirstOrDefault(Available);
+                    if (donor is not null)
+                    {
+                        item.Add(new XElement("image", new XAttribute("name", "icon"), new XAttribute("url", donor)));
+                        item.Add(new XElement("image", new XAttribute("name", "initial"), new XAttribute("url", donor)));
+                        logger.LogInformation("Collection token icon recovered: {Item}", name);
+                    }
+                    continue;
+                }
+                if (donor is null) continue;
+                foreach (var group in icons.Where(g => !g.HasElements && g.Attribute("url") is not null &&
+                    !Available((string?)g.Attribute("url"))))
+                    group.SetAttributeValue("url", donor);
+            }
+        }
+    }
+
     public static byte[] Build(string root, ILogger logger)
     {
         var doc = XDocument.Load(Path.Combine(root, "gameSettings.xml"), LoadOptions.PreserveWhitespace);
@@ -392,6 +466,8 @@ public static class CompatibleGameSettings
         RepairOtherBalloons(doc, exact);
         RepairElectricCompany(doc, exact);
         RepairSimpleStaticOrientations(doc, exact, logger);
+        RepairFoxShader(doc, exact, root, logger);
+        RepairCollectionIcons(doc, exact, logger);
         var folders = assets.Where(p => Dimensions.IsMatch(p)).ToLookup(p => Path.GetDirectoryName(p)!, StringComparer.OrdinalIgnoreCase);
         var changed = 0;
         var otherAngles = 0;
