@@ -29,6 +29,9 @@ internal sealed class BuyUpgradeBuildings(CityVilleDbContext context) : AmfServi
         if (request.Params.Length == 0 || request.Params[0].Length == 0 || request.Params[0].Distinct().Count() != request.Params[0].Length)
             return new CityVilleResponse().Error(GameErrorType.InvalidData);
         var buildings = request.Params[0].Select(world.GetBuildingByClientId).ToList();
+        if (buildings.Select(obj => obj.Id).Distinct().Count() != buildings.Count)
+            return new CityVilleResponse().Error(GameErrorType.InvalidData);
+
         var cashCost = GameSettingsManager.Instance.GetItem(buildings[0].ItemName)?.Upgrade?.CashCost;
 
         if (cashCost is null)

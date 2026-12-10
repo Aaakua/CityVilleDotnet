@@ -119,3 +119,7 @@ Ver README y LICENSE. Referencias: besuper/CityVilleDotnet y AllGamersRD17/CityV
 ### CV-009 integrado
 
 Protección de lectura de atlas opcionales y geometría de múltiples variantes. 7 regresiones adicionales, 909/909 aprobadas en ambos candidatos; integrado en las ramas de uso, prueba visual pendiente. Véase tracker y changelog.
+
+### Candidatos CV-021/CV-022
+
+Integridad de construcción y mejoras: dos regresiones pendientes de CI; no integradas.

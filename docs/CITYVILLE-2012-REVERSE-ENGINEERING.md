@@ -181,3 +181,7 @@ Zynga Inc. (juego original), besuper y AllGamersRD17 (referencias de implementac
 ## 12. Actualización de compatibilidad CV-009 (2026-12-10)
 
 El backend valida firma PNG e IHDR completo antes de adoptar un atlas opcional; omite candidatos con error de lectura y grupos con múltiples elementos asset. Comprueba divisibilidad y capacidad de fotogramas sin cambiar numFrames. Esto no equivale a decodificar todo el PNG. 909/909 pruebas aprobadas en ambos candidatos; integrado, render real pendiente. No hay cambio en requisitos funcionales ni economía.
+
+## 13. Integridad de acciones (candidatos CV-021/CV-022)
+
+Build rechaza construcción con etapas completas antes de gastar energía o avanzar contador. Finish conserva su contrato. Las mejoras múltiples comprueban unicidad de identidad persistida tras resolver IDs de cliente y antes de cobrar. La regla de cobro por lote sigue intacta. Pendiente CI.

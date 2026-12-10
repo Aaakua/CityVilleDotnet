@@ -22,3 +22,7 @@ Los cambios integrados se distinguen de candidatos. Mantener créditos, GPL-3.0 
 ## 2026-12-10 — CV-009 integrado
 
 - Validación de cabecera PNG IHDR de atlas opcionales y tolerancia a errores de lectura; no modificar grupos con múltiples assets de calidad. 7 pruebas nuevas; 909/909 aprobadas en ambos candidatos antes de integrar. No se valida decodificación completa ni se altera gameplay.
+
+## Candidato — CV-021/CV-022 (no integrado)
+
+Rechazar Build tras completar etapas y alias duplicados en mejoras múltiples antes de mutar. Dos regresiones nuevas, objetivo 911; pendiente CI. Sin cambios en coste de lote.

@@ -32,6 +32,9 @@ internal sealed class Build(CityVilleDbContext context) : AmfService<BuildReques
         if (obj.Builds is null)
             return new CityVilleResponse().Error(GameErrorType.ForceReload);
 
+        if (obj.IsConstructionComplete())
+            return new CityVilleResponse().Error(GameErrorType.InvalidState);
+
         var gameItem = GameSettingsManager.Instance.GetItem(obj.ItemName);
 
         if (gameItem is null)

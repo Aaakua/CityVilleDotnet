@@ -125,6 +125,24 @@ public class BuyUpgradeBuildingsTest(DatabaseFixture fixture) : IntegrationTest(
     }
 
     [Fact]
+    public async Task BuyUpgradeBuildings_TemporaryAndPermanentAlias_RejectsWithoutMutation()
+    {
+        var building = Faker.WorldObject(itemName: "test_mun_cash_upgradable", className: BuildingClassType.Municipal, tempId: 16777220, worldFlatId: 5);
+        var player = Faker.Player(world: Faker.World(objects: [building]));
+        player.SetCash(100);
+        await Context.AddAsync(player, TestContext.Current.CancellationToken);
+        await Context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var goldBefore = player.Gold;
+        Context.ChangeTracker.Clear();
+        var response = await new BuyUpgradeBuildings(Context).HandlePacket(CreateRequest(16777220, 5), player.Id, TestContext.Current.CancellationToken);
+        response["errorType"].Should().Be((int)GameErrorType.InvalidData);
+        var storedPlayer = await LoadPlayerAsync(player.Id);
+        storedPlayer.Cash.Should().Be(100);
+        storedPlayer.Gold.Should().Be(goldBefore);
+        storedPlayer.GetWorld().GetBuildingById(5)!.ItemName.Should().Be("test_mun_cash_upgradable");
+    }
+
+    [Fact]
     public async Task BuyUpgradeBuildings_NotEnoughCash_ThrowsNotEnoughMoney()
     {
         var building = Faker.WorldObject(itemName: "test_mun_cash_upgradable", className: BuildingClassType.Municipal, worldFlatId: 5);

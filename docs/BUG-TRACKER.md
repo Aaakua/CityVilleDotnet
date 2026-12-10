@@ -25,6 +25,9 @@ Actualizado 2026-12-10. Estados: investigación, candidato, CI aprobado, integra
 | CV-019 | Media | CI privado no ejecutaba pruebas de legacy2012 | Integrado, workflow privado de solo lectura, 902/902 |
 | CV-020 | Media | Assets con case incorrecto y rutas alternativas | Parcial; resolver originales sin ambigüedad, no confundir fallback con original |
 
+| CV-021 | Alta | Build acepta otra etapa tras alcanzar AtGate | Candidato: rechazar antes de gastar energía; CI pendiente |
+| CV-022 | Alta | IDs temporal y permanente pueden resolver al mismo edificio en mejoras múltiples | Candidato: validar identidad persistida antes de cobrar; CI pendiente |
+
 ## Registro de validación
 
 - 883/883 inicial; 890/890 iconos; 895/895 orientaciones; 902/902 iconos de cadenas.

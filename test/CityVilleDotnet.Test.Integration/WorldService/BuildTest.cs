@@ -81,6 +81,26 @@ public class BuildTest(DatabaseFixture fixture) : IntegrationTest(fixture)
     }
 
     [Fact]
+    public async Task Build_AlreadyAtGate_DoesNotSpendEnergyOrAdvanceAgain()
+    {
+        var site = CreateConstructionSite();
+        site.AddConstructionStage();
+        site.AddConstructionStage();
+        var player = Faker.Player(world: Faker.World(objects: [site]));
+        await Context.AddAsync(player, TestContext.Current.CancellationToken);
+        await Context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var energyBefore = player.Energy;
+        var goldBefore = player.Gold;
+        var response = await new Build(Context).HandlePacket(CreateBuildRequest(10, 10), player.Id, TestContext.Current.CancellationToken);
+        response["errorType"].Should().Be((int)GameErrorType.InvalidState);
+        player.Energy.Should().Be(energyBefore);
+        player.Gold.Should().Be(goldBefore);
+        site.Stage.Should().Be(2);
+        site.FinishedBuilds.Should().Be(2);
+        site.CurrentState.Should().Be(ConstructionState.AtGate);
+    }
+
+    [Fact]
     public async Task Build_NotAConstructionSite_ReturnsForceReload()
     {
         var building = Faker.WorldObject(itemName: "bus_bakery", className: BuildingClassType.Business, x: 10, y: 10);
