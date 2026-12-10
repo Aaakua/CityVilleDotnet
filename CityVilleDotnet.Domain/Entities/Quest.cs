@@ -48,18 +48,34 @@ public class Quest
 
         if (questItem is null) return false;
 
-        var completed = true;
+        var tasks = questItem.Tasks.Tasks;
+        if (Progress.Length != tasks.Count || Purchased.Length != tasks.Count) return false;
 
-        for (var i = 0; i < Progress.Length; i++)
+        for (var i = 0; i < tasks.Count; i++)
         {
-            if ((Progress[i] + Purchased[i]) < int.Parse(questItem.Tasks.Tasks[i].Total))
-            {
-                completed = false;
-                break;
-            }
+            if (!int.TryParse(tasks[i].Total, out var required) || required < 0 ||
+                (long)Progress[i] + Purchased[i] < required)
+                return false;
         }
 
-        return completed;
+        return true;
+    }
+
+    // Preserve existing counters when the quest definition gains or loses tasks.
+    public void EnsureTaskCount(int count)
+    {
+        if (Progress.Length != count)
+        {
+            var progress = Progress;
+            Array.Resize(ref progress, count);
+            Progress = progress;
+        }
+        if (Purchased.Length != count)
+        {
+            var purchased = Purchased;
+            Array.Resize(ref purchased, count);
+            Purchased = purchased;
+        }
     }
 
     public void ClaimRewards(Player player)
@@ -124,9 +140,11 @@ public class Quest
 
         if (questItem is null) return;
 
-        // TODO: Check if it's ok
-        var requiredAmount = int.Parse(questItem.Tasks.Tasks[index].Total);
+        var tasks = questItem.Tasks.Tasks;
+        if (index < 0 || index >= tasks.Count ||
+            !int.TryParse(tasks[index].Total, out var requiredAmount) || requiredAmount < 0) return;
 
+        EnsureTaskCount(tasks.Count);
         Purchased[index] = requiredAmount;
     }
 

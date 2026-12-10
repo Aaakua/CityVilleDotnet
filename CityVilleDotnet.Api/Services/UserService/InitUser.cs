@@ -36,6 +36,38 @@ internal sealed class InitUser(CityVilleDbContext context) : AmfService
 
         await context.SaveChangesAsync(cancellationToken);
 
+        // Handle energy regeneration
+        var trackedUser = await context.Set<Player>()
+            .AsSplitQuery()
+            .Include(x => x.Quests)
+            .Include(x => x.InventoryItems)
+            .Include(x => x.Worlds.Where(w => w.Type == w.Player!.LastPlayedWorldType))
+            .ThenInclude(x => x!.Objects)
+            .FirstOrDefaultAsync(x => x.Id == playerId, cancellationToken);
+
+        if (trackedUser is null)
+            throw new Exception("Player not found for user");
+
+        // Remove the first building if user refresh before completing the tutorial to avoid being stuck
+        if (trackedUser.IsNew)
+        {
+            var firstBuilding = trackedUser.GetWorld().Objects.FirstOrDefault(y => y.TempId != -1);
+
+            if (firstBuilding is not null)
+            {
+                trackedUser.GetWorld().RemoveBuilding(firstBuilding);
+                
+                context.Remove(firstBuilding);
+            }
+        }
+
+        trackedUser.UpdateEnergy();
+        trackedUser.GetWorld().CleanTempIDs();
+        trackedUser.SpawnEligibleQuests();
+        
+
+        await context.SaveChangesAsync(cancellationToken);
+
         var user = await context.Set<Player>()
             .AsSplitQuery()
             .AsNoTracking()
@@ -98,41 +130,6 @@ internal sealed class InitUser(CityVilleDbContext context) : AmfService
 
         if (user is null)
             throw new Exception("Player not initialized correctly");
-
-        // Handle energy regeneration
-        var trackedUser = await context.Set<Player>()
-            .AsSplitQuery()
-            .Include(x => x.Quests)
-            .Include(x => x.InventoryItems)
-            .Include(x => x.Worlds.Where(w => w.Type == w.Player!.LastPlayedWorldType))
-            .ThenInclude(x => x!.Objects.Where(y => y.TempId != -1 || y.EnergyModifier > 0))
-            .FirstOrDefaultAsync(x => x.Id == playerId, cancellationToken);
-
-        if (trackedUser is null)
-            throw new Exception("Player not found for user");
-
-        // Remove the first building if user refresh before completing the tutorial to avoid being stuck
-        if (trackedUser.IsNew)
-        {
-            var firstBuilding = trackedUser.GetWorld().Objects.FirstOrDefault(y => y.TempId != -1);
-
-            if (firstBuilding is not null)
-            {
-                user.GetWorld().RemoveBuilding(user.GetWorld().Objects.FirstOrDefault(y => y.TempId != -1)!);
-                trackedUser.GetWorld().RemoveBuilding(firstBuilding);
-                
-                context.Remove(firstBuilding);
-            }
-        }
-
-        trackedUser.UpdateEnergy();
-        trackedUser.GetWorld().CleanTempIDs();
-        trackedUser.SpawnEligibleQuests();
-        
-        user.GetWorld().CleanTempIDs();
-        user.UpdateEnergy(); // This will not save
-
-        await context.SaveChangesAsync(cancellationToken);
 
         // Rows only, the summaries of the non active worlds are built from the persisted fields
         var allWorlds = await context.Set<World>()

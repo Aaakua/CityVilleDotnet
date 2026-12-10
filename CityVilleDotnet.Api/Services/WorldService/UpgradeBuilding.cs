@@ -20,10 +20,11 @@ internal sealed class UpgradeBuilding(CityVilleDbContext context) : AmfService<U
             .ThenInclude(x => x.Objects)
             .ThenInclude(x => x.MechanicCounters)
             .Include(x => x.FeatureRollCounters)
-            .Include(x => x.Collections)
+            .Include(x => x.Collections).ThenInclude(x => x.Items)
+            .Include(x => x.Coupons)
             .Include(x => x.SeenFlags)
             .Include(x => x.InventoryItems)
-            .Include(x => x.Quests.Where(q => q.QuestType == QuestType.Active))
+            .Include(x => x.Quests)
             .Include(x => x.PreyGroups)
             .Include(x => x.GlobalTableOverrides)
             .FirstOrDefaultAsync(x => x.Id == playerId, cancellationToken);
@@ -62,9 +63,33 @@ internal sealed class UpgradeBuilding(CityVilleDbContext context) : AmfService<U
 
         var newItemName = gameItem.Upgrade.IsRandom ? player.RollUpgradeItemName(obj) : gameItem.Upgrade.Name;
 
+        if (string.IsNullOrEmpty(newItemName) || GameSettingsManager.Instance.GetItem(newItemName) is null)
+            return new CityVilleResponse().Error(GameErrorType.InvalidData);
+
         // By default, upgrade mechanic has a gate linked with a gateName; sometimes not and use pre_upgrade as fallback
-        var upgradeGateName = gameItem.GetGameEventMechanic("upgrade")?.GateName ?? (obj.ClassName == BuildingClassType.Municipal ? "pre_upgrade" : null);
+        var partnerBuild = obj.ClassName == BuildingClassType.PartnerBuild;
+        var upgradeGateName = gameItem.GetGameEventMechanic("upgrade")?.GateName ??
+            (obj.ClassName == BuildingClassType.Municipal ||
+             (partnerBuild && gameItem.GetGates().Any(g => g.Name == "pre_upgrade")) ? "pre_upgrade" : null);
         var gateKeyCount = upgradeGateName is null ? 0 : gameItem.GetInventoryGateKeys(upgradeGateName).Count;
+
+        if (partnerBuild && upgradeGateName is not null)
+        {
+            // Feed/grind materials live in currentInventory. Validate before any mutation.
+            var requiredItems = gameItem.GetInventoryGateKeys(upgradeGateName)
+                .Where(k => k.Amount > 0)
+                .GroupBy(k => k.Name);
+            if (requiredItems.Any(g => player.CountInventoryItem(g.Key) < g.Sum(k => (long)k.Amount)))
+                return new CityVilleResponse().Error(GameErrorType.InvalidState);
+
+            // The final balloon stage has a sticky endUpgrade coupon. Do not fabricate it.
+            var composite = gameItem.GetGates().FirstOrDefault(g => g.Name == upgradeGateName);
+            var couponGates = gameItem.GetGates().Where(g => g.Type == "coupon" &&
+                (g.Name == upgradeGateName || (composite?.Type == "composite" &&
+                    composite.Keys.Any(k => k?.Name == g.Name))));
+            if (couponGates.SelectMany(g => g.Keys).Any(k => k is not null && k.Amount > 0 && !player.HasCoupon(k.Name)))
+                return new CityVilleResponse().Error(GameErrorType.InvalidState);
+        }
 
         // No inventory gate, just remove the cash
         if (gateKeyCount == 0 && gameItem.Upgrade.CashCost is not null && preyGroup is null)
@@ -77,9 +102,8 @@ internal sealed class UpgradeBuilding(CityVilleDbContext context) : AmfService<U
                 context.Set<InventoryItem>().Remove(consumed);
         }
 
-        player.HandleQuestsProgress("upgradeItemByName", itemName: obj.ItemName);
-
         obj.UpgradeBuilding(gameItem.GetFirstDeriveItem(gameItem), newItemName);
+        player.HandleQuestsProgress("upgradeItemByName", itemName: gameItem.Name);
         player.RemoveObjectTableOverrides(obj.WorldFlatId);
         world.CalculatePopulation();
 

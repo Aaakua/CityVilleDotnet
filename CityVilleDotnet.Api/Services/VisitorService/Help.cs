@@ -5,6 +5,7 @@ using CityVilleDotnet.Common.Settings;
 using CityVilleDotnet.Common.Utils;
 using CityVilleDotnet.Domain.Entities;
 using CityVilleDotnet.Domain.Enums;
+using CityVilleDotnet.Domain.GameEntities;
 using CityVilleDotnet.Persistence;
 using FluorineFx;
 using Microsoft.EntityFrameworkCore;
@@ -24,7 +25,7 @@ public class Help(CityVilleDbContext context, ILogger<Help> logger) : AmfService
             .Include(x => x.Friends)
             .ThenInclude(x => x.FriendPlayer)
             .ThenInclude(x => x!.VisitorHelpOrders)
-            .Include(x => x.Quests.Where(q => q.QuestType == QuestType.Active))
+            .Include(x => x.Quests)
             .Include(x => x.Friends)
             .ThenInclude(x => x.FriendPlayer)
             .ThenInclude(x => x!.Worlds.Where(w => w.Type == WorldType.Main))
@@ -76,10 +77,15 @@ public class Help(CityVilleDbContext context, ILogger<Help> logger) : AmfService
         if (targetFriend?.FriendPlayer is null) throw new Exception($"Can't find friend with recipientId {request.HelpParams.RecipientId}");
         if (targetFriend.EnergyLeft <= 0) return GatewayService.CreateEmptyResponse();
 
+        var world = targetFriend.FriendPlayer.GetWorldByType(WorldType.Main) ?? throw new Exception("Main world not loaded");
+
+        if (request.HelpParams.SenderId != currentUser.Snuid.ToString() || request.HelpParams.HelpTargets.Length == 0 ||
+            request.HelpParams.HelpTargets.Distinct().Count() != request.HelpParams.HelpTargets.Length ||
+            request.HelpParams.HelpTargets.Any(id => world.GetBuildingById(id) is null))
+            return new CityVilleResponse().Error(GameErrorType.InvalidData);
+
         currentUser.HandleQuestsProgress("visitorHelp", request.Type);
         currentUser.HandleQuestsProgress("publicVisitorHelpTypeGlobal", request.Type);
-
-        var world = targetFriend.FriendPlayer.GetWorldByType(WorldType.Main) ?? throw new Exception("Main world not loaded");
 
         if (request.Type == "businessSendTour")
         {
@@ -94,6 +100,16 @@ public class Help(CityVilleDbContext context, ILogger<Help> logger) : AmfService
                 }
 
                 currentUser.HandleQuestsProgress("sendTourNeighborBusinessByName", obj.ItemName, obj.ItemName);
+            }
+        }
+
+        if (request.Type == "residenceCollectRent")
+        {
+            foreach (var targetId in request.HelpParams.HelpTargets)
+            {
+                var residence = world.GetBuildingById(targetId)!;
+                if (residence.ClassName is BuildingClassType.Residence or BuildingClassType.CustomResidence or BuildingClassType.Skyscraper)
+                    currentUser.HandleQuestsProgress("harvestNeighborResidenceByRegEx", itemName: residence.ItemName);
             }
         }
 
@@ -171,7 +187,10 @@ public class Help(CityVilleDbContext context, ILogger<Help> logger) : AmfService
 
         await context.SaveChangesAsync(cancellationToken);
 
-        return GatewayService.CreateEmptyResponse();
+        return new CityVilleResponse().MetaData(new ASObject
+        {
+            ["QuestComponent"] = AmfConverter.Convert(currentUser.Quests.ToQuestComponent())
+        });
     }
 }
 

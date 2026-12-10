@@ -1,5 +1,6 @@
 ﻿using System.Text.Json.Serialization;
 using CityVilleDotnet.Common.Utils;
+using CityVilleDotnet.Common.Settings;
 using CityVilleDotnet.Domain.Entities;
 using CityVilleDotnet.Domain.Enums;
 using FluorineFx;
@@ -26,13 +27,15 @@ public static class QuestDtoMapper
 {
     public static QuestDto ToDto(this Quest model)
     {
+        var tasks = QuestSettingsManager.Instance.GetItem(model.Name)?.Tasks.Tasks;
+        if (tasks is not null) model.EnsureTaskCount(tasks.Count);
         return new QuestDto
         {
             Name = model.Name,
             Complete = model.QuestType == QuestType.Completed,
             Progress = model.Progress,
             Purchased = model.Purchased,
-            Expired = false,
+            Expired = model.QuestType == QuestType.Expired,
             ActivatedTime = new DateTimeOffset(model.CreatedAt).ToUnixTimeSeconds(),
             IsNew = (ServerUtils.GetCurrentDateTime() - model.CreatedAt) < TimeSpan.FromSeconds(10)
         };
@@ -40,6 +43,8 @@ public static class QuestDtoMapper
     
     public static List<QuestDto> ToQuestComponent(this List<Quest> model)
     {
-        return model.Where(x => x.QuestType == QuestType.Active).Select(x => x.ToDto()).ToList();
+        var completed = model.Where(x => x.QuestType == QuestType.Completed).Select(x => x.Name).ToHashSet(StringComparer.Ordinal);
+        return model.Where(x => x.QuestType == QuestType.Active && !completed.Contains(x.Name))
+            .DistinctBy(x => x.Name).Select(x => x.ToDto()).ToList();
     }
 }

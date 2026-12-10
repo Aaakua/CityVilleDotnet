@@ -1,72 +1,110 @@
-@inject Microsoft.Extensions.Localization.IStringLocalizer<Resources.SharedResource> Localizer
+@{
+    var T = CityVilleDotnet.Api.Resources.CheatText.For(ViewData["GameLocale"] as string);
+}
 
 <div id="cheatCard" class="card mt-3">
 	<div class="card-header d-flex align-items-center justify-content-between py-2" role="button"
 	     data-toggle="collapse" data-target="#cheatPanel" aria-expanded="false" aria-controls="cheatPanel">
-		@Localizer["CheatMenu"]
+		@T["CheatMenu"]
 		<i class="bi bi-chevron-down"></i>
 	</div>
 	<div id="cheatPanel" class="collapse">
 		<div class="card-body">
 			<div id="cheatAlert" class="alert d-none" role="alert"></div>
 
-			<h6 class="mb-2">@Localizer["Resources"]</h6>
+			<h6 class="mb-2">@T["Resources"]</h6>
 
 			<div class="row g-2 mb-2">
 				<div class="col">
-					<label class="form-label form-label-sm mb-0">@Localizer["Gold"]</label>
+					<label class="form-label form-label-sm mb-0">@T["Gold"]</label>
 					<input type="number" class="form-control form-control-sm" id="cheatGold">
 				</div>
 				<div class="col">
-					<label class="form-label form-label-sm mb-0">@Localizer["Cash"]</label>
+					<label class="form-label form-label-sm mb-0">@T["Cash"]</label>
 					<input type="number" class="form-control form-control-sm" id="cheatCash">
 				</div>
 				<div class="col">
-					<label class="form-label form-label-sm mb-0">@Localizer["XP"]</label>
+					<label class="form-label form-label-sm mb-0">@T["XP"]</label>
 					<input type="number" class="form-control form-control-sm" id="cheatXp">
 				</div>
 			</div>
 
 			<div class="row g-2 mb-2">
 				<div class="col">
-					<label class="form-label form-label-sm mb-0">@Localizer["Level"]</label>
+					<label class="form-label form-label-sm mb-0">@T["Level"]</label>
 					<input type="number" class="form-control form-control-sm" id="cheatLevel">
 				</div>
 				<div class="col">
-					<label class="form-label form-label-sm mb-0">@Localizer["Goods"]</label>
+					<label class="form-label form-label-sm mb-0">@T["Goods"]</label>
 					<input type="number" class="form-control form-control-sm" id="cheatGoods">
 				</div>
 				<div class="col">
-					<label class="form-label form-label-sm mb-0">@Localizer["PremiumGoods"]</label>
+					<label class="form-label form-label-sm mb-0">@T["PremiumGoods"]</label>
 					<input type="number" class="form-control form-control-sm" id="cheatPremiumGoods">
 				</div>
 			</div>
 
-			<button class="btn btn-primary btn-sm" onclick="updateResources()">@Localizer["UpdateResources"]</button>
+			<button class="btn btn-primary btn-sm" onclick="updateResources()">@T["UpdateResources"]</button>
 
 			<hr>
 
-			<h6 class="mb-2">@Localizer["Inventory"]</h6>
+            @Html.AntiForgeryToken()
+            <div class="row">
+                <div class="col-md-6">
+			<h6 class="mb-2">@T["Inventory"]</h6>
 
 			<div class="row g-2 mb-2">
 				<div class="col">
-					<label class="form-label form-label-sm mb-0">@Localizer["ItemName"]</label>
+					<label class="form-label form-label-sm mb-0">@T["ItemName"]</label>
 					<input type="text" class="form-control form-control-sm" id="cheatItemName"
-					       placeholder="e.g. decorative_light">
+					       placeholder="decorative_light">
 				</div>
 
 				<div class="col-3">
-					<label class="form-label form-label-sm mb-0">@Localizer["Amount"]</label>
+					<label class="form-label form-label-sm mb-0">@T["Amount"]</label>
 					<input type="number" class="form-control form-control-sm" id="cheatItemAmount" value="1" min="1">
 				</div>
 			</div>
 
-			<button class="btn btn-primary btn-sm" onclick="addInventoryItem()">@Localizer["AddItem"]</button>
+			<button class="btn btn-primary btn-sm" onclick="addInventoryItem()">@T["AddItem"]</button>
+                </div>
+                <div class="col-md-6 mt-3 mt-md-0">
+                    <details id="cvCatalog">
+                        <summary class="font-weight-bold">@T["Catalog"]</summary>
+                        <p class="small text-muted mb-2">@T["CatalogHelp"]</p>
+                        <div class="input-group input-group-sm mb-2">
+                            <input id="cvItemSearch" type="search" class="form-control" maxlength="100" placeholder="res_cottage, business, decoration" aria-label="@T["Search"]">
+                            <div class="input-group-append"><button id="cvItemGo" type="button" class="btn btn-outline-primary">@T["Search"]</button></div>
+                        </div>
+                        <div id="cvItemInfo" class="small text-muted" aria-live="polite"></div>
+                        <div id="cvItemRows" style="max-height:300px;overflow:auto"></div>
+                        <div class="d-flex justify-content-between mt-2">
+                            <button id="cvItemPrev" type="button" class="btn btn-outline-secondary btn-sm" disabled>@T["Previous"]</button>
+                            <button id="cvItemNext" type="button" class="btn btn-outline-secondary btn-sm" disabled>@T["Next"]</button>
+                        </div>
+                    </details>
+                </div>
+            </div>
+            <hr>
+            <details id="cvQuestPanel">
+                <summary class="font-weight-bold">@T["Missions"]</summary>
+                <p class="small text-muted mb-2">@T["MissionHelp"]</p>
+                <div class="row mb-2">
+                    <div class="col"><input id="cvQuestSearch" class="form-control form-control-sm" type="search" placeholder="@T["MissionCode"]" aria-label="@T["Search"]"></div>
+                    <div class="col"><select id="cvQuestStatus" class="form-control form-control-sm" aria-label="@T["Status"]"><option value="Active">@T["Active"]</option><option value="Pending">@T["Pending"]</option><option value="Completed">@T["Completed"]</option><option value="Expired">@T["Expired"]</option><option value="">@T["All"]</option></select></div>
+                    <div class="col-auto"><button id="cvQuestRefresh" type="button" class="btn btn-outline-primary btn-sm">@T["Refresh"]</button></div>
+                </div>
+                <div id="cvQuestInfo" class="small" aria-live="polite"></div>
+                <div id="cvQuestRows" style="max-height:360px;overflow:auto"></div>
+                <button id="cvQuestMore" type="button" class="btn btn-outline-secondary btn-sm mt-2 d-none">@T["More"]</button>
+            </details>
 		</div>
 	</div>
 </div>
 
-<script>
+<script> 
+    const cvText = @Json.Serialize(T);
+
 	function showCheatAlert(message, type) {
 		const alert = document.getElementById('cheatAlert');
 		alert.textContent = message;
@@ -93,7 +131,7 @@
 		if (premiumGoods !== '') body.premiumGoods = parseInt(premiumGoods);
 
 		if (Object.keys(body).length === 0) {
-			showCheatAlert('Fill in at least one field', 'warning');
+			showCheatAlert(cvText.FillField, 'warning');
 			return;
 		}
 
@@ -102,10 +140,10 @@
 			headers: {'Content-Type': 'application/json'},
 			body: JSON.stringify(body)
 		}).then(function (r) {
-			if (r.ok) showCheatAlert('Resources updated! Reload the game to see changes.', 'success');
-			else showCheatAlert('Error updating resources', 'danger');
+			if (r.ok) showCheatAlert(cvText.ResourcesDone, 'success');
+			else showCheatAlert(cvText.ResourcesError, 'danger');
 		}).catch(function () {
-			showCheatAlert('Request failed', 'danger');
+			showCheatAlert(cvText.Failed, 'danger');
 		});
 	}
 
@@ -114,7 +152,7 @@
 		const amount = parseInt(document.getElementById('cheatItemAmount').value) || 1;
 
 		if (!itemName) {
-			showCheatAlert('Enter an item name', 'warning');
+			showCheatAlert(cvText.ItemRequired, 'warning');
 			return;
 		}
 
@@ -123,10 +161,109 @@
 			headers: {'Content-Type': 'application/json'},
 			body: JSON.stringify({itemName: itemName, amount: amount})
 		}).then(function (r) {
-			if (r.ok) showCheatAlert('Item added! Reload the game to see changes.', 'success');
-			else showCheatAlert('Error adding item', 'danger');
+			if (r.ok) showCheatAlert(cvText.ItemDone, 'success');
+			else showCheatAlert(cvText.ItemError, 'danger');
 		}).catch(function () {
-			showCheatAlert('Request failed', 'danger');
+			showCheatAlert(cvText.Failed, 'danger');
 		});
 	}
+
+    (() => {
+        const $ = id => document.getElementById(id);
+        const route = '@Url.Page("/CheatTools")';
+        const request = async (handler, params = {}, options = {}) => {
+            const url = new URL(route, location.origin);
+            url.search = new URLSearchParams({handler, ...params}).toString();
+            const response = await fetch(url, {cache: 'no-store', ...options});
+            const data = await response.json().catch(() => null);
+            if (!response.ok || data === null) throw new Error(cvText[data?.error] || cvText.Failed + ' (HTTP ' + response.status + ')');
+            return data;
+        };
+        let offset = 0, currentQuery = '', totalItems = 0, itemBusy = false;
+        async function loadItems(newOffset, query = currentQuery) {
+            if (itemBusy) return;
+            itemBusy = true;
+            $('cvItemInfo').textContent = cvText.LoadingCatalog;
+            $('cvItemGo').disabled = $('cvItemPrev').disabled = $('cvItemNext').disabled = true;
+            try {
+                const data = await request('Items', {q: query, offset: newOffset});
+                offset = newOffset; currentQuery = query; totalItems = data.total;
+                const rows = $('cvItemRows'); rows.replaceChildren();
+                for (const item of data.items) {
+                    const row = document.createElement('div'); row.className = 'd-flex align-items-center border-bottom py-2';
+                    if (item.icon) {
+                        try {
+                            const iconUrl = new URL(item.icon, location.origin + '/');
+                            if (iconUrl.origin === location.origin && iconUrl.pathname.startsWith('/assets/')) {
+                                const img = document.createElement('img'); img.src = iconUrl.href; img.loading = 'lazy'; img.width = 40; img.height = 40; img.alt = ''; img.className = 'mr-2'; img.style.objectFit = 'contain'; row.appendChild(img);
+                            }
+                        } catch {}
+                    }
+                    const info = document.createElement('div'); info.className = 'flex-grow-1 small';
+                    const code = document.createElement('code'); code.textContent = item.name;
+                    const meta = document.createElement('div'); meta.textContent = [item.type, cvText.Gold + ': ' + (item.coins ?? '—'), cvText.Cash + ': ' + (item.cash ?? '—'), cvText.Level + ': ' + (item.level ?? '—')].join(' · ');
+                    info.append(code, meta);
+                    const select = document.createElement('button'); select.type = 'button'; select.className = 'btn btn-outline-primary btn-sm ml-2'; select.textContent = cvText.Choose;
+                    select.onclick = () => { $('cheatItemName').value = item.name; $('cheatItemAmount').focus(); };
+                    row.append(info, select); rows.append(row);
+                }
+                $('cvItemInfo').textContent = totalItems ? (offset + 1) + '–' + Math.min(offset + 24, totalItems) + ' ' + cvText.Of + ' ' + totalItems : cvText.NoResults;
+            } catch (err) { $('cvItemInfo').textContent = err.message; }
+            finally {
+                itemBusy = false; $('cvItemGo').disabled = false;
+                $('cvItemPrev').disabled = offset === 0; $('cvItemNext').disabled = offset + 24 >= totalItems;
+            }
+        }
+        let catalogOpened = false;
+        $('cvCatalog').addEventListener('toggle', () => {
+            if ($('cvCatalog').open && !catalogOpened) { catalogOpened = true; loadItems(0); }
+        });
+        $('cvItemGo').onclick = () => loadItems(0, $('cvItemSearch').value.trim());
+        $('cvItemSearch').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('cvItemGo').click(); } });
+        $('cvItemPrev').onclick = () => loadItems(Math.max(0, offset - 24));
+        $('cvItemNext').onclick = () => loadItems(offset + 24);
+
+        let quests = [], visible = 40, questBusy = false;
+        const labels = cvText;
+        function renderQuests() {
+            const query = $('cvQuestSearch').value.toLowerCase().trim(), status = $('cvQuestStatus').value;
+            const matches = quests.filter(q => q.name.toLowerCase().includes(query) && (!status || q.status === status));
+            const rows = $('cvQuestRows'); rows.replaceChildren();
+            $('cvQuestInfo').textContent = matches.length + ' ' + cvText.MissionCount;
+            for (const quest of matches.slice(0, visible)) {
+                const row = document.createElement('div'); row.className = 'border-bottom py-2';
+                const header = document.createElement('div'); header.className = 'd-flex align-items-center justify-content-between';
+                const title = document.createElement('code'); title.textContent = quest.name + ' · ' + (labels[quest.status] || quest.status); header.appendChild(title);
+                if (quest.status === 'Active' && quest.tasks?.length) {
+                    const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'btn btn-warning btn-sm'; btn.textContent = cvText.Complete; btn.disabled = questBusy;
+                    btn.onclick = () => completeQuest(quest.name); header.appendChild(btn);
+                }
+                row.appendChild(header);
+                const progress = document.createElement('div'); progress.className = 'small text-muted';
+                progress.textContent = (quest.tasks || []).map(t => t.action + (t.type ? ' (' + t.type + ')' : '') + ': ' + t.progress + '/' + t.total).join(' · ') || cvText.NoDefinition;
+                row.appendChild(progress); rows.appendChild(row);
+            }
+            $('cvQuestMore').classList.toggle('d-none', matches.length <= visible);
+        }
+        async function loadQuests() {
+            if (questBusy) return;
+            questBusy = true; $('cvQuestRefresh').disabled = true; $('cvQuestInfo').textContent = cvText.LoadingMissions;
+            try { quests = await request('Quests'); visible = 40; questBusy = false; renderQuests(); }
+            catch (err) { $('cvQuestInfo').textContent = err.message; }
+            finally { questBusy = false; $('cvQuestRefresh').disabled = false; }
+        }
+        async function completeQuest(name) {
+            if (questBusy || !confirm(cvText.Confirm.replace('{0}', name))) return;
+            questBusy = true; renderQuests();
+            try {
+                const token = document.querySelector('#cheatCard input[name="__RequestVerificationToken"]').value;
+                const data = await request('Complete', {}, {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:new URLSearchParams({name, __RequestVerificationToken:token})});
+                alert(cvText.Done); location.reload();
+            } catch (err) { alert(err.message); questBusy = false; renderQuests(); }
+        }
+        $('cvQuestPanel').addEventListener('toggle', () => { if ($('cvQuestPanel').open) loadQuests(); });
+        $('cvQuestRefresh').onclick = loadQuests;
+        $('cvQuestSearch').oninput = $('cvQuestStatus').onchange = () => { visible = 40; renderQuests(); };
+        $('cvQuestMore').onclick = () => { visible += 40; renderQuests(); };
+    })();
 </script>

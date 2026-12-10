@@ -2,6 +2,7 @@
 using CityVilleDotnet.Common.Settings;
 using CityVilleDotnet.Common.Settings.QuestSettings;
 using CityVilleDotnet.Domain.Enums;
+using CityVilleDotnet.Domain.GameEntities;
 using CityVilleDotnet.Domain.EnumExtensions;
 using Microsoft.Extensions.Logging;
 using System.Text.RegularExpressions;
@@ -10,6 +11,32 @@ namespace CityVilleDotnet.Domain.Entities;
 
 public partial class Player
 {
+    // Only called after a validated, successful supply. Reload/timer/rejected requests do not count.
+    public void RecordStreakSupply(WorldObject obj)
+    {
+        if (obj.StreakLength <= 0) return;
+        foreach (var quest in Quests.Where(q => q.QuestType == QuestType.Active))
+        {
+            var definition = QuestSettingsManager.Instance.GetItem(quest.Name);
+            if (definition is null) continue;
+            quest.EnsureTaskCount(definition.Tasks.Tasks.Count);
+            for (var index = 0; index < definition.Tasks.Tasks.Count; index++)
+            {
+                var task = definition.Tasks.Tasks[index];
+                if (task.Action is not ("countNumAtThisStreak" or "checkStreakEffect") ||
+                    !int.TryParse(task.Total, out var required) || required <= 0 ||
+                    (long)quest.Progress[index] + quest.Purchased[index] >= required) continue;
+                var names = (task.Type ?? "").Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+                if (!names.Contains(obj.ItemName) && !names.Contains(obj.GetDeepItemName())) continue;
+                var threshold = task.Streak ?? 1;
+                if (task.Action == "countNumAtThisStreak" && obj.StreakLength >= threshold)
+                    quest.Progress[index]++;
+                else if (task.Action == "checkStreakEffect" && obj.EnergyModifier >= threshold)
+                    quest.Progress[index] = Math.Max(quest.Progress[index], 1);
+            }
+        }
+    }
+
     public void HandleQuestsProgress(string actionType, string? className = null, string? itemName = null, int amount = 0)
     {
         if (StaticLogger.IsReady()) StaticLogger.Current.LogDebug("Handle quest actionType = {ActionType}, className = {ClassName}, itemName = {ItemName}, amount = {Amount}", actionType, className, itemName, amount);
@@ -22,24 +49,26 @@ public partial class Player
 
             if (questItem is null) continue;
 
+            quest.EnsureTaskCount(questItem.Tasks.Tasks.Count);
             var index = -1;
 
             foreach (var task in questItem.Tasks.Tasks)
             {
                 index++;
 
-                if (quest.Progress[index] + quest.Purchased[index] >= int.Parse(task.Total)) continue;
+                if (!int.TryParse(task.Total, out var required) || required < 0) continue;
+                if ((long)quest.Progress[index] + quest.Purchased[index] >= required) continue;
 
                 // GameQuestUtility::isQuestTaskAutoComplete
                 if (task.AutoComplete)
                 {
-                    quest.Progress[index] = int.Parse(task.Total);
+                    quest.Progress[index] = required;
                     continue;
                 }
 
                 var actionTask = task.Action;
                 var taskType = task.Type ?? "";
-                var splitType = taskType.Contains(',') ? taskType.Split(',') : null;
+                var splitType = taskType.Contains(',') ? taskType.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries) : null;
 
                 var gameItem = itemName is not null ? GameSettingsManager.Instance.GetItem(itemName) : null;
 
@@ -90,7 +119,7 @@ public partial class Player
                             if (className is null)
                                 throw new Exception("Can't validate byClass action without className");
 
-                            if (taskType.Equals(className) || (splitType is not null && splitType.Contains(className)))
+                            if ((actionType == "neighborVisit" && taskType.Length == 0) || taskType.Equals(className) || (splitType is not null && splitType.Contains(className)))
                                 quest.Progress[index] += 1;
 
                             break;
@@ -121,12 +150,13 @@ public partial class Player
 
                             break;
                         }
+                        case "harvestNeighborResidenceByRegEx":
                         case "harvestResidenceByRegEx":
                         {
                             if (itemName is null)
                                 throw new Exception("Can't validate byRegEx action without itemName");
 
-                            if (Regex.IsMatch(itemName, taskType))
+                            if (Regex.IsMatch(itemName, taskType, RegexOptions.None, TimeSpan.FromMilliseconds(100)))
                                 quest.Progress[index] += 1;
 
                             break;
@@ -244,6 +274,16 @@ public partial class Player
 
                         continue;
                     }
+                    case "countUniqueWorldObjectsByName":
+                    {
+                        // The original utility separates groups with |, alternatives with comma.
+                        // Its primary group alone satisfies three points; otherwise count each other group once.
+                        var groups = taskType.Split('|', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+                        bool HasGroup(string group) => group.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+                            .Any(name => GetWorld().CountBuildingByName(name) > 0);
+                        quest.Progress[index] = groups.Length == 0 ? 0 : HasGroup(groups[0]) ? 3 : groups.Skip(1).Count(HasGroup);
+                        continue;
+                    }
                     case "countCompletedBuildingByName":
                     {
                         var names = splitType ?? [taskType];
@@ -287,6 +327,8 @@ public partial class Player
                             "population" => GetWorld().GetCurrentPopulation(),
                             "coin" => Gold,
                             "goods" => Goods,
+                            "premium_goods" => PremiumGoods,
+                            "appraisal" => (int)GetWorld().ToAppraisalSummaryDto()["yield"],
                             _ => 0
                         };
 
@@ -298,7 +340,7 @@ public partial class Player
                         quest.Progress[index] = value;
                         continue;
                     case "isQuestCompleted":
-                        quest.Progress[index] = Quests.Count(q => q.Name == task.Type);
+                        quest.Progress[index] = Quests.Any(q => q.Name == task.Type && q.QuestType == QuestType.Completed) ? 1 : 0;
                         continue;
                     case "countPlayerMapExpansions":
                         quest.Progress[index] = ExpansionsPurchased;
@@ -330,6 +372,7 @@ public partial class Player
                         quest.Progress[index] = names.Any(HasCompletedOrTradedInCollection) ? 1 : 0;
                         continue;
                     }
+                    case "checkItemsAtInit": // GameQuestUtility: current owned inventory, without consuming it
                     case "haveInventoryItems":
                     {
                         var names = splitType ?? [taskType];
@@ -368,14 +411,14 @@ public partial class Player
                     case "countNumAtThisStreak":
                         var count = GetWorld().CountStreakByItemNames(splitType ?? [taskType]);
 
-                        if (count >= task.Streak)
-                            quest.Progress[index] = 1;
+                        if (required == 1 && count > 0 && count >= (task.Streak ?? 1))
+                            quest.Progress[index] = Math.Max(quest.Progress[index], 1);
                         continue;
                     case "checkStreakEffect":
                         var effect = GetWorld().GetStreakEffectByItemNames(splitType ?? [taskType]);
 
-                        if (effect >= task.Streak)
-                            quest.Progress[index] = 1;
+                        if (effect > 0 && effect >= (task.Streak ?? 1))
+                            quest.Progress[index] = Math.Max(quest.Progress[index], 1);
                         continue;
                     case "countFranchiseExpansionsByName":
                         if (!calculatedResults.TryGetValue(resultKey, out value))
@@ -448,20 +491,31 @@ public partial class Player
         }
     }
 
-    public List<InventoryItem> CheckCompletedQuests()
+    public List<InventoryItem> CheckCompletedQuests(string? onlyQuest = null)
     {
         var newQuests = new List<Quest>();
+        var knownNames = Quests.Select(q => q.Name).ToHashSet(StringComparer.Ordinal);
+        var completedNames = Quests.Where(q => q.QuestType == QuestType.Completed)
+            .Select(q => q.Name).ToHashSet(StringComparer.Ordinal);
         var consumedItems = new List<InventoryItem>();
 
-        foreach (var item in Quests.Where(x => x.QuestType == QuestType.Active))
+        foreach (var item in Quests.Where(x => x.QuestType == QuestType.Active && (onlyQuest == null || x.Name == onlyQuest)).ToList())
         {
+            // Older saves can contain duplicate quest rows. Never grant their rewards twice.
+            if (completedNames.Contains(item.Name))
+            {
+                item.QuestType = QuestType.Completed;
+                continue;
+            }
+
             if (item.IsCompleted())
             {
                 item.QuestType = QuestType.Completed;
+                completedNames.Add(item.Name);
                 item.ClaimRewards(this);
                 consumedItems.AddRange(ConsumeQuestItems(item.Name));
 
-                newQuests.AddRange(item.StartSequels());
+                newQuests.AddRange(item.StartSequels().Where(q => knownNames.Add(q.Name)));
             }
         }
 
@@ -487,7 +541,8 @@ public partial class Player
         foreach (var consumption in consumptions.Where(x => x.Type == "inventory"))
         {
             var owned = CountInventoryItem(consumption.Name);
-            var amount = consumption.Number == "all" ? owned : Math.Min(int.Parse(consumption.Number ?? "0"), owned);
+            var amount = consumption.Number == "all" ? owned :
+                int.TryParse(consumption.Number, out var requested) ? Math.Min(requested, owned) : 0;
 
             if (amount <= 0) continue;
 
@@ -506,22 +561,28 @@ public partial class Player
     public List<InventoryItem> ConsumeQuestInitItems()
     {
         var removed = new List<InventoryItem>();
+        var completedNames = Quests.Where(q => q.QuestType == QuestType.Completed)
+            .Select(q => q.Name).ToHashSet(StringComparer.Ordinal);
 
         foreach (var quest in Quests.Where(x => x.QuestType == QuestType.Active))
         {
-            var tasks = QuestSettingsManager.Instance.GetItem(quest.Name)?.Tasks.Tasks ?? [];
+            if (completedNames.Contains(quest.Name)) continue;
+            var tasks = QuestSettingsManager.Instance.GetItem(quest.Name)?.Tasks.Tasks;
+            if (tasks is null) continue;
+            quest.EnsureTaskCount(tasks.Count);
 
             for (var index = 0; index < tasks.Count; index++)
             {
                 var task = tasks[index];
 
                 if (task.Action != "consumeItemsAtInit" || task.Type is null) continue;
-                if (quest.Progress[index] + quest.Purchased[index] >= int.Parse(task.Total)) continue;
+                if (!int.TryParse(task.Total, out var required) || required < 0) continue;
 
-                foreach (var name in task.Type.Split(','))
+                foreach (var name in task.Type.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).Distinct())
                 {
-                    var owned = CountInventoryItem(name);
-
+                    var remaining = (long)required - quest.Progress[index] - quest.Purchased[index];
+                    if (remaining <= 0) break;
+                    var owned = (int)Math.Min(CountInventoryItem(name), remaining);
                     if (owned <= 0) continue;
 
                     quest.Progress[index] += owned;

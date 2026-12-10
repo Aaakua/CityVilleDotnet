@@ -14,7 +14,7 @@ using CityVilleDotnet.Common.Utils;
 namespace CityVilleDotnet.Api.Pages;
 
 [Authorize]
-public class GameModel(UserManager<ApplicationUser> userManager, CityVilleDbContext dbContext, IConfiguration configuration) : PageModel
+public class GameModel(UserManager<ApplicationUser> userManager, CityVilleDbContext dbContext, IConfiguration configuration, IWebHostEnvironment environment) : PageModel
 {
     public static List<string> PreloadAssets =
     [
@@ -23,6 +23,7 @@ public class GameModel(UserManager<ApplicationUser> userManager, CityVilleDbCont
     ];
 
     public string FriendList { get; set; } = "[]";
+    public string[] AppFriendIds { get; set; } = [];
     public string Uid { get; set; } = "333";
     public string UserName { get; set; } = "Steve";
     public int Level { get; set; } = 1;
@@ -31,11 +32,39 @@ public class GameModel(UserManager<ApplicationUser> userManager, CityVilleDbCont
 
     public string GameLocale => LocaleUtils.GameLocales.Contains(Request.Cookies["gameLocale"] ?? "")
         ? Request.Cookies["gameLocale"]!
-        : CultureInfo.CurrentCulture.Name.Replace("-", "_");
+        : LocaleUtils.GameLocales.Contains(CultureInfo.CurrentCulture.Name.Replace("-", "_"))
+            ? CultureInfo.CurrentCulture.Name.Replace("-", "_") : "en_US";
+
+    public string AssetLocale => System.IO.File.Exists(Path.Combine(environment.WebRootPath, "lang", $"locale_{GameLocale}.swf"))
+        ? GameLocale : "en_US";
+
+    public string Swf2EsModule => Request.Query["engine"] != "cdn" &&
+        System.IO.File.Exists(Path.Combine(environment.WebRootPath, "emulators", "swf2es", "dist", "swf2es.js"))
+        ? Url.Content("~/emulators/swf2es/dist/swf2es.js")
+        : "https://unpkg.com/swf2es@0.1.51";
+
+    public bool UseSwf2Es => Request.Query.TryGetValue("player", out var player)
+        ? player == "swf2es"
+        : configuration["DefaultFlashPlayer"] == "swf2es";
 
     public bool EnableCheat => configuration.GetValue<bool>("enableCheat");
-    public Dictionary<string, object> RuntimeVars => configuration.GetSection("runtimeVars").GetChildren()
-        .ToDictionary(x => x.Key, x => int.TryParse(x.Value, out var number) ? number : (object)(x.Value ?? string.Empty));
+    public Dictionary<string, object> RuntimeVars
+    {
+        get
+        {
+            var vars = configuration.GetSection("runtimeVars").GetChildren()
+                .ToDictionary(x => x.Key, x => int.TryParse(x.Value, out var number) ? number : (object)(x.Value ?? string.Empty));
+            // Opt-in diagnostic: reduce simulation load without changing saved city state.
+            if (Request.Query["lite"] == "1")
+            {
+                vars["MAX_VISIBLE_NPCS"] = 1;
+                vars["MIN_VISIBLE_NPCS"] = 0;
+                vars["MAXIMUM_ACTIVE_TAXIS"] = 0;
+                vars["MAXIMUM_ACTIVE_CARS"] = 0;
+            }
+            return vars;
+        }
+    }
     public List<Experiment> Experiments => configuration.GetSection("experiments").Get<List<Experiment>>() ?? new List<Experiment>();
     
     public async Task<IActionResult> OnGetAsync()
@@ -60,14 +89,16 @@ public class GameModel(UserManager<ApplicationUser> userManager, CityVilleDbCont
             UserName = user.Username;
             Level = user.Level;
             PictureUrl = user.ProfilePictureUrl ?? "/blank.png";
+            AppFriendIds = user.Friends.Where(f => f.Status == FriendshipStatus.Accepted && f.FriendPlayer is { Snuid: not -1 }).Select(f => f.FriendPlayer!.Snuid.ToString()).Distinct().ToArray();
             FriendList = JsonSerializer.Serialize(user.GetSocialNetworkUserFriendsList($"{Request.Scheme}://{Request.Host}{Request.PathBase}"),
-                new JsonSerializerOptions { WriteIndented = false, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
+                new JsonSerializerOptions { WriteIndented = false });
         }
         else
         {
             UserName = currentUser.UserName ?? "Unknown";
         }
 
+        ViewData["GameLocale"] = GameLocale;
         ViewData["PlayerName"] = UserName;
         ViewData["PlayerLevel"] = Level;
         ViewData["ProfilePictureUrl"] = PictureUrl;
@@ -75,9 +106,104 @@ public class GameModel(UserManager<ApplicationUser> userManager, CityVilleDbCont
         return Page();
     }
 
+    public async Task<IActionResult> OnGetDailyRewardStatusAsync(CancellationToken ct)
+    {
+        Response.Headers.CacheControl = "no-store";
+        var currentUser = await userManager.GetUserAsync(User);
+        if (currentUser is null) return Unauthorized();
+        var player = await dbContext.Set<Player>().AsNoTracking().AsSplitQuery()
+            .Include(x => x.Flags).Include(x => x.InventoryItems)
+            .FirstOrDefaultAsync(x => x.AppUser!.Id == currentUser.Id, ct);
+        if (player is null) return NotFound();
+        return new JsonResult(new { claimed = DailyRewardState.ClaimedToday(player), day = DailyRewardState.UtcDay(),
+            energy = player.Energy, materials = new[] { "material_wood", "material_nails", "material_permit", "crew_bonus" }
+                .ToDictionary(name => name, name => player.CountInventoryItem(name)) });
+    }
+
+    private async Task<Player?> GetWallPlayer(CancellationToken ct)
+    {
+        var currentUser = await userManager.GetUserAsync(User);
+        if (currentUser is null) return null;
+        return await dbContext.Set<Player>().AsNoTracking().Include(x => x.Friends).ThenInclude(x => x.FriendPlayer)
+            .FirstOrDefaultAsync(x => x.AppUser!.Id == currentUser.Id, ct);
+    }
+
+    private static Guid[] WallFriends(Player player) => player.Friends
+        .Where(f => f.Status == FriendshipStatus.Accepted && f.FriendPlayer is { Snuid: not -1 })
+        .Select(f => f.FriendPlayer!.Id).Distinct().ToArray();
+
+    public async Task<IActionResult> OnGetWallAsync(CancellationToken ct)
+    {
+        Response.Headers.CacheControl = "no-store";
+        var player = await GetWallPlayer(ct);
+        if (player is null) return Unauthorized();
+        var friends = WallFriends(player);
+        var authors = friends.Append(player.Id).ToArray();
+        var posts = await dbContext.Database.SqlQuery<CityWallPost>($"SELECT Id, AuthorId, AuthorName, Title, Body, CreatedUtc FROM dbo.CityWallPosts")
+            .Where(p => authors.Contains(p.AuthorId)).OrderByDescending(p => p.CreatedUtc).Take(50).ToListAsync(ct);
+        return new JsonResult(new { friends = friends.Length, posts });
+    }
+
+    public async Task<IActionResult> OnPostWallAsync(Guid id, string? title, string? body, CancellationToken ct)
+    {
+        if (id == Guid.Empty || title?.Length > 160 || body?.Length > 1000) return BadRequest();
+        var player = await GetWallPlayer(ct);
+        if (player is null) return Unauthorized();
+        if (WallFriends(player).Length == 0) return new JsonResult(new { error = "no_friends" }) { StatusCode = 409 };
+        title = (title ?? "").Trim();
+        body = (body ?? "").Trim();
+        var now = DateTimeOffset.UtcNow;
+        // Idempotent retry: the same request cannot create a second post.
+        await dbContext.Database.ExecuteSqlAsync($@"
+            INSERT INTO dbo.CityWallPosts (Id, AuthorId, AuthorName, Title, Body, CreatedUtc)
+            SELECT {id}, {player.Id}, {player.Username}, {title}, {body}, {now}
+            WHERE NOT EXISTS (SELECT 1 FROM dbo.CityWallPosts WITH (UPDLOCK,HOLDLOCK) WHERE AuthorId = {player.Id} AND Id = {id})", ct);
+        return new JsonResult(new { ok = true, id });
+    }
+
+    public async Task<IActionResult> OnGetSocialInboxAsync(CancellationToken ct)
+    {
+        Response.Headers.CacheControl = "no-store";
+        var player = await GetWallPlayer(ct);
+        if (player is null) return Unauthorized();
+        var friends = player.Friends.Where(f => f.Status == FriendshipStatus.Accepted &&
+            f.FriendPlayer is { Snuid: not -1 }).Select(f => new { id = f.FriendPlayer!.Snuid.ToString(),
+            name = f.FriendPlayer.Username }).DistinctBy(f => f.id).OrderBy(f => f.name).ToArray();
+        var inbox = await dbContext.Database.SqlQuery<CitySocialRequest>($"SELECT Id, SenderId, RecipientId, SenderName, Title, Body, CreatedUtc, IsRead FROM dbo.CitySocialRequests")
+            .Where(p => p.RecipientId == player.Id).OrderByDescending(p => p.CreatedUtc).Take(50).ToListAsync(ct);
+        return new JsonResult(new { friends, inbox });
+    }
+
+    public async Task<IActionResult> OnPostSocialRequestAsync(Guid id, string? recipient, string? title, string? body, CancellationToken ct)
+    {
+        if (id == Guid.Empty || string.IsNullOrWhiteSpace(recipient) || recipient.Length > 32 ||
+            title?.Length > 160 || body?.Length > 1000 || (string.IsNullOrWhiteSpace(title) && string.IsNullOrWhiteSpace(body))) return BadRequest();
+        var player = await GetWallPlayer(ct);
+        if (player is null) return Unauthorized();
+        var target = player.Friends.FirstOrDefault(f => f.Status == FriendshipStatus.Accepted && f.FriendPlayer is { Snuid: not -1 } &&
+            f.FriendPlayer.Snuid.ToString() == recipient)?.FriendPlayer;
+        if (target is null || target.Id == player.Id) return new JsonResult(new { error = "not_friend" }) { StatusCode = 409 };
+        title = (title ?? "").Trim();
+        body = (body ?? "").Trim();
+        var now = DateTimeOffset.UtcNow;
+        await dbContext.Database.ExecuteSqlAsync($@"
+            INSERT INTO dbo.CitySocialRequests (Id, SenderId, RecipientId, SenderName, Title, Body, CreatedUtc)
+            SELECT {id}, {player.Id}, {target.Id}, {player.Username}, {title}, {body}, {now}
+            WHERE NOT EXISTS (SELECT 1 FROM dbo.CitySocialRequests WITH (UPDLOCK,HOLDLOCK) WHERE SenderId = {player.Id} AND Id = {id})", ct);
+        return new JsonResult(new { ok = true, id });
+    }
+
+    public async Task<IActionResult> OnPostReadSocialRequestAsync(Guid id, Guid sender, CancellationToken ct)
+    {
+        var player = await GetWallPlayer(ct);
+        if (player is null) return Unauthorized();
+        var changed = await dbContext.Database.ExecuteSqlAsync($"UPDATE dbo.CitySocialRequests SET IsRead = 1 WHERE Id = {id} AND SenderId = {sender} AND RecipientId = {player.Id}", ct);
+        return changed == 1 ? new JsonResult(new { ok = true }) : NotFound();
+    }
+
     public string BuildFlashVars()
     {
-        var locale = GameLocale;
+        var locale = AssetLocale;
 
         var flashVars = new Dictionary<string, string>()
         {
@@ -95,9 +221,9 @@ public class GameModel(UserManager<ApplicationUser> userManager, CityVilleDbCont
             ["app_fb_proxy_url"] = "",
             ["flashRevision"] = "26346",
             ["generateSchema"] = "1",
-            ["sn_app_url"] = "",
+            ["sn_app_url"] = $"{Request.Scheme}://{Request.Host}{Request.PathBase}/Game",
             ["snapiEnable"] = "1",
-            ["game_config_url"] = $"{Request.Scheme}://{Request.Host}{Request.PathBase}/gameSettings.xml?v=2",
+            ["game_config_url"] = $"{Request.Scheme}://{Request.Host}{Request.PathBase}/gameSettings.compat.xml?v=3",
             ["quest_url"] = $"{Request.Scheme}://{Request.Host}{Request.PathBase}/questSettings.xml?v=1",
             ["effects_config_url"] = $"{Request.Scheme}://{Request.Host}{Request.PathBase}/effectsConfig.xml",
             ["font_mapper_url"] = $"{Request.Scheme}://{Request.Host}{Request.PathBase}/FontMapper.swf",
@@ -110,16 +236,13 @@ public class GameModel(UserManager<ApplicationUser> userManager, CityVilleDbCont
             ["app_url"] = $"{Request.Scheme}://{Request.Host}{Request.PathBase}/",
             ["asset_url"] = $"{Request.Scheme}://{Request.Host}{Request.PathBase}/assets/",
             ["preloaded_asset_urls"] = string.Join(",", PreloadAssets.Select(x => $"{Request.Scheme}://{Request.Host}{Request.PathBase}/assets/{x}")),
-            ["pollTimeSeconds"] = "1",
+            ["pollTimeSeconds"] = Request.Query["lite"] == "1" ? "5" : "1",
             ["locale"] = locale,
         };
 
-        foreach (var param in Request.Query)
-        {
-            flashVars[param.Key] = param.Value.ToString();
-        }
+        // Page options must not override server-generated identity or resource endpoints.
 
-        if (Request.Query.ContainsKey("rev"))
+        if (Request.Query.TryGetValue("rev", out var rev) && rev.ToString().Length is > 0 and <= 10 && rev.ToString().All(char.IsAsciiDigit))
         {
             var revision = Request.Query["rev"].ToString();
             
@@ -129,7 +252,7 @@ public class GameModel(UserManager<ApplicationUser> userManager, CityVilleDbCont
             flashVars["amf_settings_url"] = $"{Request.Scheme}://{Request.Host}{Request.PathBase}/settings_rev{revision}.amf.z";
         }
 
-        if (Request.Cookies["nativeFlash"] == "1" && !Request.Query.ContainsKey("disableCache") && !Request.Query.ContainsKey("rev") && Request.Query["player"] != "swf2es")
+        if (Request.Cookies["nativeFlash"] == "1" && !Request.Query.ContainsKey("disableCache") && !Request.Query.ContainsKey("rev") && !UseSwf2Es)
         {
             flashVars["zcache_gameswf_gamesettings"] = "true";
             flashVars["zcache_url"] = $"{Request.Scheme}://{Request.Host}{Request.PathBase}/zcache/ZCache.swf";
@@ -145,4 +268,25 @@ public class Experiment
 {
     [JsonPropertyName("name")] public string Name { get; set; } = string.Empty;
     [JsonPropertyName("variant")] public int Variant { get; set; }
+}
+public sealed class CityWallPost
+{
+    public Guid Id { get; set; }
+    public Guid AuthorId { get; set; }
+    public string AuthorName { get; set; } = "";
+    public string Title { get; set; } = "";
+    public string Body { get; set; } = "";
+    public DateTimeOffset CreatedUtc { get; set; }
+}
+
+public sealed class CitySocialRequest
+{
+    public Guid Id { get; set; }
+    public Guid SenderId { get; set; }
+    public Guid RecipientId { get; set; }
+    public string SenderName { get; set; } = "";
+    public string Title { get; set; } = "";
+    public string Body { get; set; } = "";
+    public DateTimeOffset CreatedUtc { get; set; }
+    public bool IsRead { get; set; }
 }

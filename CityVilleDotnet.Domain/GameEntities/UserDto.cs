@@ -77,6 +77,8 @@ public static class UserDtoMapper
                     LastEnergyCheck = model.GetLastCheckEnergyTimestamp(),
                     ExpansionsPurchased = model.ExpansionsPurchased,
                     Gold = model.Gold,
+                    // HUDDailyDripComponent hides its claim icon when this object is non-empty.
+                    DailyRewards = DailyRewardState.ClaimedToday(model) ? new ASObject { ["local"] = true } : new ASObject(),
                     Inventory = new InventoryDto
                     {
                         Count = model.CountInventoryItems(),
@@ -112,7 +114,7 @@ public static class UserDtoMapper
                         .Where(x => x.WorldFlatId is not null)
                         .GroupBy(x => x.WorldFlatId!.Value)
                         .ToDictionary(g => g.Key.ToString(), object (g) => g.Select(x => x.Name).ToList())),
-                    FlagContainer = model.Flags.Select(x => new ASObject
+                    FlagContainer = model.Flags.Where(x => !x.Name.StartsWith("cvserver_", StringComparison.OrdinalIgnoreCase)).Select(x => new ASObject
                     {
                         ["name"] = x.Name,
                         ["m_value"] = x.Value,
@@ -130,7 +132,7 @@ public static class UserDtoMapper
                     ShowNpcCloud = true,
                     StorageComponent = model.ToStorageComponentDto(),
                     AdditionalWareHouseSlots = 0,
-                    ActiveQuests = activeQuests.Select(q => q.ToDto()).ToList()
+                    ActiveQuests = model.Quests.ToQuestComponent()
                 },
                 World = model.GetWorld().ToDto(),
                 Username = model.Username,

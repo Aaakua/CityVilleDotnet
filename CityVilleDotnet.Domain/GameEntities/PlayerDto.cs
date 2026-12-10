@@ -27,6 +27,8 @@ public class PlayerDto
 
     [JsonPropertyName("requestInventory")] public ASObject RequestInventory { get; set; } = new();
 
+    [JsonPropertyName("dailyRewards")] public ASObject DailyRewards { get; set; } = new();
+
     [JsonPropertyName("gold")] public int Gold { get; set; } = 500;
 
     [JsonPropertyName("cash")] public int Cash { get; set; } = 0;

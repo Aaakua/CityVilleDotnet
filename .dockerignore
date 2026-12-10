@@ -1,0 +1,9 @@
+.git
+wwwroot
+private-assets
+*.zip
+data
+logs
+**/bin
+**/obj
+.env

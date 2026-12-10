@@ -1,0 +1,25 @@
+# Optional: keep the large, read-only game asset tree in a Linux named volume.
+# First: docker compose -f docker-compose.yml -f compose.fast-assets.yml run --rm --no-deps assets-copy
+# Then:  docker compose -f docker-compose.yml -f compose.fast-assets.yml up -d --no-build api
+# Re-run assets-copy after changing local assets. It overlays files, never deletes originals.
+services:
+  assets-copy:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    profiles: ["tools"]
+    user: "0:0"
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        test -n "$$(ls -A /source)"
+        cp -R /source/. /target/
+        chmod -R a+rX /target
+        echo "Asset copy completed"
+    volumes:
+      - ./wwwroot/assets:/source:ro
+      - cityville2012-assets:/target
+  api:
+    volumes:
+      - cityville2012-assets:/app/wwwroot/assets:ro
+volumes:
+  cityville2012-assets:

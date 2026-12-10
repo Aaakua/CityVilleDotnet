@@ -84,11 +84,16 @@ internal sealed class GatewayService(IServiceProvider serviceProvider, CityVille
 
             var responses = new List<ASObject>();
 
-            foreach (ASObject item in parsedAmfContent)
+            foreach (var entry in parsedAmfContent)
             {
-                var parameters = item["params"] as object[];
-                var functionName = item["functionName"] as string;
-                var sequence = item["sequence"];
+                if (entry is not ASObject item || !item.TryGetValue("params", out var rawParams) ||
+                    !item.TryGetValue("functionName", out var rawFunction) || !item.TryGetValue("sequence", out var sequence))
+                {
+                    responses.Add(new CityVilleResponse().Error(GameErrorType.MissingData).ToObject());
+                    continue;
+                }
+                var parameters = rawParams as object[];
+                var functionName = rawFunction as string;
 
                 if (parameters is null || functionName is null || sequence is null)
                 {
@@ -97,13 +102,18 @@ internal sealed class GatewayService(IServiceProvider serviceProvider, CityVille
                     continue;
                 }
 
-                logger.LogInformation("Received request from {player} for {FunctionName} sequence {Sequence} parameters {parameters}", playerId, functionName, sequence, parameters);
+                logger.LogInformation("Received request from {player} for {FunctionName} sequence {Sequence}", playerId, functionName, sequence);
 
                 ASObject? response;
 
                 try
                 {
                     var nameParts = functionName.Split('.');
+                    if (nameParts.Length != 2 || nameParts.Any(string.IsNullOrWhiteSpace))
+                    {
+                        responses.Add(new CityVilleResponse().Error(GameErrorType.InvalidData).ToObject());
+                        continue;
+                    }
                     var packageName = nameParts[0];
                     var className = nameParts[1];
                     var upperClassName = className.Pascalize();
@@ -146,7 +156,10 @@ internal sealed class GatewayService(IServiceProvider serviceProvider, CityVille
                         response = CreateEmptyResponse();
                     }
 
-                    await worldUpdateTracker.AppendToAsync(response, ct);
+                    if (Convert.ToInt32(response["errorType"]) != (int)GameErrorType.NoError)
+                        context.ChangeTracker.Clear();
+                    else
+                        await worldUpdateTracker.AppendToAsync(response, ct);
                 }
                 catch (DomainException de)
                 {
@@ -161,6 +174,7 @@ internal sealed class GatewayService(IServiceProvider serviceProvider, CityVille
                     var errors = string.Join("; ", ve.Errors.Select(e => $"{e.PropertyName}: {e.ErrorMessage}"));
                     logger.LogWarning("Validation failed for {FunctionName}: {Errors}", functionName, errors);
 
+                    context.ChangeTracker.Clear();
                     response = new CityVilleResponse().Error(GameErrorType.InvalidData).ErrorMessage(errors).ToObject();
                 }
                 catch (Exception) when (ct.IsCancellationRequested)

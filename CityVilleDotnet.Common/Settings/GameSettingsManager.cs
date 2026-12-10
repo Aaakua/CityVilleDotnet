@@ -285,6 +285,12 @@ public class GameSettingsManager
         return _craftCollections;
     }
 
+    public IReadOnlyList<GameItem> GetItems()
+    {
+        if (!_isInitialized) throw new InvalidOperationException("GameSettingsManager not initialized");
+        return _items.Values.OfType<GameItem>().ToList();
+    }
+
     public GameItem? GetItem(string itemName)
     {
         if (!_isInitialized)

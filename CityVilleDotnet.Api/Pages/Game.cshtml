@@ -4,7 +4,7 @@
 @inject Microsoft.Extensions.Localization.IStringLocalizer<CityVilleDotnet.Api.Resources.SharedResource> Localizer
 @{
 	Layout = "Shared/_GameLayout";
-	var useSwf2es = Request.Query["player"] == "swf2es";
+	var useSwf2es = Model.UseSwf2Es;
 }
 
 @model CityVilleDotnet.Api.Pages.GameModel
@@ -27,17 +27,97 @@
 		}
 	</script>
 	
+	<script>
+        const cvOptions = new URLSearchParams(location.search);
+        const cvSafe = cvOptions.get("safe") === "1";
+        const cvRenderer = cvOptions.get("renderer");
+        const cvQuality = cvOptions.get("quality");
+	window.RufflePlayer = window.RufflePlayer || {};
+	window.RufflePlayer.config = {
+		allowScriptAccess: true,
+		autoplay: "on",
+		unmuteOverlay: "hidden",
+		logLevel: "warn",
+		polyfills: true,
+		allowFullscreen: true,
+		wmode: "window",
+		deviceFontRenderer: "canvas",
+		maxExecutionDuration: cvSafe ? 15 : 360,
+		quality: ["low", "medium", "high"].includes(cvQuality) ? cvQuality : (cvSafe || cvTouch ? "low" : "high"),
+		preferredRenderer: ["webgl", "wgpu-webgl", "canvas", "webgpu"].includes(cvRenderer) ? cvRenderer : (cvSafe || cvIos ? "wgpu-webgl" : null)
+	};
+	</script>
+
 	@if (useSwf2es)
 	{
 		<script type="module">
-			import { configure, replaceFlash } from "https://unpkg.com/swf2es@0.1";
-			configure({ cache: true });
-			replaceFlash();
+			const moduleUrl = @Json.Serialize(Model.Swf2EsModule);
+            const { configure, replaceFlash } = await import(moduleUrl);
+            // The archived SWFs may name retired Facebook/Zynga/CDN URLs.
+            // The host never sends gameplay requests, cookies or payloads to those origins.
+            async function cvLocalMovieFetch(request, signal, progress) {
+                const url = new URL(request.url, location.href);
+                if (url.origin !== location.origin && url.protocol !== "data:") {
+                    console.warn("CityVille blocked external SWF request:", url.origin, url.pathname);
+                    return {status:403, headers:[], bytes:null};
+                }
+                const res = await fetch(url, {
+                    signal, method:request.method, headers:request.headers,
+                    body:request.body ? new Uint8Array(request.body).buffer : null,
+                    credentials:"same-origin", redirect:"error"
+                });
+                const head = {status:res.status, headers:Array.from(res.headers.entries())};
+                if (!res.ok && !(request.errorBody && res.status >= 400)) return {...head, bytes:null};
+                if (!res.body || !progress) return {...head, bytes:new Uint8Array(await res.arrayBuffer())};
+                const size = res.headers.get("content-encoding") ? 0 : Number(res.headers.get("content-length") || 0);
+                progress.open(head, Number.isFinite(size) && size >= 0 ? size : 0);
+                const reader = res.body.getReader(), chunks = [];
+                let total = 0;
+                try {
+                    while (true) {
+                        const {done,value} = await reader.read();
+                        if (done) break;
+                        chunks.push(value); total += value.length; progress.data(value);
+                    }
+                } finally { reader.releaseLock(); }
+                const bytes = new Uint8Array(total);
+                let offset = 0;
+                for (const chunk of chunks) { bytes.set(chunk,offset); offset += chunk.length; }
+                return {...head, bytes};
+            }
+            configure({ cache: true, fetch: cvLocalMovieFetch, allowCapture:false,
+                socketProxy: () => null, secureSocketProxy: () => null });
+            const requestedFps = cvOptions.get("fps");
+            const fpsLimit = requestedFps === "native" ? null :
+                (["30", "45", "60"].includes(requestedFps) ? Number(requestedFps) : 60);
+
+            // SWF2ES 0.1.51 exposes Player.frameRate and its AS3 scripting rate.
+            // Only cap: never increase the original movie's target or alter timers manually.
+            function capPlayerRate(player, limit) {
+                if (!player || limit === null) return;
+                if (Number.isFinite(player.scripting?.frameRate) && player.scripting.frameRate > limit)
+                    player.scripting.frameRate = limit;
+                if (Number.isFinite(player.frameRate) && player.frameRate > limit)
+                    player.frameRate = limit;
+            }
+            for (const movie of replaceFlash()) {
+                if (cvOptions.get("stats") === "1" && "performanceMeter" in movie)
+                    movie.performanceMeter = true;
+                if (fpsLimit !== null && "frameListener" in movie) {
+                    const previous = movie.frameListener;
+                    movie.addEventListener("load", () => capPlayerRate(movie.player, fpsLimit));
+                    movie.frameListener = stats => {
+                        capPlayerRate(movie.player, fpsLimit);
+                        if (typeof previous === "function") previous(stats);
+                    };
+                    capPlayerRate(movie.player, fpsLimit);
+                }
+            }
 		</script>
 	}
 	else
 	{
-		<script type="text/javascript" src="ruffle/ruffle.js?v=2"></script>
+		<script type="text/javascript" src="ruffle/ruffle.js?v=3"></script>
 	}
 
 	<style>
@@ -79,6 +159,12 @@
 	<p class="px-4">@Localizer["RotateDevice"]</p>
 </div>
 
+<form id="cvSocialToken" hidden method="post">@Html.AntiForgeryToken()</form>
+<dialog id="cvSocialDialog" style="z-index:2000;max-width:min(560px,92vw);width:100%;border:3px solid #1599b6;border-radius:12px;padding:20px;color:#63492e;background:white">
+    <h4 id="cvSocialTitle"></h4>
+    <div id="cvSocialBody" style="max-height:50vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere" aria-live="polite"></div>
+    <div id="cvSocialActions" class="d-flex flex-wrap mt-3"></div>
+</dialog>
 <div id="cvGame" class="mx-auto">
 	<div id="flashOuterContainer">
 		<div id="flashContent">
@@ -92,6 +178,8 @@
 </div>
 
 @section Navbar {
+    <button type="button" class="btn btn-sm btn-outline-primary mr-2" onclick="cvOpenWall()">@CityVilleDotnet.Api.Resources.SocialBridgeText.For(Model.GameLocale)[0]</button>
+    <button type="button" class="btn btn-sm btn-outline-primary mr-2" onclick="cvOpenInbox()">@CityVilleDotnet.Api.Resources.SocialBridgeText.For(Model.GameLocale)[13]</button>
 	<div class="d-flex align-items-center mr-lg-3 my-2" title="@Localizer["GameLanguage"]">
 		<label class="mb-0 mr-2 text-secondary" for="gameLocale"><i class="bi bi-globe2"></i></label>
 		<select id="gameLocale" class="custom-select custom-select-sm w-auto" aria-label="@Localizer["GameLanguage"]"
@@ -121,8 +209,8 @@
 		return {
 			"zid": @(Model.Uid),
 			"uid": "@(Model.Uid)",
-			"first_name": "@Model.UserName",
-			"name": "@Model.UserName",
+			"first_name": @Json.Serialize(Model.UserName),
+			"name": @Json.Serialize(Model.UserName),
 			"sex": "M",
 			"pic_square": "@($"{Request.Scheme}://{Request.Host}{Request.PathBase}{Model.PictureUrl}")",
 			"level": @(Model.Level)
@@ -137,7 +225,7 @@
 
 	function getAppFriendIds() {
 		console.log("getAppFriendIds called");
-		return [];
+		return @Json.Serialize(Model.AppFriendIds);
 	}
 
 	function onGameLoaded(seen, popp, canvas) {
@@ -158,36 +246,250 @@
 	}
 
 	function getLocaleOverrides() {
-		return null;
+		return @Json.Serialize(CityVilleDotnet.Api.Resources.DailyDripText.For(Model.GameLocale));
 	}
 
 	function getFlashApp() {
 		return document.getElementById('flashapp');
 	}
 
-	function sendRequest(a, b, c, d) {
-		console.log("sendRequest called: ", a, b, c, d);
-	}
 
-	function completeSendRequest(b) {
-		console.log("completeSendRequest called:", b)
-	}
+    const cvSocial = @Json.Serialize(CityVilleDotnet.Api.Resources.SocialBridgeText.For(Model.GameLocale));
+    const cvSocialDialog = document.getElementById("cvSocialDialog");
+    const cvSocialBody = document.getElementById("cvSocialBody");
+    const cvSocialActions = document.getElementById("cvSocialActions");
+    const cvSocialToken = document.querySelector('#cvSocialToken input[name="__RequestVerificationToken"]').value;
+    let cvSocialCancel = null;
+    let cvFeedBusy = false;
 
-	ZYFrameManager = {
-		"reloadApp": function () {
-			console.log("Reload App");
-			window.location.reload();
-		},
-		"navigateTo": function (a, b, c) {
-			console.log("Navigate To" + a + " - " + b + " - " + c);
-		},
-		"openTab": function (a, b, c) {
-			console.log("Open Tab" + a + " - " + b + " - " + c);
-		},
-		"switchToTab": function (a) {
-			console.log("Switch To Tab" + a);
-		}
-	}
+    function cvFlashCallback(name, ...args) {
+        try {
+            const app = document.querySelector("#cvGame swf2es-player, #cvGame ruffle-object") || getFlashApp();
+            if (typeof app?.[name] === "function") { app[name](...args); return true; }
+        } catch (err) { console.warn("CityVille callback failed", name, err); }
+        return false;
+    }
+    function cvRestoreInput() {
+        cvFlashCallback("enableAllInput");
+        cvFlashCallback("thawGame");
+    }
+    function cvFinishFeed(status) {
+        cvFeedBusy = false;
+        const closed = cvFlashCallback("logCloseFeedDialog", status);
+        if (!closed) { cvRestoreInput(); console.warn("CityVille feed completion callback unavailable"); }
+        return closed;
+    }
+    function cvDialog(title, body, actions, onCancel) {
+        document.getElementById("cvSocialTitle").textContent = title;
+        cvSocialBody.textContent = body;
+        cvSocialActions.replaceChildren();
+        cvSocialCancel = onCancel || (() => cvSocialDialog.close());
+        for (const [label, action] of actions) {
+            const btn = document.createElement("button");
+            btn.type = "button"; btn.className = "btn btn-primary mr-2 mb-1";
+            btn.textContent = label; btn.onclick = action; cvSocialActions.append(btn);
+        }
+        if (!cvSocialDialog.open) cvSocialDialog.showModal();
+    }
+    cvSocialDialog.addEventListener("cancel", event => {
+        event.preventDefault();
+        if (cvSocialCancel) cvSocialCancel();
+    });
+    function cvNotice(message, addFriends = false) {
+        const actions = [[cvSocial[7], () => cvSocialDialog.close()]];
+        if (addFriends) actions.unshift([cvSocial[8], () => location.assign(@Json.Serialize(Url.Page("/Friends/List")))]);
+        cvDialog(cvSocial[0], message, actions);
+    }
+    async function cvSocialFetch(method, fields = null, handler = "Wall") {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 10000);
+        try {
+            const url = new URL(@Json.Serialize(Url.Page("/Game")), location.origin);
+            url.searchParams.set("handler", handler);
+            const response = await fetch(url, {
+                method, credentials: "same-origin", cache: "no-store", redirect:"error", signal: controller.signal,
+                ...(fields ? {body: new URLSearchParams({...fields, __RequestVerificationToken: cvSocialToken})} : {})
+            });
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.error || "http_error");
+            return data;
+        } finally { clearTimeout(timer); }
+    }
+    async function cvOpenWall() {
+        if (cvFeedBusy) return;
+        try {
+            const data = await cvSocialFetch("GET");
+            const posts = data.posts.map(p => p.authorName + " — " + new Date(p.createdUtc).toLocaleString() +
+                "\n" + (p.title || cvSocial[10]) + (p.body ? "\n" + p.body : ""));
+            cvNotice(posts.join("\n\n") || cvSocial[9], data.friends === 0);
+        } catch { cvNotice(cvSocial[12]); }
+    }
+    function cvFeedPayload(raw) {
+        if (typeof raw === "string") {
+            try { raw = JSON.parse(raw); } catch { raw = {message:raw}; }
+        }
+        if (!raw || typeof raw !== "object") raw = {};
+        const a = raw.attachment && typeof raw.attachment === "object" ? raw.attachment : raw;
+        const str = (...values) => values.find(v => typeof v === "string" && v.trim()) || "";
+        return {title: str(a.name, a.title, a.caption, raw.title).slice(0,160),
+                body: str(a.description, a.message, a.body, raw.message, raw.description, raw.body).slice(0,1000)};
+    }
+    function cvShare(raw) {
+        if (cvFeedBusy) return false;
+        cvFeedBusy = true;
+        const payload = cvFeedPayload(raw);
+        // Defer callbacks until the SWF ExternalInterface.call has returned.
+        setTimeout(async () => {
+            try {
+                const data = await cvSocialFetch("GET");
+                if (!data.friends) {
+                    cvFinishFeed("skipped"); cvNotice(cvSocial[1], true); return;
+                }
+                const cancel = () => { cvSocialDialog.close(); cvFinishFeed("closed"); };
+                cvDialog(cvSocial[10], [payload.title, payload.body].filter(Boolean).join("\n") || cvSocial[10], [
+                    [cvSocial[2], async () => {
+                        cvSocialActions.replaceChildren(); cvSocialCancel = () => {};
+                        try {
+                            const id = crypto.randomUUID();
+                            const result = await cvSocialFetch("POST", {...payload, id});
+                            if (!result.ok) throw new Error("not_saved");
+                            const closed = cvFinishFeed("posted");
+                            cvNotice(cvSocial[4] + (closed ? "" : "\n" + cvSocial[11]));
+                        } catch (err) {
+                            cvFinishFeed("skipped");
+                            cvNotice(err.message === "no_friends" ? cvSocial[1] : cvSocial[5], err.message === "no_friends");
+                        }
+                    }],
+                    [cvSocial[3], cancel]
+                ], cancel);
+            } catch { cvFinishFeed("skipped"); cvNotice(cvSocial[5]); }
+        }, 0);
+        return true;
+    }
+    // Original archived bridge called FB/SNAPI here; those services no longer exist.
+    function snapiStreamPublish(payload) { return cvShare(payload); }
+    function streamPublish(attachment, actionLink, targetId, prompt, hasPermission) { return cvShare(attachment); }
+    function fbFeedShareViaLink(data, ignoredUrl) { return cvShare(data); }
+    function showFeedDialog(template, data) { return cvShare(data); }
+
+    async function cvOpenInbox() {
+        if (cvFeedBusy) return;
+        try {
+            const data = await cvSocialFetch("GET", null, "SocialInbox");
+            cvDialog(cvSocial[13], data.inbox.length ? "" : cvSocial[17], [
+                [cvSocial[14], () => sendRequest({title: cvSocial[14]})],
+                [cvSocial[7], () => cvSocialDialog.close()]
+            ]);
+            for (const msg of data.inbox) {
+                const section = document.createElement("section");
+                section.className = "border-bottom py-2";
+                const heading = document.createElement("strong");
+                heading.textContent = msg.senderName + " — " + new Date(msg.createdUtc).toLocaleString();
+                const body = document.createElement("div");
+                body.textContent = [msg.title, msg.body].filter(Boolean).join("\n");
+                section.append(heading, body);
+                if (!msg.isRead) {
+                    const read = document.createElement("button");
+                    read.type = "button"; read.className = "btn btn-sm btn-outline-primary mt-1";
+                    read.textContent = cvSocial[19];
+                    read.onclick = async () => {
+                        try {
+                            await cvSocialFetch("POST", {id:msg.id,sender:msg.senderId}, "ReadSocialRequest");
+                            read.remove();
+                        } catch { cvNotice(cvSocial[20]); }
+                    };
+                    section.append(read);
+                }
+                cvSocialBody.append(section);
+            }
+        } catch { cvNotice(cvSocial[20]); }
+    }
+
+    // Native ViralRequest.send calls sendRequest(handler, filteredIds, data, ontology).
+    // The registered Flash callback is onRequestSent(error, handler, data, recipientIds).
+    function sendRequest(type, ids, data, ontology) {
+        if (cvFeedBusy) return false;
+        cvFeedBusy = true;
+        const native = typeof type === "string";
+        const requestData = data && typeof data === "object" ? data : {};
+        const payload = cvFeedPayload(native ? requestData : type);
+        const item = requestData.gift || requestData.item;
+        if (native && typeof item === "string" && !payload.body)
+            payload.body = item.slice(0, 120);
+        const finish = (status = "js_call_failed", recipients = []) => {
+            cvFeedBusy = false;
+            if (!native || !cvFlashCallback("onRequestSent", status, type, requestData, recipients)) cvRestoreInput();
+        };
+        setTimeout(async () => {
+            try {
+                const data = await cvSocialFetch("GET", null, "SocialInbox");
+                if (!data.friends.length) {
+                    finish("no_recipients"); cvNotice(cvSocial[1], true); return;
+                }
+                // Keep native selections within the server-authorized accepted friends.
+                const selected = native && Array.isArray(ids) && ids.length ? new Set(ids.map(String)) : null;
+                const eligible = data.friends.filter(f => !selected || selected.has(String(f.id)));
+                if (!eligible.length) { finish("no_recipients"); cvNotice(cvSocial[1], true); return; }
+                const recipient = document.createElement("select");
+                recipient.className = "form-control mb-2";
+                recipient.setAttribute("aria-label", cvSocial[16]);
+                for (const friend of eligible) {
+                    const option = document.createElement("option");
+                    option.value = friend.id; option.textContent = friend.name;
+                    recipient.append(option);
+                }
+                const body = document.createElement("textarea");
+                body.className = "form-control"; body.maxLength = 1000;
+                body.placeholder = cvSocial[18]; body.setAttribute("aria-label", cvSocial[18]);
+                body.value = payload.body || "";
+                const cancel = () => { cvSocialDialog.close(); finish(); };
+                cvDialog(cvSocial[14], payload.title || cvSocial[16], [
+                    [cvSocial[14], async () => {
+                        cvSocialActions.replaceChildren(); cvSocialCancel = () => {};
+                        try {
+                            const result = await cvSocialFetch("POST", {id:crypto.randomUUID(), recipient:recipient.value, title:payload.title || cvSocial[14], body:body.value}, "SocialRequest");
+                            if (!result.ok) throw new Error("not_saved");
+                            // An item gift is not delivered by a text request. Do not falsely credit it.
+                            const giftOnly = native && /gift/i.test(type) && !requestData.reverse;
+                            finish(giftOnly ? "js_call_failed" : "none", giftOnly ? [] : [recipient.value]);
+                            cvNotice(cvSocial[15] + (giftOnly ? "\n" + cvSocial[6] : ""));
+                        } catch { finish(); cvNotice(cvSocial[20]); }
+                    }],
+                    [cvSocial[3], cancel]
+                ], cancel);
+                cvSocialBody.append(recipient, body);
+            } catch { finish(); cvNotice(cvSocial[20]); }
+        }, 0);
+        return true;
+    }
+    function completeSendRequest(value) {
+        try {
+            const raw = typeof value === "string" ? JSON.parse(value) : value;
+            if (!raw || !raw.requestData) return false;
+            const data = {...raw.requestData, title:raw.title, body:raw.body};
+            const ids = Array.isArray(raw.toZid) ? raw.toZid : raw.toZid == null ? [] : [raw.toZid];
+            return sendRequest(String(data.requestType || data.viralType || ""), ids, data, null);
+        } catch { return false; }
+    }
+    function showStreamPermissions(permission) { setTimeout(() => { cvFlashCallback("permissionDialogClosed", typeof permission === "string" ? permission : "publish_stream", false); cvRestoreInput(); }, 0); }
+    function showEmailPermission() { setTimeout(() => { cvFlashCallback("emailPermissionDialogClosed", false); cvRestoreInput(); }, 0); }
+    function cvUnavailableSocial() { setTimeout(() => { cvFlashCallback("frameLoadComplete", true); cvRestoreInput(); cvNotice(cvSocial[6]); }, 0); return false; }
+    function showBookmarkDialog() { return cvUnavailableSocial(); }
+    function openZMC() { setTimeout(() => { cvFlashCallback("frameLoadComplete"); cvRestoreInput(); cvOpenInbox(); }, 0); return false; }
+    function cvLocalTab(...args) {
+        const target = args.filter(a => typeof a === "string").join(" ").toLowerCase();
+        if (/friend|neighbor|neighbour|invite/.test(target)) {
+            setTimeout(() => { cvRestoreInput(); location.assign(@Json.Serialize(Url.Page("/Friends/List"))); }, 0);
+            return false;
+        }
+        if (/message|request|inbox|zmc|gift/.test(target)) return openZMC();
+        if (/wall|feed|stream/.test(target)) { setTimeout(() => { cvRestoreInput(); cvOpenWall(); }, 0); return false; }
+        return cvUnavailableSocial();
+    }
+    window.ZYFrameManager = {
+        reloadApp: () => location.reload(),
+        navigateTo: cvLocalTab, openTab: cvLocalTab, switchToTab: cvLocalTab
+    };
 
 	// Resize the game for mobile clients
 	if (cvTouch) {
@@ -202,18 +504,5 @@
 		fitGame();
 	}
 
-	window.RufflePlayer = window.RufflePlayer || {};
-	window.RufflePlayer.config = {
-		allowScriptAccess: true,
-		autoplay: "on",
-		unmuteOverlay: "hidden",
-		logLevel: "warn",
-		polyfills: true,
-		allowFullscreen: true,
-		wmode: "window",
-		deviceFontRenderer: "canvas",
-		maxExecutionDuration: 360,
-		quality: cvTouch ? "low" : "high",
-		preferredRenderer: cvIos ? "wgpu-webgl" : null
-	};
+
 </script>

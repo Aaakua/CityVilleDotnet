@@ -255,7 +255,9 @@ public class GameItem
             return keys.SelectMany(x => GetInventoryGateKeys(x.Name)).ToList();
 
         // if null => inventory by default
-        if (!string.IsNullOrEmpty(gate.Type) && gate.Type is not ("inventory" or "upgrade_inventory")) return [];
+        // PartnerBuild feed/grind gates are inventory-backed, not per-object counters.
+        if (!string.IsNullOrEmpty(gate.Type) && gate.Type is not ("inventory" or "upgrade_inventory") &&
+            !(gate.Type == "mechanic_inventory" && gate.Data == "currentInventory")) return [];
 
         return keys.ToList();
     }

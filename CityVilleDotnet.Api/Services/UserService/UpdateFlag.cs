@@ -11,6 +11,9 @@ public class UpdateFlag(CityVilleDbContext context) : AmfService<UpdateFlagReque
 {
     public override async Task<ASObject> HandlePacket(UpdateFlagRequest request, Guid playerId, CancellationToken cancellationToken)
     {
+        if (QueueDailyDrip.IsReservedFlag(request.Params.Name))
+            return new CityVilleResponse().Error(CityVilleDotnet.Common.Enums.GameErrorType.InvalidData);
+
         var player = await context.Set<Player>()
             .Include(x => x.Flags.Where(f => f.Name == request.Params.Name))
             .FirstOrDefaultAsync(x => x.Id == playerId, cancellationToken) ?? throw new Exception("Player not found");
@@ -38,6 +41,7 @@ public class UpdateFlagValidator : AbstractValidator<UpdateFlagRequest>
 {
     public UpdateFlagValidator()
     {
-        RuleFor(x => x.Params.Name).NotEmpty().MaximumLength(64);
+        RuleFor(x => x.Params.Name).NotEmpty().MaximumLength(64)
+            .Must(name => name is not null && !QueueDailyDrip.IsReservedFlag(name));
     }
 }

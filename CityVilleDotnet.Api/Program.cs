@@ -22,6 +22,8 @@ using CityVilleDotnet.Common.Global;
 using CityVilleDotnet.Common.Utils;
 using FluentValidation;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.DataProtection;
+using System.Diagnostics;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Localization;
 using Microsoft.AspNetCore.ResponseCompression;
@@ -29,6 +31,15 @@ using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Options;
 
 var builder = WebApplication.CreateBuilder();
+
+// Store session protection keys in a dedicated persistent local Docker volume when configured.
+var keyPath = builder.Configuration["DataProtection:KeyPath"];
+if (!string.IsNullOrWhiteSpace(keyPath))
+{
+    Directory.CreateDirectory(keyPath);
+    builder.Services.AddDataProtection().PersistKeysToFileSystem(new DirectoryInfo(keyPath))
+        .SetApplicationName("CityVille2012");
+}
 
 builder.Services.AddDbContextPool<CityVilleDbContext>(options => options.UseSqlServer(builder.Configuration.GetConnectionString("Database")));
 
@@ -156,7 +167,7 @@ builder.Services.AddRateLimiter(options =>
 
         return RateLimitPartition.GetFixedWindowLimiter(remoteIp, _ => new FixedWindowRateLimiterOptions
         {
-            PermitLimit = 50,
+            PermitLimit = Math.Clamp(builder.Configuration.GetValue("RateLimitPerMinute", 50), 10, 300),
             Window = TimeSpan.FromMinutes(1),
             QueueLimit = 0
         });
@@ -176,6 +187,18 @@ app.UseExceptionHandler("/Error");
 
 app.UseResponseCompression();
 
+// Record slow requests without dumping their bodies, credentials or cookies.
+app.Use(async (ctx, next) =>
+{
+    var timer = Stopwatch.StartNew();
+    try { await next(ctx); }
+    finally
+    {
+        if (timer.ElapsedMilliseconds >= 500)
+            app.Logger.LogInformation("Slow HTTP {Method} {Path}: {Status} in {ElapsedMs} ms",
+                ctx.Request.Method, ctx.Request.Path.Value, ctx.Response.StatusCode, timer.ElapsedMilliseconds);
+    }
+});
 app.UseStaticFiles(new StaticFileOptions
 {
     OnPrepareResponse = ctx =>
@@ -205,12 +228,58 @@ using var scope = app.Services.CreateScope();
 await using var context = scope.ServiceProvider.GetRequiredService<CityVilleDbContext>();
 await context.Database.MigrateAsync();
 
+// Independent additive wall storage: no existing city tables or saves are altered.
+if (context.Database.IsSqlServer())
+    await context.Database.ExecuteSqlRawAsync("""
+        IF OBJECT_ID(N'dbo.CityWallPosts', N'U') IS NULL
+        BEGIN
+            CREATE TABLE dbo.CityWallPosts (
+                Id uniqueidentifier NOT NULL,
+                AuthorId uniqueidentifier NOT NULL,
+                AuthorName nvarchar(256) NOT NULL,
+                Title nvarchar(160) NOT NULL,
+                Body nvarchar(1000) NOT NULL,
+                CreatedUtc datetimeoffset NOT NULL,
+                CONSTRAINT PK_CityWallPosts PRIMARY KEY (AuthorId, Id)
+            );
+            CREATE INDEX IX_CityWallPosts_AuthorDate ON dbo.CityWallPosts (AuthorId, CreatedUtc DESC);
+        END
+        """);
+
+if (context.Database.IsSqlServer())
+    await context.Database.ExecuteSqlRawAsync("""
+        IF OBJECT_ID(N'dbo.CitySocialRequests', N'U') IS NULL
+        BEGIN
+            CREATE TABLE dbo.CitySocialRequests (
+                Id uniqueidentifier NOT NULL,
+                SenderId uniqueidentifier NOT NULL,
+                RecipientId uniqueidentifier NOT NULL,
+                SenderName nvarchar(256) NOT NULL,
+                Title nvarchar(160) NOT NULL,
+                Body nvarchar(1000) NOT NULL,
+                CreatedUtc datetimeoffset NOT NULL,
+                IsRead bit NOT NULL DEFAULT 0,
+                CONSTRAINT PK_CitySocialRequests PRIMARY KEY (SenderId, Id),
+                CONSTRAINT CK_CitySocialRequests_DifferentPlayers CHECK (SenderId <> RecipientId)
+            );
+            CREATE INDEX IX_CitySocialRequests_RecipientDate ON dbo.CitySocialRequests (RecipientId, CreatedUtc DESC);
+        END
+        """);
+
+if (builder.Configuration.GetValue<bool>("DisableDatabaseAutoClose") && context.Database.IsSqlServer())
+{
+    await context.Database.ExecuteSqlRawAsync("IF EXISTS (SELECT 1 FROM sys.databases WHERE database_id = DB_ID() AND is_auto_close_on = 1) ALTER DATABASE CURRENT SET AUTO_CLOSE OFF;");
+}
+
 var logger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
 
 ServerUtils.CheckRequiredFiles(logger);
 
 GameSettingsManager.Instance.Initialize(scope.ServiceProvider.GetRequiredService<ILogger<GameSettingsManager>>());
 QuestSettingsManager.Instance.Initialize(scope.ServiceProvider.GetRequiredService<ILogger<QuestSettingsManager>>());
+
+var compatibilitySettings = CompatibleGameSettings.Build(app.Environment.WebRootPath, logger);
+app.MapGet("/gameSettings.compat.xml", () => Results.File(compatibilitySettings, "application/xml"));
 
 await SamanthaSeeder.SeedAsync(app.Services);
 

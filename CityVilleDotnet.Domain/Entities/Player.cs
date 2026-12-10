@@ -219,7 +219,7 @@ public partial class Player
         
         foreach (var key in buildingItem.GetInventoryGateKeys(gateName))
         {
-            if (key.KeepOnComplete) continue;
+            if (key.KeepOnComplete || key.Amount <= 0) continue;
 
             var owned = CountInventoryItem(key.Name);
 
@@ -1122,7 +1122,7 @@ public partial class Player
 
     public List<SocialNetworkUserDto> GetSocialNetworkUserFriendsList(string baseUrl)
     {
-        return Friends.Where(f => f.FriendPlayer is not null && !f.FriendPlayer.IsSamantha()).Select(friend => friend.ToSocialNetworkUserDto(baseUrl)).ToList();
+        return Friends.Where(f => f.Status == FriendshipStatus.Accepted && f.FriendPlayer is not null && !f.FriendPlayer.IsSamantha()).Select(friend => friend.ToSocialNetworkUserDto(baseUrl)).ToList();
     }
 
     public bool HasFriend(Player friend)

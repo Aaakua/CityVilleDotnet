@@ -6,6 +6,8 @@ COPY ["CityVilleDotnet.Common/CityVilleDotnet.Common.csproj", "CityVilleDotnet.C
 COPY ["CityVilleDotnet.Domain/CityVilleDotnet.Domain.csproj", "CityVilleDotnet.Domain/"]
 COPY ["CityVilleDotnet.Persistence/CityVilleDotnet.Persistence.csproj", "CityVilleDotnet.Persistence/"]
 
+COPY ["FluorineFX/FluorineFX.csproj", "FluorineFX/"]
+
 RUN dotnet restore "CityVilleDotnet.Api/CityVilleDotnet.Api.csproj"
 
 COPY . .

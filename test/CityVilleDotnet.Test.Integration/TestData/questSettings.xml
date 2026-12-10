@@ -261,4 +261,12 @@
             <questRewards item="test_reward_item"/>
         </resourceModifiers>
     </quest>
+    <quest name="qm_test_streak_upgrade" delay="1" visible="true" spawns_from="_manual" level_block="1">
+        <tasks>
+            <task action="countNumAtThisStreak" type="test_bus" total="3" streak="1"/>
+            <task action="countNumAtThisStreak" type="test_bus_2" total="3" />
+            <task action="countNumAtThisStreak" type="test_kw_other" total="1" streak="1"/>
+            <task action="checkStreakEffect" type="test_bus" total="1" streak="2"/>
+        </tasks>
+    </quest>
 </quests>

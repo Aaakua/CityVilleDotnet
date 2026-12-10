@@ -20,13 +20,18 @@ internal sealed class BuyUpgradeBuildings(CityVilleDbContext context) : AmfServi
             .ThenInclude(x => x.Objects)
             .Include(x => x.InventoryItems)
             .Include(x => x.SeenFlags)
-            .Include(x => x.Quests.Where(q => q.QuestType == QuestType.Active))
+            .Include(x => x.Quests)
             .FirstOrDefaultAsync(x => x.Id == playerId, cancellationToken);
 
         if (player is null) throw new Exception("Player not found");
 
         var world = player.GetWorld();
+        if (request.Params.Length == 0 || request.Params[0].Length == 0 || request.Params[0].Distinct().Count() != request.Params[0].Length)
+            return new CityVilleResponse().Error(GameErrorType.InvalidData);
         var buildings = request.Params[0].Select(world.GetBuildingByClientId).ToList();
+        if (buildings.Any(obj => GameSettingsManager.Instance.GetItem(obj.ItemName)?.Upgrade is not { IsRandom: false } upgrade ||
+            string.IsNullOrEmpty(upgrade.Name) || GameSettingsManager.Instance.GetItem(upgrade.Name) is null))
+            return new CityVilleResponse().Error(GameErrorType.InvalidData);
 
         var cashCost = GameSettingsManager.Instance.GetItem(buildings[0].ItemName)?.Upgrade?.CashCost;
 
@@ -44,9 +49,8 @@ internal sealed class BuyUpgradeBuildings(CityVilleDbContext context) : AmfServi
             if (gameItem.Upgrade?.Name is null || gameItem.Upgrade.IsRandom)
                 return new CityVilleResponse().Error(GameErrorType.InvalidState);
 
-            player.HandleQuestsProgress("upgradeItemByName", itemName: obj.ItemName);
-
             obj.UpgradeBuilding(gameItem.GetFirstDeriveItem(gameItem), gameItem.Upgrade.Name);
+            player.HandleQuestsProgress("upgradeItemByName", itemName: gameItem.Name);
             player.GiveUpgradeRewards(gameItem.Upgrade.Rewards?.Rewards ?? []);
 
             results.Add(new ASObject { ["id"] = obj.WorldFlatId });

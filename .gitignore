@@ -11,3 +11,7 @@ logs/
 *.z
 data/
 pictures/
+/wwwroot/
+/private-assets/
+/*.zip
+/.env

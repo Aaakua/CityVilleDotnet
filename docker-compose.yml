@@ -1,13 +1,24 @@
 services:
+  sqlserver-init:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    user: "0:0"
+    entrypoint: ["/bin/sh", "-ec", "chown -R 10001:0 /var/opt/mssql/data && chmod -R u+rwX /var/opt/mssql/data"]
+    volumes:
+      - cityville2012-db:/var/opt/mssql/data
+    restart: "no"
+
   sqlserver:
     image: mcr.microsoft.com/mssql/server:2022-latest
     container_name: cityville-sqlserver
+    depends_on:
+      sqlserver-init:
+        condition: service_completed_successfully
     environment:
       - ACCEPT_EULA=Y
       - SA_PASSWORD=YourStrong!Passw0rd
       - MSSQL_PID=Express
     volumes:
-      - ./data:/var/opt/mssql/data
+      - cityville2012-db:/var/opt/mssql/data
     networks:
       - cityville-network
     healthcheck:
@@ -26,13 +37,19 @@ services:
       - ASPNETCORE_ENVIRONMENT=Development
       - URLS=http://0.0.0.0:5221
       - AllowedHosts=*
-      - Serilog__WriteTo__0__Args__restrictedToMinimumLevel=Debug
+      - Serilog__MinimumLevel__Default=Information
+      - Serilog__WriteTo__0__Args__restrictedToMinimumLevel=Information
+      - DataProtection__KeyPath=/app/keys
+      - DefaultFlashPlayer=swf2es
+      - DisableDatabaseAutoClose=true
+      - RateLimitPerMinute=${CV_RATE_LIMIT_PER_MINUTE:-50}
       - ConnectionStrings__Database=Server=sqlserver,1433;Database=CityVille;User Id=sa;Password=YourStrong!Passw0rd;TrustServerCertificate=True;
     ports:
-      - "5221:5221"
+      - "127.0.0.1:5221:5221"
     volumes:
       - ./wwwroot:/app/wwwroot
       - ./logs:/app/logs
+      - cityville2012-keys:/app/keys
     networks:
       - cityville-network
     depends_on:
@@ -43,3 +60,7 @@ services:
 networks:
   cityville-network:
     driver: bridge
+
+volumes:
+  cityville2012-db:
+  cityville2012-keys:
