@@ -37,17 +37,24 @@ public partial class Player
         }
     }
 
-    // These two original quests mix inventory, actual completed construction and city-wide
-    // counts. Never compute the snapshot from a filtered EF navigation or from a visit.
-    public bool HasActiveGlassFactoryQuest() => Quests.Any(q => q.QuestType == QuestType.Active &&
-        q.Name is "q_dtwn_glassfactory_1" or "q_dtwn_glassfactory_2");
+    // All four original glass factory wings have their own two-quest chain.
+    private static bool IsGlassFactoryQuest(string name) => name is
+        "q_dtwn_glassfactory_1" or "q_dtwn_glassfactory_2" or
+        "q_factory_business_1" or "q_factory_business_2" or
+        "q_factory_municipal_1" or "q_factory_municipal_2" or
+        "q_factory_residence_1" or "q_factory_residence_2";
 
+    public bool HasActiveGlassFactoryQuest() => Quests.Any(q => q.QuestType == QuestType.Active &&
+        IsGlassFactoryQuest(q.Name));
+
+    // Only invoke from handlers that loaded the complete current owned world and inventory.
+    // The original factory is Downtown; the same missions are visible in the main city.
+    // Switching to the main city must not zero a Downtown objective.
     public void RefreshGlassFactoryObjectives()
     {
         if (!HasActiveGlassFactoryQuest()) return;
-        var world = GetWorld();
-        foreach (var quest in Quests.Where(q => q.QuestType == QuestType.Active &&
-                     q.Name is "q_dtwn_glassfactory_1" or "q_dtwn_glassfactory_2"))
+        var world = LastPlayedWorldType == WorldType.Downtown ? GetWorldByType(WorldType.Downtown) : null;
+        foreach (var quest in Quests.Where(q => q.QuestType == QuestType.Active && IsGlassFactoryQuest(q.Name)))
         {
             var definition = QuestSettingsManager.Instance.GetItem(quest.Name);
             if (definition is null) continue;
@@ -57,21 +64,21 @@ public partial class Player
                 var task = definition.Tasks.Tasks[i];
                 if (!int.TryParse(task.Total, out var required) || required <= 0 ||
                     quest.Purchased[i] >= required) continue;
-                if (quest.Name == "q_dtwn_glassfactory_1" && task.Action == "finishConstructionByName" &&
-                    task.Type == "glass_factory_wing_1" &&
+
+                if (task.Action == "checkItemsAtInit" && task.Type == "glass_part_tong")
+                    quest.Progress[i] = Math.Min(required, CountInventoryItem("glass_part_tong"));
+                else if (world is not null && task.Action == "finishConstructionByName" &&
+                    task.Type is "glass_factory_wing_1" or "glass_factory_wing_2" &&
                     world.Objects.Any(o => !o.Deleted && o.StoredInId is null &&
                         o.ClassName != BuildingClassType.ConstructionSite && o.ItemName == task.Type))
                     quest.Progress[i] = Math.Max(quest.Progress[i], 1);
-                else if (quest.Name == "q_dtwn_glassfactory_1" && task.Action == "checkItemsAtInit" && task.Type == "glass_part_tong")
-                    quest.Progress[i] = Math.Min(required, CountInventoryItem("glass_part_tong"));
-                else if (quest.Name == "q_dtwn_glassfactory_2" && task.Action == "countWorldObjectByName")
+                else if (world is not null && task.Action == "countWorldObjectByName")
                 {
                     var names = (task.Type ?? "").Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
                     quest.Progress[i] = Math.Min(required, world.Objects.Count(o => !o.Deleted && o.StoredInId is null &&
                         o.ClassName != BuildingClassType.ConstructionSite && names.Contains(o.ItemName)));
                 }
-                else if (quest.Name == "q_dtwn_glassfactory_2" && task.Action == "countPlayerResourceByType" &&
-                    task.Type == "appraisal" && world.Type == WorldType.Downtown)
+                else if (world is not null && task.Action == "countPlayerResourceByType" && task.Type == "appraisal")
                     quest.Progress[i] = Math.Min(required, (int)world.ToAppraisalSummaryDto()["yield"]);
             }
         }
@@ -286,8 +293,7 @@ public partial class Player
                 }
 
                 // Glass snapshots are explicitly recalculated only by handlers with complete data.
-                if ((quest.Name == "q_dtwn_glassfactory_1" && actionTask == "checkItemsAtInit") ||
-                    (quest.Name == "q_dtwn_glassfactory_2" && actionTask is "countWorldObjectByName" or "countPlayerResourceByType")) continue;
+                if (IsGlassFactoryQuest(quest.Name) && actionTask is "checkItemsAtInit" or "countWorldObjectByName" or "countPlayerResourceByType") continue;
 
                 // Here we can check global values like counting population or buildings
 

@@ -17,7 +17,9 @@ public class PlayerGlassFactoryQuestTest
     {
         var faker = new Faker();
         var wing = faker.WorldObject(itemName: "glass_factory_wing_1");
-        var player = faker.Player(world: faker.World(objects: [wing]));
+        var player = faker.Player();
+        player.AddWorld(faker.World(objects: [wing], type: WorldType.Downtown));
+        player.SwitchWorld(WorldType.Downtown);
         var quest = faker.Quest(name: "q_dtwn_glassfactory_1", length: 4);
         player.Quests.Add(quest);
         player.InventoryItems.Add(faker.InventoryItem(itemName: "glass_part_tong", amount: 4));
@@ -34,7 +36,9 @@ public class PlayerGlassFactoryQuestTest
     {
         var faker = new Faker();
         var wing = faker.WorldObject(itemName: "glass_factory_wing_1", className: BuildingClassType.ConstructionSite);
-        var player = faker.Player(world: faker.World(objects: [wing]));
+        var player = faker.Player();
+        player.AddWorld(faker.World(objects: [wing], type: WorldType.Downtown));
+        player.SwitchWorld(WorldType.Downtown);
         var quest = faker.Quest(name: "q_dtwn_glassfactory_1", length: 4);
         player.Quests.Add(quest);
         player.RefreshGlassFactoryObjectives();
@@ -53,6 +57,40 @@ public class PlayerGlassFactoryQuestTest
         player.HandleQuestsProgress("");
         quest.Progress.Should().Equal(0, 2, 0, 11000);
         player.RefreshGlassFactoryObjectives();
-        quest.Progress.Should().Equal(0, 0, 0, 11000);
+        quest.Progress.Should().Equal(0, 2, 0, 11000);
+    }
+    [Fact]
+    public void CommunityWingCountsInDowntownButNotFromMainOrConstructionSite()
+    {
+        var faker = new Faker();
+        var wing = faker.WorldObject(itemName: "glass_factory_wing_3");
+        var community = faker.WorldObject(itemName: "mun_glass_art_museum");
+        var player = faker.Player();
+        player.AddWorld(faker.World(objects: [wing, community], type: WorldType.Downtown));
+        var quest = faker.Quest(name: "q_factory_municipal_1", length: 4);
+        player.Quests.Add(quest);
+        player.RefreshGlassFactoryObjectives();
+        quest.Progress.Should().Equal(0, 0, 0, 0);
+        player.SwitchWorld(WorldType.Downtown);
+        player.RefreshGlassFactoryObjectives();
+        quest.Progress.Should().Equal(0, 1, 1, 0);
+        player.SwitchWorld(WorldType.Main);
+        player.HandleQuestsProgress("");
+        player.RefreshGlassFactoryObjectives();
+        quest.Progress.Should().Equal(0, 1, 1, 0);
+    }
+
+    [Fact]
+    public void UnfinishedCommunityWingDoesNotAdvanceAndPopulationIsNotInvented()
+    {
+        var faker = new Faker();
+        var wing = faker.WorldObject(itemName: "glass_factory_wing_3", className: BuildingClassType.ConstructionSite);
+        var player = faker.Player();
+        player.AddWorld(faker.World(objects: [wing], type: WorldType.Downtown));
+        player.SwitchWorld(WorldType.Downtown);
+        var quest = faker.Quest(name: "q_factory_municipal_1", length: 4);
+        player.Quests.Add(quest);
+        player.RefreshGlassFactoryObjectives();
+        quest.Progress.Should().Equal(0, 0, 0, 0);
     }
 }

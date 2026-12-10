@@ -285,4 +285,12 @@
             <task action="countPlayerResourceByType" type="appraisal" total="12000"/>
         </tasks>
     </quest>
+    <quest name="q_factory_municipal_1" delay="1" visible="true" spawns_from="_manual" level_block="99">
+        <tasks>
+            <task action="seenQuest" type="q_factory_municipal_1" total="1"/>
+            <task action="countWorldObjectByName" type="glass_factory_wing_3" total="1"/>
+            <task action="countWorldObjectByName" type="mun_glass_art_museum" total="1"/>
+            <task action="incrementalPopulationCount" total="2500"/>
+        </tasks>
+    </quest>
 </quests>

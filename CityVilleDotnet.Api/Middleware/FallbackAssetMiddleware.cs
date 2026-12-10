@@ -250,6 +250,9 @@ public class FallbackAssetMiddleware(
         foreach (var alternate in new[] { "_75x75.png", "_75x75_burst.png" })
         {
             var file = FindCaseInsensitiveAsset(env.WebRootPath, stem + alternate);
+            // Glass factory reward icons were archived one directory above their requested route.
+            if (file is null && stem.StartsWith("/assets/recipes/doobers/viral_factory_glass_pole_", StringComparison.OrdinalIgnoreCase))
+                file = FindCaseInsensitiveAsset(env.WebRootPath, "/assets/recipes/" + Path.GetFileName(stem) + alternate);
             if (file is null) continue;
             byte[] bytes;
             try
@@ -346,7 +349,8 @@ public class FallbackAssetMiddleware(
         // Explicit square size in the icon name, including chapter icons (120x120).
         // Bound the supported sizes and the neutral-icon cache.
         var sizeMatch = Regex.Match(requestPath, @"_(32|40|48|50|64|75|80|90|96|100|120|128|150|160|192|200|256)x\1(?:_icon|_burst)?\.png$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
-        var size = sizeMatch.Success && int.TryParse(sizeMatch.Groups[1].Value, out var parsedSize) ? parsedSize : 75;
+        var defaultSize = requestPath.StartsWith("/assets/missions/", StringComparison.OrdinalIgnoreCase) ? 64 : 75;
+        var size = sizeMatch.Success && int.TryParse(sizeMatch.Groups[1].Value, out var parsedSize) ? parsedSize : defaultSize;
         byte[]? bytes = null;
         if (donor is not null && FindCaseInsensitiveAsset(env.WebRootPath, donor) is { } source)
         {

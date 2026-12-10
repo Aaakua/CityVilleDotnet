@@ -199,6 +199,17 @@ public static class CompatibleGameSettings
                 {
                     var item = Find(stage == 1 ? prefix : prefix + "_" + stage);
                     if (item is null) continue;
+                    // Experimental client-only adjustment for unfinished balloons with substitute art.
+                    // Keep all original gate, price, footprint and progression data.
+                    var pickOffset = item.Element("pickOffset");
+                    var replacedMapSprite = item.Elements("image").Where(i => (string?)i.Attribute("name") == "static")
+                        .SelectMany(i => i.Elements("image").Where(e => (string?)e.Attribute("type") == "building"))
+                        .Any(e => !Exists((string?)e.Attribute("url")));
+                    if (stage < 7 && replacedMapSprite && (string?)pickOffset?.Attribute("y") == "275")
+                    {
+                        pickOffset!.SetAttributeValue("y", 0);
+                        logger.LogInformation("Experimental picking offset reset for {Item}", (string?)item.Attribute("name"));
+                    }
                     foreach (var group in item.Elements("image").Where(i => (string?)i.Attribute("name") is "static" or "present" or "partnerBuildDialogIcon").ToArray())
                     {
                         var sprite = group.Elements("image").FirstOrDefault(i => (string?)i.Attribute("type") == "building");
