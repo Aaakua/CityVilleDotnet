@@ -29,14 +29,14 @@ internal sealed class BuyUpgradeBuildings(CityVilleDbContext context) : AmfServi
         if (request.Params.Length == 0 || request.Params[0].Length == 0 || request.Params[0].Distinct().Count() != request.Params[0].Length)
             return new CityVilleResponse().Error(GameErrorType.InvalidData);
         var buildings = request.Params[0].Select(world.GetBuildingByClientId).ToList();
-        if (buildings.Any(obj => GameSettingsManager.Instance.GetItem(obj.ItemName)?.Upgrade is not { IsRandom: false } upgrade ||
-            string.IsNullOrEmpty(upgrade.Name) || GameSettingsManager.Instance.GetItem(upgrade.Name) is null))
-            return new CityVilleResponse().Error(GameErrorType.InvalidData);
-
         var cashCost = GameSettingsManager.Instance.GetItem(buildings[0].ItemName)?.Upgrade?.CashCost;
 
         if (cashCost is null)
             return new CityVilleResponse().Error(GameErrorType.InvalidState);
+
+        if (buildings.Any(obj => GameSettingsManager.Instance.GetItem(obj.ItemName)?.Upgrade is not { IsRandom: false } upgrade ||
+            string.IsNullOrEmpty(upgrade.Name) || GameSettingsManager.Instance.GetItem(upgrade.Name) is null))
+            return new CityVilleResponse().Error(GameErrorType.InvalidData);
 
         player.RemoveCash(Convert.ToInt32(cashCost));
 
