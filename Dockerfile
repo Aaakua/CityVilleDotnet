@@ -1,4 +1,4 @@
-FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:11.0.101 AS build
 WORKDIR /src
 
 COPY ["CityVilleDotnet.Api/CityVilleDotnet.Api.csproj", "CityVilleDotnet.Api/"]
@@ -8,16 +8,18 @@ COPY ["CityVilleDotnet.Persistence/CityVilleDotnet.Persistence.csproj", "CityVil
 
 COPY ["FluorineFX/FluorineFX.csproj", "FluorineFX/"]
 
+COPY ["Directory.Build.props", "global.json", "./"]
+
 RUN dotnet restore "CityVilleDotnet.Api/CityVilleDotnet.Api.csproj"
 
 COPY . .
 
 WORKDIR "/src/CityVilleDotnet.Api"
-RUN dotnet build "CityVilleDotnet.Api.csproj" -c Release -o /app/build
+RUN dotnet build "CityVilleDotnet.Api.csproj" -c Release -o /app/build --no-restore
 
 RUN dotnet publish "CityVilleDotnet.Api.csproj" -c Release -o /app/publish --no-restore
 
-FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS runtime
+FROM mcr.microsoft.com/dotnet/aspnet:11.0.1 AS runtime
 WORKDIR /app
 
 COPY --from=build /app/publish .
