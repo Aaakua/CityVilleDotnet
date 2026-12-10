@@ -277,6 +277,40 @@ public static class CompatibleGameSettings
         }
     }
 
+    // Only visual recovery for the electric company. The final original SW sprite survives;
+    // do not use it as an animation atlas or alter construction, costs or production.
+    private static void RepairElectricCompany(XDocument doc, HashSet<string> exact)
+    {
+        const string donor = "assets/municipals/mun_powerstation/dtwn_mun_powerstation03_sw.png";
+        const string folder = "assets/municipals/mun_powerstation/";
+        if (!exact.Contains(donor)) return;
+        foreach (var item in doc.Descendants("items").Elements("item").Where(i =>
+                     (string?)i.Attribute("name") is "mun_electricco" or "mun_electricco_2" or "mun_electricco_3" or "mun_electricco_4"))
+        {
+            foreach (var group in item.Elements("image").Where(i => (string?)i.Attribute("name") == "static"))
+            {
+                var primary = group.Elements("image").FirstOrDefault(i =>
+                    ((string?)i.Attribute("url"))?.StartsWith(folder, StringComparison.OrdinalIgnoreCase) == true);
+                if (primary is null) continue;
+                if (!exact.Contains((string)primary.Attribute("url")!))
+                {
+                    primary.SetAttributeValue("url", donor);
+                    primary.SetAttributeValue("offsetX", 0);
+                    primary.SetAttributeValue("offsetY", 1);
+                    group.SetAttributeValue("width", 306);
+                    group.SetAttributeValue("height", 226);
+                }
+                // Omit only wholly absent effect layers of this building, never a surviving atlas.
+                foreach (var layer in group.Elements("image").Where(i => (string?)i.Attribute("className") == "AnimatedBitmap").ToArray())
+                {
+                    var urls = layer.DescendantsAndSelf().Attributes("url").Select(x => x.Value).ToArray();
+                    if (urls.Length > 0 && urls.All(u => u.StartsWith(folder, StringComparison.OrdinalIgnoreCase) && !exact.Contains(u)))
+                        layer.Remove();
+                }
+            }
+        }
+    }
+
     public static byte[] Build(string root, ILogger logger)
     {
         var doc = XDocument.Load(Path.Combine(root, "gameSettings.xml"), LoadOptions.PreserveWhitespace);
@@ -289,6 +323,7 @@ public static class CompatibleGameSettings
         RepairEqualityAndBullVisuals(doc, exact, logger);
         RepairFactoryParkAndBalloons(doc, exact, logger);
         RepairOtherBalloons(doc, exact);
+        RepairElectricCompany(doc, exact);
         var folders = assets.Where(p => Dimensions.IsMatch(p)).ToLookup(p => Path.GetDirectoryName(p)!, StringComparer.OrdinalIgnoreCase);
         var changed = 0;
         var otherAngles = 0;
