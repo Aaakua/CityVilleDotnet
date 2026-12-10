@@ -8,6 +8,7 @@ on:
       - validation-2012-asset-recovery
       - validation-2012-static-orientations
       - validation-2012-quest-icons
+      - validation-2012-atlas-safety
   pull_request:
     branches:
       - main

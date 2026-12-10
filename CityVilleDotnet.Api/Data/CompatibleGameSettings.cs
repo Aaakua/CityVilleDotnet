@@ -353,6 +353,31 @@ public static class CompatibleGameSettings
         }
     }
 
+    // The archive is mounted separately and may change between enumeration and reading.
+    // A bad optional donor must not prevent the compatible XML from being generated.
+    private static bool TryReadAtlasDimensions(string file, ILogger logger, out int width, out int height)
+    {
+        width = height = 0;
+        try
+        {
+            using var stream = File.OpenRead(file);
+            Span<byte> header = stackalloc byte[33];
+            stream.ReadExactly(header);
+            if (!header[..8].SequenceEqual(new byte[] { 137,80,78,71,13,10,26,10 }) ||
+                BinaryPrimitives.ReadUInt32BigEndian(header[8..12]) != 13 ||
+                !header[12..16].SequenceEqual("IHDR"u8))
+                return false;
+            width = BinaryPrimitives.ReadInt32BigEndian(header[16..20]);
+            height = BinaryPrimitives.ReadInt32BigEndian(header[20..24]);
+            return width > 0 && height > 0;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            logger.LogWarning(ex, "Skipping unreadable optional atlas {File}", file);
+            return false;
+        }
+    }
+
     public static byte[] Build(string root, ILogger logger)
     {
         var doc = XDocument.Load(Path.Combine(root, "gameSettings.xml"), LoadOptions.PreserveWhitespace);
@@ -374,7 +399,7 @@ public static class CompatibleGameSettings
         {
             var atlases = image.Elements("asset").Where(a => Dimensions.IsMatch((string?)a.Attribute("url") ?? "")).ToArray();
             // Multiple quality atlases may have shared geometry; don't change one independently.
-            if (atlases.Length != 1) continue;
+            if (atlases.Length != 1 || image.Elements("asset").Count() != 1) continue;
             var asset = atlases[0];
             var path = (string?)asset.Attribute("url");
             if (path is null || !path.StartsWith("assets/", StringComparison.Ordinal) ||
@@ -393,14 +418,8 @@ public static class CompatibleGameSettings
                 var dims = Dimensions.Match(candidate);
                 if (!int.TryParse(dims.Groups[1].Value, out var w) || !int.TryParse(dims.Groups[2].Value, out var h) ||
                     w <= 0 || h <= 0 || Math.Abs((long)originalW - w) > 2 || Math.Abs((long)originalH - h) > 2) continue;
-                using var fs = File.OpenRead(Path.Combine(root, candidate));
-                if (fs.Length < 24) continue;
-                var header = new byte[24];
-                fs.ReadExactly(header);
-                if (!header.AsSpan(0,8).SequenceEqual(new byte[] { 137,80,78,71,13,10,26,10 })) continue;
-                var aw = BinaryPrimitives.ReadInt32BigEndian(header.AsSpan(16,4));
-                var ah = BinaryPrimitives.ReadInt32BigEndian(header.AsSpan(20,4));
-                if (aw <= 0 || ah <= 0 || aw % w != 0 || ah % h != 0 || (long)(aw / w) * (ah / h) < frames) continue;
+                if (!TryReadAtlasDimensions(Path.Combine(root, candidate), logger, out var aw, out var ah) ||
+                    aw % w != 0 || ah % h != 0 || (long)(aw / w) * (ah / h) < frames) continue;
 
                 asset.SetAttributeValue("url", candidate);
                 image.SetAttributeValue("frameWidth", w);

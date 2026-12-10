@@ -115,3 +115,7 @@ Ver README y LICENSE. Referencias: besuper/CityVilleDotnet y AllGamersRD17/CityV
 - [Registro de bugs](BUG-TRACKER.md): evidencia, prioridad y estado de validación.
 - [Historial de cambios](../CHANGELOG.md): entregas integradas y pruebas.
 - CI posterior a integración aprobado 902/902 en ambas ramas (ver tracker). Cada mejora debe actualizar estos registros; separar CI de prueba visual.
+
+### Candidato CV-009
+
+Protección de lectura de atlas opcionales y geometría de múltiples variantes. 7 regresiones adicionales, pendiente de CI; no integrado en las ramas de uso. Véase tracker y changelog.

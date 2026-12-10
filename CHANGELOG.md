@@ -18,3 +18,7 @@ Los cambios integrados se distinguen de candidatos. Mantener créditos, GPL-3.0 
 
 ### Documentación
 - Manual maestro, especificación funcional/no funcional de ingeniería inversa, registro de bugs y este historial. Actualizar cuando se integren mejoras.
+
+## Candidato — CV-009 (no integrado)
+
+- Validación de cabecera PNG IHDR de atlas opcionales y tolerancia a errores de lectura; no modificar grupos con múltiples assets de calidad. 7 pruebas nuevas; objetivo 909, pendiente de CI. No se valida decodificación completa ni se altera gameplay.
