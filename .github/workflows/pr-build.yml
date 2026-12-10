@@ -14,6 +14,7 @@ on:
       - validation-2012-icon-fidelity
       - validation-2012-icon-read-safety
       - validation-2012-fox-collections-quests
+      - validation-2012-alien-ship
   pull_request:
     branches:
       - main

@@ -89,5 +89,44 @@ public sealed class ReportedVisualRegressionTests : IDisposable
         Assert.Empty(doc.Descendants("item").First().Elements("image"));
     }
 
+    private const string Ship = "assets/decorations/deco_alien_rescue_ship/";
+
+    [Theory]
+    [InlineData(1, "SW", 208, -30)]
+    [InlineData(8, "SE", 204, -21)]
+    public void AlienShip_UsesOriginalCompositeWhenAllLayersMissing(int stage, string direction, int width, int offset)
+    {
+        var donor = Ship + "mun_ufo_mothership_lv2_" + direction + ".png";
+        Png(donor, width, 185);
+        var doc = Build($"<items><item name='deco_alien_rescue_ship_{stage}'><sizeX>4</sizeX><sizeY>4</sizeY><image name='static' direction='{direction}' width='208' height='185'><image url='{Ship}missing.png'/><image className='AnimatedBitmap'><asset url='{Ship}light.png'/></image></image></item></items>");
+        var item = doc.Descendants("item").Single();
+        var group = item.Element("image")!;
+        var layer = group.Elements("image").Single();
+        Assert.Equal(donor, (string?)layer.Attribute("url"));
+        Assert.Equal(offset.ToString(), (string?)layer.Attribute("offsetX"));
+        Assert.Equal(width.ToString(), (string?)group.Attribute("width"));
+        Assert.Equal(direction, (string?)group.Attribute("direction"));
+        Assert.Equal("4", item.Element("sizeX")!.Value);
+        Assert.Equal("4", item.Element("sizeY")!.Value);
+        Assert.Empty(group.Descendants("asset"));
+    }
+
+    [Fact]
+    public void AlienShip_LeavesPartiallySurvivingGroupUntouched()
+    {
+        Png(Ship + "mun_ufo_mothership_lv2_SW.png", 208, 185);
+        Png(Ship + "surviving.png", 30, 30);
+        var doc = Build($"<items><item name='deco_alien_rescue_ship_2'><image name='static' direction='SW'><image url='{Ship}surviving.png'/><image url='{Ship}missing.png'/></image></item></items>");
+        Assert.Equal(2, doc.Descendants("image").First().Elements("image").Count());
+    }
+
+    [Fact]
+    public void AlienShip_DoesNotUseWrongOrientationOrReplaceCharacter()
+    {
+        Png(Ship + "mun_ufo_mothership_lv2_SE.png", 204, 185);
+        var doc = Build($"<items><item name='deco_alien_rescue_ship_1'><image name='static' direction='SW'><image url='{Ship}missing.png'/></image></item><item name='deco_alien_rescue_alien_dad'><image name='static' direction='SE'><image url='{Ship}missing.png'/></image></item></items>");
+        Assert.All(doc.Descendants("image").Where(i => i.Attribute("url") is not null), i => Assert.Equal(Ship + "missing.png", (string?)i.Attribute("url")));
+    }
+
     public void Dispose() => Directory.Delete(_root, true);
 }

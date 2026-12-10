@@ -452,6 +452,42 @@ public static class CompatibleGameSettings
         }
     }
 
+    // Both completed mothership composites survive in the original 2012 archive.
+    // This is a static visual substitute, not restoration of the lost construction/lighting animations.
+    private static void RepairAlienShipVisuals(XDocument doc, HashSet<string> exact, string root, ILogger logger)
+    {
+        const string folder = "assets/decorations/deco_alien_rescue_ship/";
+        foreach (var item in doc.Descendants("items").Elements("item").Where(i =>
+            Regex.IsMatch((string?)i.Attribute("name") ?? "", @"^deco_alien_rescue_ship_[1-8]$")))
+        {
+            foreach (var group in item.Elements("image").Where(g => (string?)g.Attribute("name") == "static"))
+            {
+                var direction = (string?)group.Attribute("direction");
+                if (direction is not ("SW" or "SE")) continue;
+                var urls = group.DescendantsAndSelf().Attributes("url").Select(a => a.Value).ToArray();
+                // Never remove surviving layers, or a resource from outside this known family.
+                if (urls.Length == 0 || urls.Any(u => !u.StartsWith(folder, StringComparison.Ordinal) || exact.Contains(u)))
+                    continue;
+                var donor = folder + "mun_ufo_mothership_lv2_" + direction + ".png";
+                if (!exact.Contains(donor) ||
+                    !TryReadAtlasDimensions(Path.Combine(root, donor), logger, out var width, out var height) ||
+                    width != (direction == "SW" ? 208 : 204) || height != 185) continue;
+
+                // Anchor from the same orientation's original final-stage shadow layer.
+                // Composite alignment remains subject to in-client visual verification.
+                group.Elements("image").Remove();
+                group.Elements("asset").Remove();
+                group.SetAttributeValue("width", width);
+                group.SetAttributeValue("height", height);
+                group.Add(new XElement("image", new XAttribute("url", donor),
+                    new XAttribute("offsetX", direction == "SW" ? -30 : -21),
+                    new XAttribute("offsetY", -9)));
+                logger.LogInformation("Static mothership substitute for {Item} {Direction}",
+                    (string?)item.Attribute("name"), direction);
+            }
+        }
+    }
+
     public static byte[] Build(string root, ILogger logger)
     {
         var doc = XDocument.Load(Path.Combine(root, "gameSettings.xml"), LoadOptions.PreserveWhitespace);
@@ -468,6 +504,7 @@ public static class CompatibleGameSettings
         RepairSimpleStaticOrientations(doc, exact, logger);
         RepairFoxShader(doc, exact, root, logger);
         RepairCollectionIcons(doc, exact, logger);
+        RepairAlienShipVisuals(doc, exact, root, logger);
         var folders = assets.Where(p => Dimensions.IsMatch(p)).ToLookup(p => Path.GetDirectoryName(p)!, StringComparer.OrdinalIgnoreCase);
         var changed = 0;
         var otherAngles = 0;
