@@ -29,7 +29,7 @@ Actualizado 2026-12-10. Estados: investigación, candidato, CI aprobado, integra
 | CV-022 | Alta | IDs temporal y permanente pueden resolver al mismo edificio en mejoras múltiples | Integrado: identidad persistida antes de cobrar; 911/911 CI |
 
 | CV-023 | Alta | PlaceFromStorage puede consumir sin colocar; agrupación de StoredObject y Clone incompleto | 914/914 en candidato, integración retenida: recuperación legítima de apilables pendiente |
-| CV-024 | Alta | Move carga solo objeto movido y motor recalcula objetivos con mundo parcial | Candidato: cargar mundo y datos de objetivos; prueba de recuento y moveByName pendiente de CI |
+| CV-024 | Alta | Move carga solo objeto movido y motor recalcula objetivos con mundo parcial | Integrado: recuento y moveByName verificados por CI; cliente y rendimiento pendientes |
 
 ## Registro de validación
 
@@ -43,6 +43,8 @@ Validación CV-021/CV-022: 911/911 en ambos candidatos, 0 fallidas/omitidas, 14 
 
 - CV-023 candidato: [privado](https://github.com/Aaakua/CVPRIV/actions/runs/48609480424) / [público](https://github.com/Aaakua/CityVilleDotnet/actions/runs/48609603076), 914/914 ambos. No integrado por riesgo de bloquear apilables legítimos. Base integrada 911.
 
-### CV-024 — candidato, no integrado
+### CV-024 — integrado
 
-Move carga el mundo activo completo, relaciones de objetos y recursos necesarios para recalcular objetivos. Se añade una regresión SQL que mueve un objeto ajeno y conserva el recuento de otros edificios, además de incrementar moveByName. Objetivo 912 pruebas (base integrada 911); revisar coste de consultas y semántica entre mundos antes de ampliarla.
+Move carga el mundo activo completo, relaciones de objetos y recursos necesarios para recalcular objetivos. Se añade una regresión SQL que mueve un objeto ajeno y conserva el recuento de otros edificios, además de incrementar moveByName. 912/912 pruebas aprobadas en ambos candidatos antes de integrar; revisar coste de consultas y semántica entre mundos antes de ampliarla.
+
+Validación CV-024: 912/912 en ambos candidatos, integrado 2026-12-10. [CVPRIV](https://github.com/Aaakua/CVPRIV/actions/runs/48610967084) / [CityVilleDotnet](https://github.com/Aaakua/CityVilleDotnet/actions/runs/48611186017). CV-023 sigue retenido por compatibilidad histórica.

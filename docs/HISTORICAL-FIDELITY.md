@@ -24,4 +24,6 @@ Conservar perspectiva isométrica, paleta, siluetas, iconos, tipografía, animac
 
 ## Casos actuales
 
-CV-023: ambas suites candidatas 914/914, pero la protección aislada rechaza entradas apilables que el juego histórico debía recuperar. No integrar hasta validar recuperación legítima; no migrar ni eliminar filas históricas. CV-024: Move carga únicamente el objeto movido mientras HandleQuestsProgress recalcula snapshots del mundo; investigar y probar recuentos completos. Los objetivos entre mundos requieren contratos específicos, no se cambian globalmente por una guía. Ver BUG-TRACKER y especificación de ingeniería inversa.
+CV-023: ambas suites candidatas 914/914, pero la protección aislada rechaza entradas apilables que el juego histórico debía recuperar. No integrar hasta validar recuperación legítima; no migrar ni eliminar filas históricas. CV-024: corregida la carga parcial en Move; regresión de recuentos completos aprobada, cliente real pendiente. Los objetivos entre mundos requieren contratos específicos, no se cambian globalmente por una guía. Ver BUG-TRACKER y especificación de ingeniería inversa.
+
+Validación CV-024: 912/912 en ambos candidatos, integrado 2026-12-10. [CVPRIV](https://github.com/Aaakua/CVPRIV/actions/runs/48610967084) / [CityVilleDotnet](https://github.com/Aaakua/CityVilleDotnet/actions/runs/48611186017). CV-023 sigue retenido por compatibilidad histórica.

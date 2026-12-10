@@ -33,6 +33,8 @@ Validación CV-021/CV-022: 911/911 en ambos candidatos, 0 fallidas/omitidas, 14 
 
 CV-023: 914 pruebas candidatas aprobadas, integración retenida por compatibilidad de almacén. CV-024: detectado recálculo de misiones con mundo parcial al mover. Añadido catálogo de [referencias históricas](docs/HISTORICAL-FIDELITY.md). Sin cambios funcionales en esta entrega documental.
 
-### CV-024 — candidato, no integrado
+### CV-024 — integrado
 
-Move carga el mundo activo completo, relaciones de objetos y recursos necesarios para recalcular objetivos. Se añade una regresión SQL que mueve un objeto ajeno y conserva el recuento de otros edificios, además de incrementar moveByName. Objetivo 912 pruebas (base integrada 911); revisar coste de consultas y semántica entre mundos antes de ampliarla.
+Move carga el mundo activo completo, relaciones de objetos y recursos necesarios para recalcular objetivos. Se añade una regresión SQL que mueve un objeto ajeno y conserva el recuento de otros edificios, además de incrementar moveByName. 912/912 pruebas aprobadas en ambos candidatos antes de integrar; revisar coste de consultas y semántica entre mundos antes de ampliarla.
+
+Validación CV-024: 912/912 en ambos candidatos, integrado 2026-12-10. [CVPRIV](https://github.com/Aaakua/CVPRIV/actions/runs/48610967084) / [CityVilleDotnet](https://github.com/Aaakua/CityVilleDotnet/actions/runs/48611186017). CV-023 sigue retenido por compatibilidad histórica.

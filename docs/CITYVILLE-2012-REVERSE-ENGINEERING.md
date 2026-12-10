@@ -192,6 +192,8 @@ Validación CV-021/CV-022: 911/911 en ambos candidatos, 0 fallidas/omitidas, 14 
 
 Ver [referencias y pruebas de fidelidad](HISTORICAL-FIDELITY.md). Zynga documentó reorganización mediante almacén, recursos compartidos y contribuciones de objetivos entre Main y Downtown. Diferenciar ocultar misiones de expirar, rotación permitida de sustitución visual, y almacenamiento apilable de objetos individuales. CV-023 tiene 914/914 en candidato, pero no se integra por falta de prueba de recuperación legítima. CV-024: Move carga mundo parcial, lo cual puede reducir recuentos de objetivos. La semántica exacta entre mundos continúa pendiente del SWF/XML.
 
-### CV-024 — candidato, no integrado
+### CV-024 — integrado
 
-Move carga el mundo activo completo, relaciones de objetos y recursos necesarios para recalcular objetivos. Se añade una regresión SQL que mueve un objeto ajeno y conserva el recuento de otros edificios, además de incrementar moveByName. Objetivo 912 pruebas (base integrada 911); revisar coste de consultas y semántica entre mundos antes de ampliarla.
+Move carga el mundo activo completo, relaciones de objetos y recursos necesarios para recalcular objetivos. Se añade una regresión SQL que mueve un objeto ajeno y conserva el recuento de otros edificios, además de incrementar moveByName. 912/912 pruebas aprobadas en ambos candidatos antes de integrar; revisar coste de consultas y semántica entre mundos antes de ampliarla.
+
+Validación CV-024: 912/912 en ambos candidatos, integrado 2026-12-10. [CVPRIV](https://github.com/Aaakua/CVPRIV/actions/runs/48610967084) / [CityVilleDotnet](https://github.com/Aaakua/CityVilleDotnet/actions/runs/48611186017). CV-023 sigue retenido por compatibilidad histórica.
