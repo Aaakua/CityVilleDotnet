@@ -75,12 +75,21 @@ public class QuestDtoTest
         stale.SetOrder(1, QuestLocation.Sidebar);
         var active = faker.Quest(name: "qm_visitor_center", length: 2);
         active.SetOrder(2, QuestLocation.Sidebar);
+        // Player's constructor grants the original rename-city quest. Keep it in
+        // the regression: filtering a stale duplicate must not hide legitimate quests.
+        var starter = player.Quests.Single(q => q.Name == "q_rename_city");
+        starter.SetOrder(0, QuestLocation.Sidebar);
         player.Quests.AddRange([done, stale, active]);
         var info = player.ToDto().UserInfo;
         info.CompletedQuests.Should().ContainSingle(x => x == done.Name);
-        info.Player.ActiveQuests.Should().ContainSingle().Which.Name.Should().Be(active.Name);
+        info.Player.ActiveQuests.Select(q => q.Name).Should().BeEquivalentTo(new[] { starter.Name, active.Name });
+        player.Quests.ToQuestComponent().Select(q => q.Name).Should().BeEquivalentTo(new[] { starter.Name, active.Name });
         var summary = (ASObject)info.WorldSummary.Values.Single();
-        ((List<string>)summary["savedQuestSequence"]).Should().Equal(active.Name);
+        ((List<string>)summary["savedQuestSequence"]).Should().Equal(starter.Name, active.Name);
+        ((List<string>)summary["questManagerQuests"]).Should().NotContain(done.Name);
+        ((List<string>)summary["hiddenQuests"]).Should().NotContain(done.Name);
+        player.Quests.Should().Contain(stale);
+        stale.QuestType.Should().Be(QuestType.Active);
     }
 
 }
