@@ -6,6 +6,7 @@ on:
       - main
       - '2012'
       - validation-2012-asset-recovery
+      - validation-2012-static-orientations
   pull_request:
     branches:
       - main

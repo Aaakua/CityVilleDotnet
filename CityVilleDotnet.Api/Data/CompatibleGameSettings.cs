@@ -311,6 +311,48 @@ public static class CompatibleGameSettings
         }
     }
 
+    // Reuse the complete geometry of a surviving simple render group of the same item.
+    // Never infer an animation, a composite layer or a different building.
+    private static void RepairSimpleStaticOrientations(XDocument doc, HashSet<string> exact, ILogger logger)
+    {
+        static bool Simple(XElement group)
+        {
+            if ((string?)group.Attribute("name") != "static" ||
+                (string?)group.Attribute("direction") is not ("SW" or "SE" or "NW" or "NE") ||
+                group.Attributes().Any(a => a.Name.LocalName is not ("name" or "direction" or "width" or "height")))
+                return false;
+            var layers = group.Elements().ToArray();
+            return layers.Length == 1 && layers[0].Name == "image" &&
+                (string?)layers[0].Attribute("type") == "building" && !layers[0].HasElements &&
+                layers[0].Attributes().All(a => a.Name.LocalName is "type" or "url" or "offsetX" or "offsetY" or "hotX" or "hotY") &&
+                (string?)layers[0].Attribute("url") is { } url &&
+                url.StartsWith("assets/", StringComparison.Ordinal) &&
+                url.EndsWith(".png", StringComparison.OrdinalIgnoreCase) &&
+                !url.Split('/').Any(p => p is "." or ".." || p.Contains('\\') || p.Contains(':'));
+        }
+
+        static string Url(XElement group) => (string)group.Element("image")!.Attribute("url")!;
+
+        foreach (var item in doc.Descendants("items").Elements("item"))
+        {
+            var groups = item.Elements("image").Where(Simple).ToArray();
+            var donors = groups.Where(g => exact.Contains(Url(g))).ToArray();
+            foreach (var target in groups.Where(g => !exact.Contains(Url(g))))
+            {
+                var direction = (string)target.Attribute("direction")!;
+                var donor = donors.FirstOrDefault(g =>
+                    (string?)g.Attribute("direction") != direction &&
+                    string.Equals(Path.GetDirectoryName(Url(g)), Path.GetDirectoryName(Url(target)), StringComparison.OrdinalIgnoreCase));
+                if (donor is null) continue;
+                var replacement = new XElement(donor);
+                replacement.SetAttributeValue("direction", direction);
+                logger.LogInformation("Static orientation substitute for {Item}: {Missing} -> {Donor}",
+                    (string?)item.Attribute("name"), Url(target), Url(donor));
+                target.ReplaceWith(replacement);
+            }
+        }
+    }
+
     public static byte[] Build(string root, ILogger logger)
     {
         var doc = XDocument.Load(Path.Combine(root, "gameSettings.xml"), LoadOptions.PreserveWhitespace);
@@ -324,6 +366,7 @@ public static class CompatibleGameSettings
         RepairFactoryParkAndBalloons(doc, exact, logger);
         RepairOtherBalloons(doc, exact);
         RepairElectricCompany(doc, exact);
+        RepairSimpleStaticOrientations(doc, exact, logger);
         var folders = assets.Where(p => Dimensions.IsMatch(p)).ToLookup(p => Path.GetDirectoryName(p)!, StringComparer.OrdinalIgnoreCase);
         var changed = 0;
         var otherAngles = 0;
