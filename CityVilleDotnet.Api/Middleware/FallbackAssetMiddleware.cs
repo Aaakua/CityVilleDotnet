@@ -343,7 +343,10 @@ public class FallbackAssetMiddleware(
     {
         if (!requestPath.EndsWith(".png", StringComparison.OrdinalIgnoreCase)) return false;
         if (!_uiIconFallbacks.Value.TryGetValue(requestPath, out var donor)) return false;
-        var size = requestPath.EndsWith("_64x64.png", StringComparison.OrdinalIgnoreCase) ? 64 : 75;
+        // Explicit square size in the icon name, including chapter icons (120x120).
+        // Bound the supported sizes and the neutral-icon cache.
+        var sizeMatch = Regex.Match(requestPath, @"_(32|40|48|50|64|75|80|90|96|100|120|128|150|160|192|200|256)x\1(?:_icon|_burst)?\.png$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        var size = sizeMatch.Success && int.TryParse(sizeMatch.Groups[1].Value, out var parsedSize) ? parsedSize : 75;
         byte[]? bytes = null;
         if (donor is not null && FindCaseInsensitiveAsset(env.WebRootPath, donor) is { } source)
         {
