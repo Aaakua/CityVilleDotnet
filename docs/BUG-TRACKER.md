@@ -31,6 +31,8 @@ Actualizado 2026-12-10. Estados: investigación, candidato, CI aprobado, integra
 | CV-023 | Alta | PlaceFromStorage puede consumir sin colocar; agrupación de StoredObject y Clone incompleto | 914/914 en candidato, integración retenida: recuperación legítima de apilables pendiente |
 | CV-024 | Alta | Move carga solo objeto movido y motor recalcula objetivos con mundo parcial | Integrado: recuento y moveByName verificados por CI; cliente y rendimiento pendientes |
 
+| CV-025 | Media | Iconos originales de tamaño compatible se reescalan innecesariamente y pierden nitidez | Candidato: conservar bytes originales; dos pruebas CI pendientes |
+
 ## Registro de validación
 
 - 883/883 inicial; 890/890 iconos; 895/895 orientaciones; 902/902 iconos de cadenas.
@@ -48,3 +50,7 @@ Validación CV-021/CV-022: 911/911 en ambos candidatos, 0 fallidas/omitidas, 14 
 Move carga el mundo activo completo, relaciones de objetos y recursos necesarios para recalcular objetivos. Se añade una regresión SQL que mueve un objeto ajeno y conserva el recuento de otros edificios, además de incrementar moveByName. 912/912 pruebas aprobadas en ambos candidatos antes de integrar; revisar coste de consultas y semántica entre mundos antes de ampliarla.
 
 Validación CV-024: 912/912 en ambos candidatos, integrado 2026-12-10. [CVPRIV](https://github.com/Aaakua/CVPRIV/actions/runs/48610967084) / [CityVilleDotnet](https://github.com/Aaakua/CityVilleDotnet/actions/runs/48611186017). CV-023 sigue retenido por compatibilidad histórica.
+
+### CV-025 — candidato, no integrado
+
+Los iconos PNG donantes que coincidan en ancho y alto con el tamaño solicitado se entregan sin reescalado ni márgenes adicionales, conservando bytes, transparencia y detalle originales. Los donantes de otras dimensiones mantienen la adaptación existente. Se mantiene no-store y la identificación de fallback. Dos pruebas adicionales, objetivo 914 sobre base 912; pendiente CI y revisión visual. No modifica economía, XML ni SWF.

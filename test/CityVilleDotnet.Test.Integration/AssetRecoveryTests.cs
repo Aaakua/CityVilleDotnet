@@ -54,6 +54,28 @@ public sealed class AssetRecoveryTests : IDisposable
     }
 
     [Fact]
+    public async Task SameSizeQuestIcon_PreservesOriginalBytes()
+    {
+        const string donor = "assets/missions/equality_district0_icon.png";
+        WriteIcon(donor, 64);
+        var original = File.ReadAllBytes(Path.Combine(_root, donor));
+        var response = await Request("/assets/missions/equality_district1_icon.png");
+        Assert.Equal(200, response.StatusCode);
+        Assert.Equal(original, ((MemoryStream)response.Body).ToArray());
+        Assert.Equal((long)original.Length, response.ContentLength);
+        Assert.Equal("no-store", response.Headers.CacheControl.ToString());
+    }
+
+    [Fact]
+    public async Task DifferentSizeQuestIcon_StillAdaptsToRequestedDimensions()
+    {
+        WriteIcon("assets/missions/equality_district0_icon.png", 75);
+        var response = await Request("/assets/missions/equality_district1_icon.png");
+        Assert.Equal(200, response.StatusCode);
+        AssertIcon(response, 64);
+    }
+
+    [Fact]
     public async Task MissingChainDonor_UsesNeutralIconRatherThanUnrelatedArt()
     {
         WriteIcon("assets/missions/panda_balloon0_icon.png", 64);

@@ -386,16 +386,25 @@ public class FallbackAssetMiddleware(
             using var image = SKBitmap.Decode(source);
             if (image is not null && image.Width > 0 && image.Height > 0)
             {
-                using var thumb = new SKBitmap(size, size);
-                using var canvas = new SKCanvas(thumb);
-                canvas.Clear(SKColors.Transparent);
-                var factor = Math.Min((size - 6f) / image.Width, (size - 6f) / image.Height);
-                var width = image.Width * factor;
-                var height = image.Height * factor;
-                canvas.DrawBitmap(image, SKRect.Create((size-width)/2, (size-height)/2, width, height), SKSamplingOptions.Default);
-                using var output = SKImage.FromBitmap(thumb);
-                using var data = output.Encode(SKEncodedImageFormat.Png, 100);
-                bytes = data.ToArray();
+                // The original same-chain icon may already match the requested size.
+                // Do not add margins or resample genuine compatible artwork.
+                if (image.Width == size && image.Height == size)
+                {
+                    bytes = await File.ReadAllBytesAsync(source, context.RequestAborted);
+                }
+                else
+                {
+                    using var thumb = new SKBitmap(size, size);
+                    using var canvas = new SKCanvas(thumb);
+                    canvas.Clear(SKColors.Transparent);
+                    var factor = Math.Min((size - 6f) / image.Width, (size - 6f) / image.Height);
+                    var width = image.Width * factor;
+                    var height = image.Height * factor;
+                    canvas.DrawBitmap(image, SKRect.Create((size-width)/2, (size-height)/2, width, height), SKSamplingOptions.Default);
+                    using var output = SKImage.FromBitmap(thumb);
+                    using var data = output.Encode(SKEncodedImageFormat.Png, 100);
+                    bytes = data.ToArray();
+                }
                 context.Response.Headers["X-CityVille-Asset"] = "same-item-thumbnail";
             }
         }
