@@ -119,6 +119,12 @@ CityVilleDotnet/
 
 Thanks to everyone who helped bring CityVille back:
 
+- **[besuper/CityVilleDotnet](https://github.com/besuper/CityVilleDotnet)** — upstream server implementation and preservation work.
+- **[AllGamersRD17/CityVilleDotnet-AllowGames](https://github.com/AllGamersRD17/CityVilleDotnet-AllowGames)** — complementary implementation and research reference.
+- **Zynga Inc.** — original CityVille game, artwork, audio and client; the GPL license for this server does not grant rights to the original game assets.
+
+The Aaakua 2012 restoration preserves the upstream authorship, license and notices. The reference repositories are read-only for this project; compatible changes belong only in our own branches. Modified 2012 restoration code is maintained under the existing GPL-3.0 license. Original game assets are not redistributed by this change.
+
 -   **xmohamedX1** huge contribution on the assets: recovery, fixes
 -   **Captain Rusty** helped build the first prototype in 2011 and scraped assets from the wiki
 -   **MissTery** hosts the [raise the Empires Discord](https://discord.gg/xrNE6Hg) server & helping with assets
