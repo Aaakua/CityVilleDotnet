@@ -35,9 +35,9 @@ Actualizado 2026-12-10. Estados: investigación, candidato, CI aprobado, integra
 
 | CV-026 | Media | Donante de icono ilegible, truncado o con extensión PNG incorrecta puede causar fallo o respuesta MIME incorrecta | Integrado: 916/916; validación de donante PNG |
 
-| CV-027 | Alta | Popup de misión terminada reaparece al iniciar | Candidato: alinear secuencia y QuestComponent; verificar caso real |
-| CV-028 | Alta | Colecciones sin imágenes | Candidato: 27 tokens y 20 variantes en ZIP; validar en SWF |
-| CV-029 | Alta | Zorro muestra cuadro transparente | Candidato: atlas shader original, 35 frames, ambas variantes |
+| CV-027 | Alta | Popup de misión terminada reaparece al iniciar | Integrado: selección de misiones coherente, 924/924; popup real pendiente |
+| CV-028 | Alta | Colecciones sin imágenes | Integrado: 27 tokens y 20 variantes; 924/924; comprobar SWF |
+| CV-029 | Alta | Zorro muestra cuadro transparente | Integrado: atlas shader original, 35 frames; 924/924; comprobar SWF |
 | CV-030 | Alta | Rascacielos marino roto | Investigación: seis iconos originales; sprites de mapa ausentes |
 
 ## Registro de validación
@@ -75,3 +75,7 @@ CV-026: 916/916 en ambos repositorios, integrado antes de este lote ([privado](h
 ### Regresión CV-027: resultado inicial y corrección del fixture
 
 Las ejecuciones iniciales [CVPRIV](https://github.com/Aaakua/CVPRIV/actions/runs/48627916719) y [CityVilleDotnet](https://github.com/Aaakua/CityVilleDotnet/actions/runs/48628263793) terminaron 923/924 (537/538 dominio; 386/386 integración). El constructor de Player crea q_rename_city; la nueva prueba esperaba solo qm_visitor_center aunque ambas misiones legítimas estaban presentes. El duplicado completado estaba correctamente excluido. Se corrige la expectativa del fixture y se refuerza la prueba para conservar ambas misiones, verificar secuencia ordenada, QuestComponent y ausencia del duplicado en otros menús, sin cambiar estados persistidos ni código funcional. Reejecución completa pendiente; no integrar hasta aprobación y mantener validación del popup real abierta.
+
+### CV-027/028/029 — integración aprobada
+
+Las ejecuciones corregidas [CVPRIV](https://github.com/Aaakua/CVPRIV/actions/runs/48628905381) y [CityVilleDotnet](https://github.com/Aaakua/CityVilleDotnet/actions/runs/48628928008) aprobaron 924/924 (538 dominio, 386 integración), sin fallidas ni omitidas. Integradas en legacy2012 y 2012 el 2026-12-10. Validación real de popup, zorro y colecciones pendiente; no alterar registros de jugadores ni recompensas. El caso de almacenamiento CV-023 continúa retenido.
