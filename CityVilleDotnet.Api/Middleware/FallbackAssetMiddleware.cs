@@ -242,8 +242,13 @@ public class FallbackAssetMiddleware(
     private async Task<bool> TryRecoverViralIconAsync(HttpContext context, string requestPath)
     {
         const string suffix = "_64x64.png";
-        if (!requestPath.EndsWith(suffix, StringComparison.OrdinalIgnoreCase) ||
-            !Regex.IsMatch(requestPath, @"/(?:feed_virals|virals|mun_material_icons|missions|recipes|quest_icons|feed_quests|doobers/wonder_craft)/", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
+        if (!requestPath.EndsWith(suffix, StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        // Some genuine quest/material icons live in object-specific directories rather
+        // than the usual viral folders. Require an indexed UI reference for those routes.
+        if (!Regex.IsMatch(requestPath, @"/(?:feed_virals|virals|mun_material_icons|missions|recipes|quest_icons|feed_quests|doobers/wonder_craft)/", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant) &&
+            !_uiIconFallbacks.Value.ContainsKey(requestPath))
             return false;
 
         var stem = requestPath[..^suffix.Length];
@@ -338,6 +343,12 @@ public class FallbackAssetMiddleware(
         foreach (var quest in XDocument.Load(Path.Combine(root, "questSettings.xml")).Descendants())
             foreach (var attr in quest.Attributes().Where(a => a.Name.LocalName.Contains("icon", StringComparison.OrdinalIgnoreCase) ||
                 (quest.Name.LocalName == "quest" && a.Name.LocalName == "url"))) Add(attr.Value);
+        // Equality District questSettings.xml references stages 1–3, but only stage 0
+        // survives in the 2012 archive. Preserve the original quest IDs and objectives.
+        // This is an explicit same-chain visual fallback, not a generic stage-number guess.
+        for (var stage = 1; stage <= 3; stage++)
+            result[$"/assets/missions/equality_district{stage}_icon.png"] = "/assets/missions/equality_district0_icon.png";
+
         // Verified surviving Saturn art belongs to the same space-shuttle mission family.
         foreach (var stage in new[] { 0, 1 })
             result[$"/assets/missions/saturn{stage}_icon.png"] = "/assets/spaceShuttle/Destinations/destination_saturn.png";
