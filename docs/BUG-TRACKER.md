@@ -28,6 +28,9 @@ Actualizado 2026-12-10. Estados: investigación, candidato, CI aprobado, integra
 | CV-021 | Alta | Build acepta otra etapa tras alcanzar AtGate | Integrado: rechazo antes de gastar energía; 911/911 CI |
 | CV-022 | Alta | IDs temporal y permanente pueden resolver al mismo edificio en mejoras múltiples | Integrado: identidad persistida antes de cobrar; 911/911 CI |
 
+| CV-023 | Alta | PlaceFromStorage puede consumir sin colocar; agrupación de StoredObject y Clone incompleto | 914/914 en candidato, integración retenida: recuperación legítima de apilables pendiente |
+| CV-024 | Alta | Move carga solo objeto movido y motor recalcula objetivos con mundo parcial | Investigación: regresión de recuento y evento moveByName |
+
 ## Registro de validación
 
 - 883/883 inicial; 890/890 iconos; 895/895 orientaciones; 902/902 iconos de cadenas.
@@ -37,3 +40,5 @@ Actualizado 2026-12-10. Estados: investigación, candidato, CI aprobado, integra
 - CV-009: 909/909 en ambos candidatos ([privado](https://github.com/Aaakua/CVPRIV/actions/runs/48606045889), [público](https://github.com/Aaakua/CityVilleDotnet/actions/runs/48606132805)); integrado 2026-12-10.
 
 Validación CV-021/CV-022: 911/911 en ambos candidatos, 0 fallidas/omitidas, 14 warnings conocidos. [CVPRIV](https://github.com/Aaakua/CVPRIV/actions/runs/48607213748) / [CityVilleDotnet](https://github.com/Aaakua/CityVilleDotnet/actions/runs/48607352579). Integrados 2026-12-10; prueba en cliente real pendiente.
+
+- CV-023 candidato: [privado](https://github.com/Aaakua/CVPRIV/actions/runs/48609480424) / [público](https://github.com/Aaakua/CityVilleDotnet/actions/runs/48609603076), 914/914 ambos. No integrado por riesgo de bloquear apilables legítimos. Base integrada 911.

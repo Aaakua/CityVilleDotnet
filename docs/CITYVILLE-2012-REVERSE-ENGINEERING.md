@@ -187,3 +187,7 @@ El backend valida firma PNG e IHDR completo antes de adoptar un atlas opcional; 
 Build rechaza construcción con etapas completas antes de gastar energía o avanzar contador. Finish conserva su contrato. Las mejoras múltiples comprueban unicidad de identidad persistida tras resolver IDs de cliente y antes de cobrar. La regla de cobro por lote sigue intacta. 911/911 aprobadas antes de integrar.
 
 Validación CV-021/CV-022: 911/911 en ambos candidatos, 0 fallidas/omitidas, 14 warnings conocidos. [CVPRIV](https://github.com/Aaakua/CVPRIV/actions/runs/48607213748) / [CityVilleDotnet](https://github.com/Aaakua/CityVilleDotnet/actions/runs/48607352579). Integrados 2026-12-10; prueba en cliente real pendiente.
+
+## 14. Evidencia histórica de almacenamiento, herramientas y mundos
+
+Ver [referencias y pruebas de fidelidad](HISTORICAL-FIDELITY.md). Zynga documentó reorganización mediante almacén, recursos compartidos y contribuciones de objetivos entre Main y Downtown. Diferenciar ocultar misiones de expirar, rotación permitida de sustitución visual, y almacenamiento apilable de objetos individuales. CV-023 tiene 914/914 en candidato, pero no se integra por falta de prueba de recuperación legítima. CV-024: Move carga mundo parcial, lo cual puede reducir recuentos de objetivos. La semántica exacta entre mundos continúa pendiente del SWF/XML.

@@ -28,3 +28,7 @@ Los cambios integrados se distinguen de candidatos. Mantener créditos, GPL-3.0 
 Rechazar Build tras completar etapas y alias duplicados en mejoras múltiples antes de mutar. Dos regresiones nuevas, 911/911 aprobadas antes de integrar. Sin cambios en coste de lote.
 
 Validación CV-021/CV-022: 911/911 en ambos candidatos, 0 fallidas/omitidas, 14 warnings conocidos. [CVPRIV](https://github.com/Aaakua/CVPRIV/actions/runs/48607213748) / [CityVilleDotnet](https://github.com/Aaakua/CityVilleDotnet/actions/runs/48607352579). Integrados 2026-12-10; prueba en cliente real pendiente.
+
+## 2026-12-10 — investigación histórica
+
+CV-023: 914 pruebas candidatas aprobadas, integración retenida por compatibilidad de almacén. CV-024: detectado recálculo de misiones con mundo parcial al mover. Añadido catálogo de [referencias históricas](docs/HISTORICAL-FIDELITY.md). Sin cambios funcionales en esta entrega documental.
