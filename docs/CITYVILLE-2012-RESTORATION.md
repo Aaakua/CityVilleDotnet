@@ -1,0 +1,110 @@
+# CityVille 2012 — manual técnico y plan de restauración
+
+Última revisión: 2026-12-10. Documento vivo; describe el estado observado, no certifica que todas las mecánicas estén terminadas.
+
+## Objetivo y reglas
+
+Perfeccionar y preservar el cliente original de 2012 (Game.2012.swf, revisión declarada 26346). No convertirlo en 2013 ni inventar assets perdidos. Mantener identidad visual, Samantha, ciudades, usuarios, inventario, progreso y economía. El código de 2013 y los proyectos externos sirven como referencia, no como migración automática.
+
+- Entorno de pruebas del propietario: Aaakua/CVPRIV, rama legacy2012. Es la primera rama para validar en Windows/Docker.
+- Rama pública sincronizada: Aaakua/CityVilleDotnet, 2012.
+- besuper/CityVilleDotnet y AllGamersRD17/CityVilleDotnet-AllowGames: solo lectura, incluso si se dispone de permisos. Consultar, comparar y reutilizar código compatible con licencia y atribución. Nunca editar, abrir PR o ejecutar escrituras en los originales.
+- Conservar GPL-3.0, avisos y créditos del README, incluido el trabajo de recuperación de la comunidad. Los assets originales pertenecen a Zynga; no se publican ZIP, SWF, datos privados ni credenciales.
+- Reparaciones automáticas en backend, reproducibles desde GitHub. Nada de copiar texturas manualmente. Conservar el original y priorizarlo cuando reaparezca.
+- Validar en rama candidata, revisar diferencias y resultados completos de CI, integrar de forma incremental los cambios ordinarios aprobados en ambas ramas y dejar que el propietario pruebe el cliente real. No declarar validación visual por una prueba de servidor.
+- No cambiar precios, rendimientos, tiempos, fechas ni requisitos sin evidencia y evaluación de impacto. Recolección infinita: investigar únicamente. Consultar decisiones delicadas.
+
+## Arquitectura observada
+
+| Capa | Responsabilidad |
+| --- | --- |
+| CityVilleDotnet.Api | ASP.NET Core, Razor Pages, identidad, administración, endpoints y servicios AMF, compatibilidad de assets |
+| CityVilleDotnet.Common | XML, configuración de objetos, misiones, herencia, enumeraciones y utilidades |
+| CityVilleDotnet.Domain | Player, World, WorldObject, Quest, inventarios, colecciones, contratos, población y reglas |
+| CityVilleDotnet.Persistence | EF Core y SQL Server, DbContext, migraciones y configuraciones |
+| FluorineFX | Serialización/deserialización AMF del cliente Flash |
+| test/CityVilleDotnet.Test.Domain | Pruebas unitarias de reglas del dominio |
+| test/CityVilleDotnet.Test.Integration | Pruebas de servicios y compatibilidad con SQL Server 2022 por Testcontainers |
+
+Flujo: /Game inicia el cliente con flashVars generadas en Pages/Game.cshtml.cs. El cliente carga Game.2012.swf, gameSettings.compat.xml, questSettings.xml y settings.amf.z. POST /flashservices/gateway.php deserializa AMF, selecciona el handler registrado, aplica reglas del dominio y devuelve AMF. Persistencia en SQL Server. Program.cs aplica migraciones, carga configuraciones originales del servidor y genera el XML visual compatible en memoria; SamanthaSeeder conserva la ciudad de referencia.
+
+El código permite seleccionar revisiones alternativas, pero no son objetivo de esta restauración. No modificar la identidad o rutas del servidor desde opciones del cliente.
+
+## Requisitos y operación local
+
+- Docker Desktop con contenedores Linux, Git y assets originales de 2012 en wwwroot/.
+- Alternativa para pruebas de código: SDK .NET 11 y Docker para Testcontainers.
+- Dockerfile privado: SDK 11.0.101, runtime ASP.NET 11.0.1.
+- SQL Server 2022, almacenamiento nombrado cityville2012-db, claves de protección cityville2012-keys. API ligada a localhost:5221 en el compose privado.
+- Assets: assets/, lang/, Game.2012.swf, Preloader.swf, EmbeddedArt.swf, FontMapper.swf, gameSettings.xml, questSettings.xml, settings.amf.z y archivos de configuración asociados. Mantener los originales en copia segura. No subirlos al repositorio público.
+- compose.fast-assets.yml es opcional: usa un volumen nombrado de assets, con montaje de lectura para la API. Mantener las mismas opciones de compose y nombre de proyecto que ya utiliza el entorno. No volver a copiar assets si no cambiaron.
+- Antes de actualizar: comprobar rama, git status y conservar respaldo de base de datos y archivos locales. Nunca ejecutar docker compose down -v, eliminar volúmenes o resetear cambios locales para actualizar.
+
+Desde el repositorio privado ya clonado, y con el árbol limpio:
+
+```powershell
+git switch legacy2012
+git pull --ff-only origin legacy2012
+# Usar exactamente los mismos -f y nombre de proyecto del despliegue existente.
+docker compose build api
+docker compose up -d --no-deps api
+docker compose logs --tail 100 api
+```
+
+Si se usa compose.fast-assets.yml, incluirlo en cada comando como en el despliegue existente. Si el SQL Server no está iniciado, iniciar el stack con las opciones habituales. Abrir http://localhost:5221/Game. El arranque puede aplicar migraciones existentes: revisar logs y respaldar datos. No exponer esta configuración local a Internet ni publicar secretos.
+
+## Compatibilidad visual
+
+CompatibleGameSettings.cs prepara una copia de XML visual al inicio; el dominio continúa usando gameSettings.xml original. FallbackAssetMiddleware.cs actúa sobre GET/HEAD de assets cuando la respuesta original es 404. Recupera capitalización, alias configurados, iconos 75 a 64, rutas conocidas, orientaciones y placeholders. La respuesta adaptada no debe almacenarse como original (Cache-Control: no-store); revisar X-CityVille-Asset para conocer su procedencia.
+
+Orden: original exacto > ruta/capitalización verificada > variante de la misma imagen > grupo estático completo de otra orientación > nivel compatible del mismo objeto > sustituto documentado > marcador de ausencia. No sustituir atlas con una imagen estática sin adaptar metadatos. No confundir tamaños de textura con sizeX/sizeY. Conservar offsets, hotspots, capas y estados cuando corresponda. Un recurso temporal no equivale a recuperación histórica.
+
+Cambios integrados en 2026-12-10: recuperación de iconos indexados en XML, alias Igualdad, mixed_tree y panda_balloon; grupos estáticos simples de otra orientación y geometría completa. Verificar en cliente real; las pruebas usan fixtures, no todos los miles de recursos. Los casos ambiguos, composiciones y animaciones requieren reglas específicas. Auditorías originales aportadas por el propietario son material privado de trabajo.
+
+## Mecánicas y cobertura por investigar
+
+Los directorios de servicios muestran WorldService (31 archivos directos), UserService (48), GameMechanicService (24), FranchiseService (8), QuestService (6), PreyService (6), VisitorService (5), LotOrderService (5), TrainService (4), CarService (4), WorkerService (3), CollectionsService (3), TaxiService (2) y otros (crafting, granja, expansión, macros, mastery, clima, zoo, logros). Un archivo no equivale a una mecánica completa.
+
+| Sistema | Requisitos de validación |
+| --- | --- |
+| Construcción / movimiento / expansión | Etapas, límites, orientación, superposición permitida, puentes, terreno, IDs temporales, persistencia |
+| Residencias / municipios / negocios | Población, capacidad, suministros, recompensas originales, mejoras y personal |
+| Contratos, cultivos, fábrica y transporte | Ciclos y estados originales, consumo de inventario, producción, reconexión; no cambiar recolección infinita |
+| Misiones | Activación, condiciones, objetivos, contadores, expiración, recompensas y diálogos nativos |
+| Inventario, almacenes, distritos, macros | Capacidad, almacenamiento y recuperación sin perder estado |
+| Vecinos, Samantha, franquicias, trabajadores | Visitas, asistencia, energía, solicitudes, privacidad |
+| Colecciones y crafting | Materiales originales, duplicados, recompensas y desbloqueos |
+| Tienda y catálogo histórico | Retirar controles de compra de monedas/CV Cash sin eliminar monedas internas; no cambiar precios ni fechas; clasificar con evidencia |
+| Identidad y frontend | Inicio de sesión, cuentas, navegación, apariencia clásica modernizada, guardar y reconectar |
+
+El README contiene estadísticas históricas de implementación (2026-11-02); no interpretarlas como métricas actuales hasta recalcularlas.
+
+## Pendientes prioritarios con evidencia
+
+- Distrito Igualdad: iconos y sustitutos visuales existentes; comprobar macro 12x12, componentes 4x4, anclajes y cadena de misiones.
+- Parque Nacional: nivel 1 SE como sustituto visual; preservar niveles reales, población y tiempos. Harvest.cs ya emite harvestResidenceByName independientemente de la clase. El contador concreto y visual del nivel 4 aún necesitan validación.
+- q_roadside_attract_3: countMeasured_roadAttractions y roadAttractionsBasicCTA; no contar colocaciones como mediciones. Investigar PartnerBuildDataService y estados del SWF.
+- q_factory_municipal_1 y fábrica de vidrio: diálogos nativos GlassFactoryBuildableDoober.xml y DowntownFactory.xml ausentes según auditoría. No crear XML vacío ni completar objetivos artificialmente. Verificar las cuatro alas y recuentos de Downtown.
+- WonderCraft: iconos de planos/madera, cabecera ausente, WonderCrafting.swf perdido. No inventar SWF. Recuperar variantes originales compatibles.
+- Misiones rosas: separar fallo gráfico, diálogo, acción no implementada, expiración y dependencias. Revisar CheckInvalidQuests y ExpireQuest.
+- Mejoras múltiples: prueba existente exige cobrar una vez; conservar hasta evidencia del SWF. Revisar IDs equivalentes y requisitos de personal/población.
+- Colocación/movimiento: no introducir colisiones genéricas sin documentar excepciones originales.
+- Atlas, animaciones, globos, represa, eléctrica, alien rescue, winter trees, tren, water skyscraper y neighborhood 16: revisar individualmente y no ocultar indiscriminadamente recursos perdidos.
+- FluorineFX: 14 advertencias conocidas (2 SYSLIB0054 y 12 CA2022); corrección separada y pruebas AMF.
+
+Consultar auditorías existentes: [diálogos](quest-dialog-blockers.md), [logs](runtime-log-followup.md), [fábrica/parque/globos](glass-park-balloon-recovery.md), [Igualdad](equality-bull-asset-recovery.md), [represa](dam-asset-recovery.md), [globos](balloon-picking-audit.md), [alien rescue](alien-rescue-audit.md), [catálogo histórico](historical-season-catalog.md).
+
+## Pruebas y aceptación
+
+Línea base inicial 883 (537 dominio + 346 integración). 890 tras iconos, 895 tras orientaciones, 902 tras iconos de cadenas de misiones. Las dos últimas ejecuciones completas de candidatos aprobaron 902/902, 537 dominio y 365 integración, sin omitidas ni fallidas. 14 advertencias de compilación conocidas.
+
+- CVPRIV candidato d9af0c4652316896526b95c983f2c6d47928c1eb: https://github.com/Aaakua/CVPRIV/actions/runs/48603249031
+- CityVilleDotnet candidato 09085e225f35286cd1a15ad22bad7907050a2d77: https://github.com/Aaakua/CityVilleDotnet/actions/runs/48603289395
+
+Ambos candidatos se integraron mediante fast-forward sin sobrescribir commits. El workflow privado legacy2012-regression.yml valida la rama y no importa código de main ni escribe en la base local. Para cada lote: restaurar, compilar, ejecutar toda la suite; añadir regresiones con assertions sobre estado y datos; verificar archivos compartidos por hash; probar en la ciudad local con respaldo. CI no valida el render real ni garantiza la completitud de misiones. No desactivar pruebas para pasar.
+
+Checklist de aceptación visual: abrir misiones Igualdad, Parque Nacional y atracciones; comprobar iconos y texturas, rotar y mover en objetos válidos, verificar offsets, progreso y recarga. Registrar nombre/ID, mundo, etapa, acción, error AMF, ruta ausente, X-CityVille-Asset, captura y commit. No publicar identificadores de usuarios ni credenciales.
+
+## Créditos
+
+Ver README y LICENSE. Referencias: besuper/CityVilleDotnet y AllGamersRD17/CityVilleDotnet-AllowGames, comunidad de preservación xmohamedX1, Captain Rusty, MissTery, Antonio225 y nidzo; Zynga Inc. es titular del juego y sus assets. Aaakua mantiene la restauración de 2012. Registrar procedencia de cada nueva adaptación y mantener avisos de autores y licencias.
