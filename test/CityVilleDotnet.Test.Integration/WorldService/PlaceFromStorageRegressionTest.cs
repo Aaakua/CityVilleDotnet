@@ -10,6 +10,8 @@ using CityVilleDotnet.Factory.World;
 using CityVilleDotnet.Factory.WorldObject;
 using CityVilleDotnet.Test.Integration.Fixtures;
 using Microsoft.EntityFrameworkCore;
+using CityVilleDotnet.Domain.GameEntities;
+using FluorineFx;
 
 namespace CityVilleDotnet.Test.Integration.WorldService;
 
@@ -161,12 +163,15 @@ public sealed class PlaceFromStorageRegressionTest(DatabaseFixture fixture) : In
     }
 
     [Fact]
-    public async Task SecondStatefulObject_IsNotSilentlyMergedOrRemovedFromCity()
+    public async Task TwoStatefulObjects_UseDistinctRowsAndSelectOriginalClientIndex()
     {
         var ct = TestContext.Current.CancellationToken;
         var first = Faker.WorldObject(itemName: "bus_bakery", className: BuildingClassType.Business, x: 3, y: 4, worldFlatId: 1);
+        first.Rename("Primera");
         var second = Faker.WorldObject(itemName: "bus_bakery", className: BuildingClassType.Business, x: 5, y: 6, worldFlatId: 2);
-        var user = Faker.Player(world: Faker.World(objects: [first, second]));
+        second.Rename("Segunda");
+        var warehouse = Faker.WorldObject(itemName: "test_inventory_warehouse", className: BuildingClassType.ItemStorage, x: 8, y: 8, worldFlatId: 3);
+        var user = Faker.Player(world: Faker.World(objects: [first, second, warehouse]));
         await Context.AddAsync(user, ct);
         await Context.SaveChangesAsync(ct);
         var firstId = first.Id;
@@ -180,15 +185,61 @@ public sealed class PlaceFromStorageRegressionTest(DatabaseFixture fixture) : In
         };
         (await new SendToStorage(Context).HandlePacket(Store(3, 4), user.Id, ct))["errorType"].Should().Be(0);
         Context.ChangeTracker.Clear();
-        (await new SendToStorage(Context).HandlePacket(Store(5, 6), user.Id, ct))["errorType"].Should().Be((int)GameErrorType.InvalidState);
+        (await new SendToStorage(Context).HandlePacket(Store(5, 6), user.Id, ct))["errorType"].Should().Be(0);
         Context.ChangeTracker.Clear();
 
         var saved = await Context.Set<Player>().Include(p => p.InventoryItems).ThenInclude(i => i.StoredObject)
             .Include(p => p.Worlds).ThenInclude(w => w.Objects).SingleAsync(p => p.Id == user.Id, ct);
-        var stored = saved.InventoryItems.Should().ContainSingle(i => i.Name == "bus_bakery" && i.StorageType == Key).Which;
-        stored.Amount.Should().Be(1);
-        stored.StoredObject!.Id.Should().Be(firstId);
-        saved.Worlds.SelectMany(w => w.Objects).Should().ContainSingle(o => o.Id == secondId);
+        var rows = saved.InventoryItems.Where(i => i.Name == "bus_bakery" && i.StorageType == Key).OrderBy(i => i.Id).ToArray();
+        rows.Select(i => i.StoredObject!.Id).Should().Equal(firstId, secondId);
+        rows.Select(i => i.Amount).Should().Equal(1, 1);
+        var types = (Dictionary<string, object>)saved.ToStorageComponentDto()["m_storage"];
+        var bins = (Dictionary<string, object>)types["itemType"];
+        var bin = (Dictionary<string, object>)bins[Key];
+        var inventory = (Dictionary<string, object>)bin["m_storage"];
+        var vector = (List<WorldObjectDto>)inventory["bus_bakery"];
+        vector.Select(o => o.WorldFlatId).Should().Equal(1, 2);
+        Context.ChangeTracker.Clear();
+
+        // Same argument layout as TMoveFromStorage.signedWorldAction: action,
+        // saved building, enqueue time and transaction parameters.
+        object[] packet = ["placeFromStorage", new ASObject
+        {
+            ["itemName"] = "bus_bakery", ["direction"] = 1,
+            ["position"] = new ASObject { ["x"] = 10, ["y"] = 20, ["z"] = 0 }
+        }, 0, new object[] { new ASObject { ["storageKey"] = Key, ["itemIndex"] = 1 } }];
+        (await new PlaceFromStorage(Context).HandlePacket(packet, user.Id, ct))["errorType"].Should().Be(0);
+        Context.ChangeTracker.Clear();
+        var final = await Context.Set<Player>().Include(p => p.InventoryItems).ThenInclude(i => i.StoredObject)
+            .Include(p => p.Worlds).ThenInclude(w => w.Objects).SingleAsync(p => p.Id == user.Id, ct);
+        final.InventoryItems.Should().ContainSingle(i => i.Name == "bus_bakery" && i.StorageType == Key)
+            .Which.StoredObject!.Id.Should().Be(firstId);
+        final.Worlds.SelectMany(w => w.Objects).Should().ContainSingle(o => o.Id == secondId)
+            .Which.CustomName.Should().Be("Segunda");
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(2)]
+    public async Task AmbiguousOrOutOfRangeSelection_LeavesBothRowsUntouched(int? index)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var user = Faker.Player(world: Faker.World());
+        user.InventoryItems.Add(new InventoryItem("bus_bakery", 1, Key,
+            Faker.WorldObject(itemName: "bus_bakery", className: BuildingClassType.Business)));
+        user.InventoryItems.Add(new InventoryItem("bus_bakery", 1, Key,
+            Faker.WorldObject(itemName: "bus_bakery", className: BuildingClassType.Business)));
+        await Context.AddAsync(user, ct);
+        await Context.SaveChangesAsync(ct);
+        Context.ChangeTracker.Clear();
+        var request = Request("bus_bakery");
+        request.Storage[0].ItemIndex = index;
+        (await new PlaceFromStorage(Context).HandlePacket(request, user.Id, ct))["errorType"].Should().Be((int)GameErrorType.InvalidState);
+        Context.ChangeTracker.Clear();
+        var saved = await Context.Set<Player>().Include(p => p.InventoryItems).ThenInclude(i => i.StoredObject)
+            .Include(p => p.Worlds).ThenInclude(w => w.Objects).SingleAsync(p => p.Id == user.Id, ct);
+        saved.InventoryItems.Where(i => i.Name == "bus_bakery" && i.StorageType == Key).Should().HaveCount(2);
+        saved.Worlds.SelectMany(w => w.Objects).Should().NotContain(o => o.ItemName == "bus_bakery");
     }
 
     [Fact]

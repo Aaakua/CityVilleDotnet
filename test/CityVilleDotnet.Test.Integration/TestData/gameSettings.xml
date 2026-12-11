@@ -1045,6 +1045,7 @@
             <growTime>0.5</growTime>
             <gates/>
         </item>
+        <item name="test_inventory_warehouse" type="itemStorage" buyable="false"><storageUnit><storageType>itemType</storageType><storageKey>test_storage</storageKey><initialCapacity>12</initialCapacity><maxCapacity>12</maxCapacity></storageUnit></item>
         <item name="test_storage_hood" type="neighborhood" className="Neighborhood" buyable="true">
             <keyword>test_storage_kw</keyword>
             <storageUnit name="neighborhood">

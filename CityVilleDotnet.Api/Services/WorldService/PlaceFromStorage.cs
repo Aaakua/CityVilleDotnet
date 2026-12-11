@@ -31,9 +31,20 @@ public class PlaceFromStorage(CityVilleDbContext context) : AmfService<PlaceFrom
         if (request.Storage.Length == 0) throw new Exception("Invalid storage request");
 
         var storageRequest = request.Storage[0];
-        var item = player.InventoryItems.FirstOrDefault(x => x.StorageType == storageRequest.Key && x.Name == request.Building.ItemName);
+        var matches = player.InventoryItems.Where(x => x.StorageType == storageRequest.Key &&
+            x.Name == request.Building.ItemName).OrderBy(x => x.Id).ToArray();
+        if (matches.Length == 0) return new CityVilleResponse().Error(GameErrorType.InvalidState);
 
-        if (item is null) throw new Exception("Item can't be found from inventory");
+        var index = Math.Max(0, storageRequest.ItemIndex ?? 0);
+        // The original vector is ordered by insertion; the same stable SQL row
+        // order is used by ToStorageComponentDto. Never guess mixed/legacy snapshots.
+        var snapshots = matches.All(x => x.StoredObject is not null && x.Amount == 1);
+        var stack = matches.All(x => x.StoredObject is null && x.Amount > 0);
+        if ((!snapshots && !stack) || (snapshots && index >= matches.Length) ||
+            (snapshots && matches.Length > 1 && storageRequest.ItemIndex is null))
+            return new CityVilleResponse().Error(GameErrorType.InvalidState);
+
+        var item = snapshots ? matches[index] : matches[0];
 
         // A stack without StoredObject is legitimate for classes explicitly stored as
         // quantities by SendToStorage. Do not consume it until reconstruction is possible.
@@ -90,12 +101,12 @@ public class PlaceFromStorage(CityVilleDbContext context) : AmfService<PlaceFrom
         }
 
         world.AddBuilding(newBuilding);
-        var inventoryItem = player.RemoveItem(request.Building.ItemName, 1, storageRequest.Key);
-
-        if (inventoryItem is not null)
+        // Remove the selected row, not the first row sharing the same name.
+        item.RemoveAmount(1);
+        if (item.Amount == 0)
         {
-            // The stored entity is now attached to the world. Delete only the inventory row.
-            context.Remove(inventoryItem);
+            player.InventoryItems.Remove(item);
+            context.Remove(item);
         }
 
         world.CalculatePopulation();

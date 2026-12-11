@@ -117,22 +117,29 @@ public static class PlayerDtoMapper
             {
                 var innerStorage = new Dictionary<string, object>();
 
-                foreach (var item in model.InventoryItems.Where(x => x.StorageType == storageKey))
+                foreach (var group in model.InventoryItems.Where(x => x.StorageType == storageKey)
+                             .OrderBy(x => x.Id).GroupBy(x => x.Name))
                 {
-                    if (item.StoredObject is null)
+                    var rows = group.ToArray();
+                    if (rows.All(i => i.StoredObject is null))
                     {
-                        innerStorage[item.Name] = item.Amount;
+                        innerStorage[group.Key] = rows.Sum(i => i.Amount);
+                    }
+                    else if (rows.All(i => i.StoredObject is not null))
+                    {
+                        var worldObjects = new List<WorldObjectDto>();
+                        foreach (var item in rows)
+                            for (var i = 0; i < item.Amount; i++)
+                                worldObjects.Add(item.StoredObject!.ToDto());
+                        innerStorage[group.Key] = worldObjects;
                     }
                     else
                     {
-                        var worldObjects = new List<WorldObjectDto>();
-
-                        for (var i = 0; i < item.Amount; i++)
-                        {
-                            worldObjects.Add(item.StoredObject.ToDto());
-                        }
-
-                        innerStorage[item.Name] = worldObjects;
+                        // Mixed historical rows have no unambiguous client representation.
+                        // Keep the existing last-row shape; placement rejects this group.
+                        var last = rows[^1];
+                        innerStorage[group.Key] = last.StoredObject is null ? (object)last.Amount :
+                            Enumerable.Range(0, Math.Max(0, last.Amount)).Select(_ => last.StoredObject.ToDto()).ToList();
                     }
                 }
 

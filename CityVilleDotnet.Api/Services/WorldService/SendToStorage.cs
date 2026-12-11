@@ -19,6 +19,9 @@ public class SendToStorage(CityVilleDbContext context) : AmfService<SendToStorag
             .Include(x => x.Worlds.Where(w => w.Type == w.Player!.LastPlayedWorldType))
             .ThenInclude(x => x!.Objects)
             .ThenInclude(x => x.MechanicCounters)
+            .Include(x => x.Worlds.Where(w => w.Type == w.Player!.LastPlayedWorldType))
+            .ThenInclude(x => x.Objects)
+            .ThenInclude(x => x.FranchiseLocation)
             .Include(x => x.InventoryItems)
             .ThenInclude(x => x.StoredObject)
             .Include(x => x.Quests.Where(q => q.QuestType == QuestType.Active))
@@ -35,13 +38,26 @@ public class SendToStorage(CityVilleDbContext context) : AmfService<SendToStorag
         var storageRequest = request.Storage[0];
         var isStackable = obj.GetClassName().IsStackable();
 
-        // The legacy inventory key groups by name. A second stateful object would
-        // discard its snapshot. Retain it in the city until distinct-row/AMF support exists.
-        if (player.InventoryItems.Any(i => i.Name == obj.GetItemName() && i.StorageType == storageRequest.Key &&
-                (!isStackable || i.StoredObject is not null)))
-            return new CityVilleResponse().Error(GameErrorType.InvalidState);
-
-        player.AddItem(obj.GetItemName(), 1, storageRequest.Key, isStackable ? null : obj);
+        var matches = player.InventoryItems.Where(i => i.Name == obj.GetItemName() &&
+            i.StorageType == storageRequest.Key).ToArray();
+        if (isStackable)
+        {
+            if (matches.Any(i => i.StoredObject is not null || i.Amount <= 0))
+                return new CityVilleResponse().Error(GameErrorType.InvalidState);
+            player.AddItem(obj.GetItemName(), 1, storageRequest.Key);
+        }
+        else
+        {
+            // Only ordinary unlinked buildings have a tested restore path.
+            if (obj.ClassName is not (BuildingClassType.Business or BuildingClassType.Residence) ||
+                obj.Deleted || obj.StoredInId is not null || obj.ParentMacroObjectId is not null ||
+                obj.IsMacroObjectCandidate || obj.ItemOwner is not null ||
+                obj.FranchiseLocation is not null ||
+                matches.Any(i => i.StoredObject is null || i.Amount != 1))
+                return new CityVilleResponse().Error(GameErrorType.InvalidState);
+            // One SQL row per physical object. AMF still groups by item name.
+            player.InventoryItems.Add(new InventoryItem(obj.GetItemName(), 1, storageRequest.Key, obj));
+        }
 
         world.RemoveBuilding(obj);
 
