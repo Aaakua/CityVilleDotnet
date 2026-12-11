@@ -46,6 +46,8 @@ Actualizado 2026-12-10. Estados: investigación, candidato, CI aprobado, integra
 
 | CV-033 | Media | Catálogo contiene enlaces y dependencias remotas | Integrado, 956/956; navegador pendiente |
 
+| CV-034 | Media | Alias de iconos con tamaño incorrecto y SWF genérico para WonderCraft | Candidato, CI y comportamiento del cliente pendientes |
+
 ## Registro de validación
 
 - 883/883 inicial; 890/890 iconos; 895/895 orientaciones; 902/902 iconos de cadenas.
@@ -121,3 +123,7 @@ CV-033: el propietario prohíbe enlaces de terceros y dependencias externas en e
 ### 2026-12-11 — CV-033 integrado
 
 El catálogo local aprobó 956/956 casos en [CVPRIV](https://github.com/Aaakua/CVPRIV/actions/runs/48725747653) y [CityVilleDotnet](https://github.com/Aaakua/CityVilleDotnet/actions/runs/48725776547); sin fallos ni omitidas. Integrado en legacy2012 y 2012. Verificación real del navegador y ausencia de solicitudes externas pendiente. Las fuentes externas se conservan exclusivamente en documentación, no en la interfaz del catálogo. No cambia la disponibilidad histórica ni el juego.
+
+### CV-034 — resolución de recursos y diálogos (candidato)
+
+Dos alias configurados devolvían PNG de 75x75 para solicitudes de 64x64 (polo azul de fábrica, identificador original bule, y helio de atracciones). Se retiran para usar el redimensionador existente con su donante original. WonderCrafting.swf ausente no se sustituye por default.swf: devuelve 404 con X-CityVille-Asset: missing-native-dialog y no-store; un SWF original exacto o recuperado por mayúsculas conserva prioridad. Esto identifica una funcionalidad no recuperada, no la implementa; comprobar el comportamiento de error del cliente antes de integrar. Cuatro casos de regresión adicionales, objetivo 960 sobre 956; no se alteran assets originales ni mecánicas. CV-007 continúa abierto.

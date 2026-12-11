@@ -199,6 +199,43 @@ public sealed class AssetRecoveryTests : IDisposable
         Assert.Equal(0,response.Body.Length);
     }
 
+    [Theory]
+    [InlineData("assets/recipes/viral_factory_glass_pole_bule_75x75.png","/assets/recipes/doobers/viral_factory_glass_pole_bule_64x64.png")]
+    [InlineData("assets/roadattractions/virals/viral_helium_75x75_burst.png","/assets/roadattractions/virals/viral_helium_64x64.png")]
+    public async Task MaterialIcon_ResizesOriginalInsteadOfServingWrongDimensions(string source,string request)
+    {
+        WriteIcon(source,75);
+        var response=await Request(request);
+        Assert.Equal(200,response.StatusCode);
+        Assert.Equal("same-icon-resized",response.Headers["X-CityVille-Asset"].ToString());
+        AssertIcon(response,64);
+    }
+
+    [Fact]
+    public async Task MissingWonderCraftDialog_IsNotReplacedWithGenericSwf()
+    {
+        Directory.CreateDirectory(Path.Combine(_root,"assets"));
+        File.WriteAllBytes(Path.Combine(_root,"assets","default.swf"),[70,87,83,10]);
+        var response=await Request("/assets/dialogs/WonderCrafting.swf");
+        Assert.Equal(404,response.StatusCode);
+        Assert.Equal("missing-native-dialog",response.Headers["X-CityVille-Asset"].ToString());
+        Assert.Equal("no-store",response.Headers.CacheControl.ToString());
+        Assert.Equal(0,response.Body.Length);
+    }
+
+    [Fact]
+    public async Task WonderCraftDialog_OriginalCaseVariantHasPriority()
+    {
+        var folder=Path.Combine(_root,"assets","dialogs");
+        Directory.CreateDirectory(folder);
+        byte[] original=[70,87,83,10,8,0,0,0];
+        File.WriteAllBytes(Path.Combine(folder,"WonderCrafting.swf"),original);
+        var response=await Request("/assets/dialogs/wondercrafting.swf");
+        Assert.Equal(200,response.StatusCode);
+        Assert.Equal("case-recovered",response.Headers["X-CityVille-Asset"].ToString());
+        Assert.Equal(original,((MemoryStream)response.Body).ToArray());
+    }
+
     private void WriteIcon(string relativePath, int size)
     {
         var path = Path.Combine(_root, relativePath);

@@ -55,6 +55,16 @@ public class FallbackAssetMiddleware(
                     return;
                 }
 
+                // Native WonderCraft dialogs are executable modules, not interchangeable artwork.
+                // An exact/case-recovered original is already handled above; report loss explicitly.
+                if (Path.GetFileName(requestPath).Equals("WonderCrafting.swf", StringComparison.OrdinalIgnoreCase))
+                {
+                    context.Response.Headers["X-CityVille-Asset"] = "missing-native-dialog";
+                    context.Response.Headers.CacheControl = "no-store";
+                    logger.LogWarning("Native WonderCraft dialog unavailable: {Path}", logPath);
+                    return;
+                }
+
                 if (await TryRecoverOriginalMapIconAsync(context, requestPath)) return;
 
                 var fallbackFile = GetConfiguredFallback(requestPath, logPath);

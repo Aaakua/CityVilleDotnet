@@ -19,6 +19,7 @@ on:
       - validation-2012-water-villa
       - validation-2012-electric-quest
       - validation-2012-local-catalog
+      - validation-2012-material-dialog
   pull_request:
     branches:
       - main
