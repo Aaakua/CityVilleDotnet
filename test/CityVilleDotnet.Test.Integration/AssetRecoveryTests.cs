@@ -152,6 +152,53 @@ public sealed class AssetRecoveryTests : IDisposable
         Assert.Equal(0, response.Body.Length);
     }
 
+    [Theory]
+    [InlineData(1,137,240)]
+    [InlineData(2,152,302)]
+    [InlineData(3,161,344)]
+    [InlineData(4,167,344)]
+    [InlineData(5,178,392)]
+    [InlineData(6,178,430)]
+    public async Task WaterTower_UsesOwnOriginalIcon(int level,int width,int height)
+    {
+        var prefix = "assets/skyscrapers/sky_water_skyscraper/sky_water_skyscraper_lv"+level;
+        WriteIcon(prefix+"_icon.png",75);
+        var response=await Request("/"+prefix+"_SW.png");
+        Assert.Equal(200,response.StatusCode);
+        Assert.Equal("same-object-icon-map",response.Headers["X-CityVille-Asset"].ToString());
+        Assert.Equal("no-store",response.Headers.CacheControl.ToString());
+        using var bitmap=SKBitmap.Decode(((MemoryStream)response.Body).ToArray());
+        Assert.Equal(width,bitmap.Width);
+        Assert.Equal(height,bitmap.Height);
+        Assert.Equal((byte)0,bitmap.GetPixel(0,0).Alpha);
+        Assert.True(bitmap.GetPixel(width/2,height-1).Alpha>0);
+    }
+
+    [Theory]
+    [InlineData("SW")]
+    [InlineData("SE")]
+    public async Task VillaIgualdad_UsesOwnIconAtMapScale(string direction)
+    {
+        const string prefix="assets/neighborhoods/neig_neighborhood16/neig_neighborhood16_";
+        WriteIcon(prefix+"icon.png",75);
+        var response=await Request("/"+prefix+"lv1_"+direction+".png");
+        Assert.Equal(200,response.StatusCode);
+        Assert.Equal("same-object-icon-map",response.Headers["X-CityVille-Asset"].ToString());
+        using var bitmap=SKBitmap.Decode(((MemoryStream)response.Body).ToArray());
+        Assert.Equal(320,bitmap.Width);
+        Assert.Equal(394,bitmap.Height);
+    }
+
+    [Fact]
+    public async Task WaterTower_OriginalResponseHasPriority()
+    {
+        const string prefix="assets/skyscrapers/sky_water_skyscraper/sky_water_skyscraper_lv1";
+        WriteIcon(prefix+"_icon.png",75);
+        var response=await Request("/"+prefix+"_SW.png",200);
+        Assert.False(response.Headers.ContainsKey("X-CityVille-Asset"));
+        Assert.Equal(0,response.Body.Length);
+    }
+
     private void WriteIcon(string relativePath, int size)
     {
         var path = Path.Combine(_root, relativePath);

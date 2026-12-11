@@ -128,5 +128,54 @@ public sealed class ReportedVisualRegressionTests : IDisposable
         Assert.All(doc.Descendants("image").Where(i => i.Attribute("url") is not null), i => Assert.Equal(Ship + "missing.png", (string?)i.Attribute("url")));
     }
 
+    [Fact]
+    public void VillaIgualdad_AllMissingTilesUseOneStaticGroupAndPreserveState()
+    {
+        const string folder = "assets/neighborhoods/neig_neighborhood16/neig_neighborhood16_";
+        Png(folder+"icon.png",75,75);
+        var doc = Build($"<items><item name='hood_agnostic_level1'><sizeX>8</sizeX><image name='house2' direction='NE'><hotspots><hotspot x='0' y='0.3'/></hotspots><image type='building' url='{folder}lv3_SW_r1_c1.png'/><image type='building' url='{folder}lv3_SW_r1_c2.png'/></image></item></items>");
+        var g = doc.Descendants("item").Single().Element("image")!;
+        Assert.Equal("house2",(string?)g.Attribute("name"));
+        Assert.Equal("NE",(string?)g.Attribute("direction"));
+        Assert.Equal("320",(string?)g.Attribute("width"));
+        Assert.Equal(folder+"lv1_SW.png",(string?)g.Elements("image").Single().Attribute("url"));
+        Assert.Single(g.Descendants("hotspot"));
+        Assert.Equal("8",doc.Descendants("sizeX").Single().Value);
+    }
+
+    [Fact]
+    public void VillaIgualdad_PartialOriginalTilesStayIntact()
+    {
+        const string folder = "assets/neighborhoods/neig_neighborhood16/neig_neighborhood16_";
+        Png(folder+"icon.png",75,75);
+        Png(folder+"lv3_SW_r1_c1.png",100,100);
+        var doc = Build($"<items><item name='hood_agnostic_level1'><image name='house2' direction='SW'><image url='{folder}lv3_SW_r1_c1.png'/><image url='{folder}lv3_SW_r1_c2.png'/></image></item></items>");
+        Assert.Equal(2,doc.Descendants("item").Single().Element("image")!.Elements("image").Count());
+    }
+
+    [Fact]
+    public void VillaIgualdad_PrefersOriginalLowerLevelOverIcon()
+    {
+        const string folder = "assets/neighborhoods/neig_neighborhood16/neig_neighborhood16_";
+        Png(folder+"icon.png",75,75);
+        Png(folder+"lv1_SE.png",320,160);
+        var doc = Build($"<items><item name='hood_agnostic_level1'><image name='house3' direction='SE'><image url='{folder}lv4_SE_r1_c1.png'/></image></item></items>");
+        var g=doc.Descendants("item").Single().Element("image")!;
+        Assert.Equal("160",(string?)g.Attribute("height"));
+        Assert.Equal(folder+"lv1_SE.png",(string?)g.Element("image")!.Attribute("url"));
+    }
+
+    [Fact]
+    public void WaterTower_MissingLevelSixAnimationDoesNotObscureStaticSprite()
+    {
+        const string folder="assets/skyscrapers/sky_water_skyscraper/sky_water_skyscraper_";
+        Png(folder+"lv6_icon.png",75,75);
+        var doc=Build($"<items><item name='skyscraper_water_6'><image name='grown' phase='wonder' width='178' height='430'><image type='building' url='{folder}lv6_SW.png'/><image className='AnimatedBitmap'><asset url='{folder}lv6_anim_SW_7_42x198.png'/></image></image></item></items>");
+        var g=doc.Descendants("item").Single().Element("image")!;
+        Assert.Single(g.Elements("image"));
+        Assert.Equal("wonder",(string?)g.Attribute("phase"));
+        Assert.Equal("430",(string?)g.Attribute("height"));
+    }
+
     public void Dispose() => Directory.Delete(_root, true);
 }

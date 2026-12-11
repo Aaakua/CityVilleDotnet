@@ -1,3 +1,4 @@
+using CityVilleDotnet.Api.Data;
 using System.Collections.Concurrent;
 using System.Buffers.Binary;
 using System.Text.RegularExpressions;
@@ -53,6 +54,8 @@ public class FallbackAssetMiddleware(
                     await SendFallbackAsync(context, recoveredFile, contentType);
                     return;
                 }
+
+                if (await TryRecoverOriginalMapIconAsync(context, requestPath)) return;
 
                 var fallbackFile = GetConfiguredFallback(requestPath, logPath);
 
@@ -237,6 +240,30 @@ public class FallbackAssetMiddleware(
         logger.LogError("Configured fallback for {RequestPath} doesn't exist: {FallbackFile}", logPath, fallbackFile);
 
         return null;
+    }
+
+    private async Task<bool> TryRecoverOriginalMapIconAsync(HttpContext context, string requestPath)
+    {
+        var spec = OriginalIconMapFallback.Find(requestPath);
+        if (spec is null || FindCaseInsensitiveAsset(env.WebRootPath, spec.Icon) is not { } file) return false;
+        byte[]? bytes;
+        try
+        {
+            if (new FileInfo(file).Length > 1_000_000) return false;
+            bytes = OriginalIconMapFallback.Render(await File.ReadAllBytesAsync(file, context.RequestAborted), spec);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException)
+        {
+            logger.LogWarning(ex, "Unable to reconstruct optional map sprite {Path}", requestPath);
+            return false;
+        }
+        if (bytes is null) return false;
+        SetFallbackHeaders(context, "image/png");
+        context.Response.Headers["X-CityVille-Asset"] = "same-object-icon-map";
+        context.Response.ContentLength = bytes.Length;
+        if (!HttpMethods.IsHead(context.Request.Method))
+            await context.Response.Body.WriteAsync(bytes, context.RequestAborted);
+        return true;
     }
 
     private async Task<bool> TryRecoverViralIconAsync(HttpContext context, string requestPath)

@@ -488,6 +488,65 @@ public static class CompatibleGameSettings
         }
     }
 
+    // Villa Igualdad is hood_agnostic, not the district macro. Only its 75px icon survives.
+    // Reuse a complete lower static state, never replace individual missing tiles independently.
+    private static void RepairAgnosticHoodAndWaterTower(XDocument doc, HashSet<string> exact, string root, ILogger logger)
+    {
+        const string hood = "assets/neighborhoods/neig_neighborhood16/neig_neighborhood16_";
+        const string water = "assets/skyscrapers/sky_water_skyscraper/sky_water_skyscraper_";
+        bool HasIcon(string path) => exact.Contains(path) &&
+            TryReadAtlasDimensions(Path.Combine(root, path), logger, out var w, out var h) && w == 75 && h == 75;
+        foreach (var item in doc.Descendants("items").Elements("item"))
+        {
+            var name = (string?)item.Attribute("name");
+            if (name is "hood_agnostic_level1" or "hood_agnostic_level2" or "hood_agnostic_level3")
+            {
+                var groups = item.Elements("image").Where(g => (string?)g.Attribute("name") is "static" or "house1" or "house2" or "house3").ToArray();
+                foreach (var group in groups)
+                {
+                    var direction = (string?)group.Attribute("direction");
+                    if (direction is not ("SW" or "SE" or "NW" or "NE")) continue;
+                    var urls = group.DescendantsAndSelf().Attributes("url").Select(a => a.Value).ToArray();
+                    if (urls.Length == 0 || urls.Any(u => !u.StartsWith(hood, StringComparison.Ordinal) || exact.Contains(u))) continue;
+                    // Original level-one art is shared by SW/NE and SE/NW.
+                    var angle = direction is "SW" or "NE" ? "SW" : "SE";
+                    var path = hood + "lv1_" + angle + ".png";
+                    var alternate = hood + "lv1_" + (angle == "SW" ? "SE" : "SW") + ".png";
+                    if (!exact.Contains(path) && exact.Contains(alternate)) path = alternate;
+                    var generated = !exact.Contains(path);
+                    if (generated && !HasIcon(hood + "icon.png")) continue;
+                    group.Elements("image").Remove();
+                    group.Elements("asset").Remove();
+                    if (generated)
+                    {
+                        group.SetAttributeValue("width", 320);
+                        group.SetAttributeValue("height", 394);
+                    }
+                    else if (TryReadAtlasDimensions(Path.Combine(root, path), logger, out var w, out var h))
+                    {
+                        group.SetAttributeValue("width", w);
+                        group.SetAttributeValue("height", h);
+                    }
+                    group.Add(new XElement("image", new XAttribute("type", "building"), new XAttribute("url", path),
+                        new XAttribute("offsetX", 0), new XAttribute("offsetY", path.EndsWith("_SE.png", StringComparison.Ordinal) ? 1 : 0)));
+                    logger.LogInformation("Villa Igualdad static substitute {Item} {State} {Direction}", name, (string?)group.Attribute("name"), direction);
+                }
+            }
+            if (name != "skyscraper_water_6") continue;
+            // A missing optional animation must not obscure a valid static original or reconstructed sprite.
+            if (!exact.Contains(water + "lv6_SW.png") && !HasIcon(water + "lv6_icon.png")) continue;
+            foreach (var group in item.Elements("image").Where(g => (string?)g.Attribute("name") is "planted" or "grown"))
+            {
+                foreach (var layer in group.Elements("image").Where(i => (string?)i.Attribute("className") == "AnimatedBitmap").ToArray())
+                {
+                    var urls = layer.DescendantsAndSelf().Attributes("url").Select(a => a.Value).ToArray();
+                    if (urls.Length == 1 && urls[0] == water + "lv6_anim_SW_7_42x198.png" && !exact.Contains(urls[0]))
+                        layer.Remove();
+                }
+            }
+        }
+    }
+
     public static byte[] Build(string root, ILogger logger)
     {
         var doc = XDocument.Load(Path.Combine(root, "gameSettings.xml"), LoadOptions.PreserveWhitespace);
@@ -505,6 +564,7 @@ public static class CompatibleGameSettings
         RepairFoxShader(doc, exact, root, logger);
         RepairCollectionIcons(doc, exact, logger);
         RepairAlienShipVisuals(doc, exact, root, logger);
+        RepairAgnosticHoodAndWaterTower(doc, exact, root, logger);
         var folders = assets.Where(p => Dimensions.IsMatch(p)).ToLookup(p => Path.GetDirectoryName(p)!, StringComparer.OrdinalIgnoreCase);
         var changed = 0;
         var otherAngles = 0;
