@@ -184,3 +184,8 @@ Tercera iteración aprobada en ambos repositorios: 986 .NET + 6 Node = 992/992; 
 ### CV-023 — quinta iteración, 2026-12-11
 
 Cuarta iteración aprobada en ambos repositorios: 990 .NET + 6 Node = 996/996, cero fallidas/omitidas/errores, 14 advertencias conocidas. [Privado](https://github.com/Aaakua/CVPRIV/actions/runs/48852137841) / [Público](https://github.com/Aaakua/CityVilleDotnet/actions/runs/48852184362). OpenWorld y LoadWorld omitían inventario en la consulta del DTO de retorno al mundo. Candidato carga filas, snapshot y contadores solo para propietario autenticado; PreloadWorld restringe la carga ampliada de la iteración anterior al propietario y conserva la carga anterior del visitante. Cuatro regresiones de respuesta AMF (propietario/visitante en LoadWorld y OpenWorld), sin cambios de esquema ni datos históricos. Esperadas 1000 pruebas. **Retenido:** no se ha validado aún el cambio real de mundo en Flash, almacenes ausentes en mundo activo, capacidad, concurrencia ni recuperación de clases especiales. No integrar por cifra de pruebas. Base principal 982.
+
+
+### CV-023 — laboratorio independiente, 2026-12-11
+
+Quinta iteración aprobada: 994 .NET + 6 Node = 1.000/1.000 en ambos candidatos, cero fallos/omitidas/errores, 14 advertencias conocidas ([privado](https://github.com/Aaakua/CVPRIV/actions/runs/48853126878), [público](https://github.com/Aaakua/CityVilleDotnet/actions/runs/48853172864)). Se añade laboratorio Compose independiente en loopback 5222, DB/volúmenes/red/archivos separados, contraseña aleatoria, cookie de identidad específica y guía manual. No se ha ejecutado el stack real en el equipo del propietario. CV-023 retenido, rama principal intacta. Ver docs/local-lab.md.

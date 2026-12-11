@@ -59,6 +59,11 @@ builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
 
 builder.Services.ConfigureApplicationCookie(options =>
 {
+    // Optional isolated local test instance; default production cookie is unchanged.
+    var cookieName = builder.Configuration["Authentication:CookieName"];
+    if (!string.IsNullOrWhiteSpace(cookieName))
+        options.Cookie.Name = cookieName;
+
     options.LoginPath = "/Account/Login";
     options.LogoutPath = "/Account/Logout";
     options.AccessDeniedPath = "/Account/AccessDenied";

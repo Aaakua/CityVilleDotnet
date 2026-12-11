@@ -1,0 +1,61 @@
+# Standalone laboratory: NEVER combine with docker-compose.yml or compose.fast-assets.yml.
+name: cityville2012-lab
+services:
+  sqlserver-init:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    user: "0:0"
+    entrypoint: ["/bin/sh", "-ec", "chown -R 10001:0 /var/opt/mssql/data && chmod -R u+rwX /var/opt/mssql/data"]
+    volumes:
+      - lab-db:/var/opt/mssql/data
+    restart: "no"
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    depends_on:
+      sqlserver-init:
+        condition: service_completed_successfully
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: ${CV_LAB_SQL_PASSWORD:?Run tools/start-local-lab.ps1 first}
+      MSSQL_PID: Express
+    volumes:
+      - lab-db:/var/opt/mssql/data
+    networks:
+      - lab-network
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -C -Q 'SELECT 1'"]
+      interval: 10s
+      timeout: 10s
+      retries: 25
+      start_period: 60s
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      URLS: http://0.0.0.0:5221
+      AllowedHosts: localhost;127.0.0.1
+      Authentication__CookieName: CityVille2012.Lab.Identity
+      DataProtection__KeyPath: /app/keys
+      DefaultFlashPlayer: swf2es
+      DisableDatabaseAutoClose: "true"
+      RateLimitPerMinute: "150"
+      ConnectionStrings__Database: "Server=sqlserver,1433;Database=CityVilleLab;User Id=sa;Password=${CV_LAB_SQL_PASSWORD:?Run tools/start-local-lab.ps1 first};TrustServerCertificate=True;"
+    ports:
+      - "127.0.0.1:5222:5221"
+    volumes:
+      - ./wwwroot:/app/wwwroot
+      - ./logs:/app/logs
+      - lab-keys:/app/keys
+    networks:
+      - lab-network
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+    restart: "no"
+networks:
+  lab-network:
+    driver: bridge
+volumes:
+  lab-db:
+  lab-keys:
