@@ -50,7 +50,6 @@ public class PlaceFromStorage(CityVilleDbContext context) : AmfService<PlaceFrom
         // quantities by SendToStorage. Do not consume it until reconstruction is possible.
         // Only static, unambiguous XML classes are supported by this candidate.
         var world = player.GetWorld();
-        var gameItem = GameSettingsManager.Instance.GetItem(request.Building.ItemName);
         if (item.Amount <= 0)
             return new CityVilleResponse().Error(GameErrorType.InvalidState);
 
@@ -79,18 +78,8 @@ public class PlaceFromStorage(CityVilleDbContext context) : AmfService<PlaceFrom
         }
         else
         {
-            var expectedClass = gameItem?.Type switch
-            {
-                "decoration" => BuildingClassType.Decoration,
-                "road" => BuildingClassType.Road,
-                "sidewalk" => BuildingClassType.Sidewalk,
-                "parking_lot" => BuildingClassType.ParkingLot,
-                _ => (BuildingClassType?)null
-            };
-            // GetBuildingClassType has a Decoration fallback for unknown types.
-            // Requiring both exact XML type and class avoids treating unknown items as decorations.
-            if (gameItem is null || expectedClass is null || gameItem.Construction is not null ||
-                gameItem.GetBuildingClassType() != expectedClass.Value || !expectedClass.Value.IsStackable())
+            var expectedClass = InventoryStoragePolicy.GetRestorableStaticClass(request.Building.ItemName);
+            if (expectedClass is null)
                 return new CityVilleResponse().Error(GameErrorType.InvalidState);
 
             var now = ServerUtils.GetCurrentTime();

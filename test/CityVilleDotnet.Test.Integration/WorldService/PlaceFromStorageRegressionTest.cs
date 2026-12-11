@@ -261,4 +261,63 @@ public sealed class PlaceFromStorageRegressionTest(DatabaseFixture fixture) : In
         item.StoredObject.Should().NotBeNull();
         saved.Worlds.SelectMany(w => w.Objects).Should().NotContain(o => o.ItemName == "bus_bakery");
     }
+
+    [Theory]
+    [InlineData("test_greenhouse", BuildingClassType.GreenHouse, false)]
+    [InlineData("test_cruise_ship", BuildingClassType.HarvestableShip, false)]
+    [InlineData("deco_tree", BuildingClassType.Decoration, true)]
+    public async Task UnsupportedOrStatefulStackable_IsNotDestroyedOnSend(string name, BuildingClassType cls, bool named)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var original = Faker.WorldObject(itemName: name, className: cls, x: 3, y: 4);
+        if (named) original.Rename("Original");
+        var user = Faker.Player(world: Faker.World(objects: [original]));
+        await Context.AddAsync(user, ct);
+        await Context.SaveChangesAsync(ct);
+        var id = original.Id;
+        Context.ChangeTracker.Clear();
+        var request = new SendToStorageRequest
+        {
+            Building = new BuildingSendToStorageRequest
+            {
+                Position = new PerformActionPositionRequest { X = 3, Y = 4, Z = 0 }
+            },
+            Storage = [new StorageDetails { Key = Key }]
+        };
+        (await new SendToStorage(Context).HandlePacket(request, user.Id, ct))["errorType"]
+            .Should().Be((int)GameErrorType.InvalidState);
+        Context.ChangeTracker.Clear();
+        var saved = await Context.Set<Player>().Include(p => p.InventoryItems)
+            .Include(p => p.Worlds).ThenInclude(w => w.Objects).SingleAsync(p => p.Id == user.Id, ct);
+        saved.Worlds.SelectMany(w => w.Objects).Should().ContainSingle(o => o.Id == id);
+        saved.InventoryItems.Should().NotContain(i => i.Name == name && i.StorageType == Key);
+    }
+
+    [Fact]
+    public async Task PreloadWorld_StoredSnapshotIncludesOriginalMechanicCounters()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var warehouse = Faker.WorldObject(itemName: "test_inventory_warehouse", className: BuildingClassType.ItemStorage);
+        var snapshot = Faker.WorldObject(itemName: "bus_bakery", className: BuildingClassType.Business);
+        snapshot.IncrementMechanicCounter("test_storage_counter");
+        var user = Faker.Player(world: Faker.World(objects: [warehouse]));
+        user.InventoryItems.Add(new InventoryItem("bus_bakery", 1, Key, snapshot));
+        await Context.AddAsync(user, ct);
+        await Context.SaveChangesAsync(ct);
+        Context.ChangeTracker.Clear();
+
+        var response = await new PreloadWorld(Context, Microsoft.Extensions.Logging.Abstractions.NullLogger<PreloadWorld>.Instance)
+            .HandlePacket(new PreloadWorldRequest { VisitUserId = user.Snuid, Type = WorldType.Main }, user.Id, ct);
+        response["errorType"].Should().Be(0);
+        var data = (ASObject)response["data"];
+        var player = (ASObject)data["player"];
+        var storage = (ASObject)player["storageComponent"];
+        var types = (ASObject)storage["m_storage"];
+        var bins = (ASObject)types["itemType"];
+        var bin = (ASObject)bins[Key];
+        var inventory = (ASObject)bin["m_storage"];
+        var vector = (List<object?>)inventory["bus_bakery"];
+        var obj = (ASObject)vector.Single()!;
+        ((ASObject)obj["mechanicData"])["test_storage_counter"].Should().Be(1);
+    }
 }

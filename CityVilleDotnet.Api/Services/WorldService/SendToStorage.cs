@@ -42,6 +42,10 @@ public class SendToStorage(CityVilleDbContext context) : AmfService<SendToStorag
             i.StorageType == storageRequest.Key).ToArray();
         if (isStackable)
         {
+            // Never destroy an object that this server cannot reconstruct as a static stack.
+            if (!InventoryStoragePolicy.CanStoreAsStaticStack(obj))
+                return new CityVilleResponse().Error(GameErrorType.InvalidState);
+
             if (matches.Any(i => i.StoredObject is not null || i.Amount <= 0))
                 return new CityVilleResponse().Error(GameErrorType.InvalidState);
             player.AddItem(obj.GetItemName(), 1, storageRequest.Key);

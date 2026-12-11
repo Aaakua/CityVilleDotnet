@@ -22,6 +22,8 @@ public class PreloadWorld(CityVilleDbContext context, ILogger<PreloadWorld> logg
             .AsNoTracking()
             .Include(x => x.Quests)
             .Include(x => x.InventoryItems)
+            .ThenInclude(x => x.StoredObject)
+            .ThenInclude(x => x!.MechanicCounters)
             .Include(x => x.Worlds.Where(w => w.Type == request.Type))
             .ThenInclude(w => w.MapRects)
             .Include(x => x.Worlds.Where(w => w.Type == request.Type))

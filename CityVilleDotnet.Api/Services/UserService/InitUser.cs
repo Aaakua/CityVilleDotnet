@@ -75,6 +75,7 @@ internal sealed class InitUser(CityVilleDbContext context) : AmfService
             .Include(x => x.Quests.OrderBy(q => q.Order))
             .Include(x => x.InventoryItems)
             .ThenInclude(x => x.StoredObject)
+            .ThenInclude(x => x!.MechanicCounters)
             .Include(x => x.Worlds.Where(w => w.Type == w.Player!.LastPlayedWorldType))
             .ThenInclude(x => x.MapRects)
             .Include(x => x.Worlds.Where(w => w.Type == w.Player!.LastPlayedWorldType))

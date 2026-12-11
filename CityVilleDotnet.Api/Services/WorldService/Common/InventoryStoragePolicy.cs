@@ -1,0 +1,36 @@
+using CityVilleDotnet.Common.Settings;
+using CityVilleDotnet.Domain.Entities;
+using CityVilleDotnet.Domain.Enums;
+using CityVilleDotnet.Domain.EnumExtensions;
+
+namespace CityVilleDotnet.Api.Services.WorldService.Common;
+
+// Shared symmetry guard: saving a quantity must not discard a stateful object
+// or create a stack that PlaceFromStorage cannot restore.
+internal static class InventoryStoragePolicy
+{
+    internal static BuildingClassType? GetRestorableStaticClass(string itemName)
+    {
+        var item = GameSettingsManager.Instance.GetItem(itemName);
+        var expected = item?.Type switch
+        {
+            "decoration" => BuildingClassType.Decoration,
+            "road" => BuildingClassType.Road,
+            "sidewalk" => BuildingClassType.Sidewalk,
+            "parking_lot" => BuildingClassType.ParkingLot,
+            _ => (BuildingClassType?)null
+        };
+        return item is not null && expected is not null &&
+               item.Construction is null && item.GetBuildingClassType() == expected.Value &&
+               expected.Value.IsStackable() ? expected : null;
+    }
+
+    internal static bool CanStoreAsStaticStack(WorldObject obj) =>
+        GetRestorableStaticClass(obj.ItemName) == obj.ClassName &&
+        obj.State == WorldObjectState.Static && !obj.Deleted &&
+        obj.GetItemName() == obj.ItemName && obj.StoredInId is null &&
+        obj.ParentMacroObjectId is null && !obj.IsMacroObjectCandidate &&
+        obj.ItemOwner is null && obj.FranchiseLocation is null &&
+        obj.CustomName is null && obj.UpgradeActionCount is null or 0 &&
+        obj.HarvestEndTime is null && obj.MechanicCounters.Count == 0;
+}
