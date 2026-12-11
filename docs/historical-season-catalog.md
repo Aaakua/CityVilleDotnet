@@ -11,3 +11,7 @@ Scope: no proprietary images or SWF binaries committed; no park timer changes. H
 ### 2026-12-11 — catálogo local (CV-033)
 
 Sin enlaces externos ni dependencias de Internet en el catálogo. Conservar las fuentes exclusivamente en documentación técnica. La publicación de diciembre de 2011 identifica tres residencias, una tienda de ropa, una pista de snowboard y dos decoraciones de Año Nuevo 2012. La guía de 18 de noviembre de 2011 documenta la gira de Michael Jackson y un globo como premio de la cadena de misiones. Mostrar resúmenes propios y las fechas verificadas, con iconos originales locales si existen. No convertir los precios históricos en reglas actuales ni copiar imágenes de blogs. Candidato pendiente de CI y navegador.
+
+### 2026-12-11 — CV-033 integrado
+
+El catálogo local aprobó 956/956 casos en [CVPRIV](https://github.com/Aaakua/CVPRIV/actions/runs/48725747653) y [CityVilleDotnet](https://github.com/Aaakua/CityVilleDotnet/actions/runs/48725776547); sin fallos ni omitidas. Integrado en legacy2012 y 2012. Verificación real del navegador y ausencia de solicitudes externas pendiente. Las fuentes externas se conservan exclusivamente en documentación, no en la interfaz del catálogo. No cambia la disponibilidad histórica ni el juego.
