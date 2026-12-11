@@ -117,3 +117,8 @@ CI confirmado en ambos candidatos: 962 .NET + 6 Node = 968/968, cero fallidas/om
 ### CV-037 — candidato, discoteca de cristal Downtown
 
 Auditoría del ZIP: 64 referencias de capas faltantes en dos variantes y dos orientaciones, incluidas repeticiones; base original presente. Reparación selectiva después de recuperación de atlas, siete regresiones. CI y validación en cliente pendientes. Ver [auditoría](docs/glass-dance-overlays-audit.md).
+
+
+### CV-037 — integrado, 2026-12-11
+
+CI de candidatos confirmado: 969 .NET + 6 Node = 975/975 en cada repositorio, cero fallidas/omitidas y errores; 14 advertencias conocidas. [Privado](https://github.com/Aaakua/CVPRIV/actions/runs/48826301734) / [Público](https://github.com/Aaakua/CityVilleDotnet/actions/runs/48826342630). Integración fast-forward de commits aprobados; comprobación del cliente y CI de ramas finales pendientes. CV-036 ya aprobó CI posterior a integración en ambas ramas. Se mantiene la ausencia de animaciones como limitación documentada.
