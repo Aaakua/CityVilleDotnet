@@ -164,6 +164,50 @@ public class UpgradeBuildingTest(DatabaseFixture fixture) : IntegrationTest(fixt
         orphanTokens.Should().Be(0);
     }
 
+    [Theory]
+    [InlineData("skyscraper_water_1", "skyscraper_water_2", "material_plumbing_tube", "material_box_of_bolts", "material_silver_paint", 2)]
+    [InlineData("skyscraper_water_2", "skyscraper_water_3", "material_water_pipes", "material_glass_tiles", "material_planter", 3)]
+    public async Task MarineTower_OriginalMaterialGateUpgradesWithoutChargingCash(string current, string target, string a, string b, string c, int count)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var tower = Faker.WorldObject(itemName: current, className: BuildingClassType.Skyscraper, state: WorldObjectState.Grown, x: 10, y: 10);
+        var player = Faker.Player(world: Faker.World(objects: [tower]));
+        player.SetCash(0);
+        foreach (var name in new[] { a, b, c }) player.AddItem(name, count + 1);
+        await Context.AddAsync(player, ct);
+        await Context.SaveChangesAsync(ct);
+        Context.ChangeTracker.Clear();
+
+        var response = await new UpgradeBuilding(Context).HandlePacket(CreateUpgradeBuildingRequest(10, 10), player.Id, ct);
+        response["errorType"].Should().Be(0);
+        var stored = await LoadPlayerAsync(player.Id);
+        stored.GetWorld().GetBuildingById(tower.WorldFlatId)!.ItemName.Should().Be(target);
+        stored.Cash.Should().Be(0);
+        foreach (var name in new[] { a, b, c }) stored.CountInventoryItem(name).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task MarineTower_MissingMaterialsDoesNotChargeCashOrConsumeOtherMaterials()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var tower = Faker.WorldObject(itemName: "skyscraper_water_1", className: BuildingClassType.Skyscraper, state: WorldObjectState.Grown, x: 10, y: 10);
+        var player = Faker.Player(world: Faker.World(objects: [tower]));
+        player.SetCash(100);
+        player.AddItem("material_plumbing_tube", 2);
+        player.AddItem("material_box_of_bolts", 2);
+        await Context.AddAsync(player, ct);
+        await Context.SaveChangesAsync(ct);
+        Context.ChangeTracker.Clear();
+
+        var response = await new UpgradeBuilding(Context).HandlePacket(CreateUpgradeBuildingRequest(10, 10), player.Id, ct);
+        response["errorType"].Should().Be((int)GameErrorType.InvalidState);
+        var stored = await LoadPlayerAsync(player.Id);
+        stored.GetWorld().GetBuildingById(tower.WorldFlatId)!.ItemName.Should().Be("skyscraper_water_1");
+        stored.Cash.Should().Be(100);
+        stored.CountInventoryItem("material_plumbing_tube").Should().Be(2);
+        stored.CountInventoryItem("material_box_of_bolts").Should().Be(2);
+    }
+
     private async Task<Player> LoadPlayerAsync(Guid playerId)
     {
         Context.ChangeTracker.Clear();

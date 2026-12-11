@@ -46,7 +46,9 @@ Actualizado 2026-12-10. Estados: investigación, candidato, CI aprobado, integra
 
 | CV-033 | Media | Catálogo contiene enlaces y dependencias remotas | Integrado, 956/956; navegador pendiente |
 
-| CV-035 | Mejora | Interruptor de modo oscuro en frontend HTML | Integrado: 962/962; revisión visual pendiente |
+| CV-035 | Mejora | Interruptor de modo oscuro en frontend HTML | Reabierto: interruptor invisible en instalación Docker; candidato de recursos embebidos |
+
+| CV-036 | Alta | Mejora de rascacielos marino no funciona | Candidato: resolver gate pre_upgrade original, verificar transacción y diálogo |
 
 ## Registro de validación
 
@@ -129,3 +131,11 @@ El catálogo local aprobó 956/956 casos en [CVPRIV](https://github.com/Aaakua/C
 Interruptor accesible claro/oscuro en los layouts de juego, catálogo, acceso y administración. El tema claro sigue siendo predeterminado; se conserva la elección local por navegador (cityville.portal.theme), se sincronizan pestañas y se admite almacenamiento deshabilitado durante la sesión. CSS y JS locales; catálogo permite scripts exclusivamente del mismo origen. No se modifica Game.2012.swf, su renderizado, assets, mecánicas, datos ni economía. Se añaden seis pruebas Node (estado inicial, persistencia, sincronización, almacenamiento bloqueado y contrato de layouts); se mantienen las 956 pruebas .NET de la base integrada. CI aprobado en ambos repositorios; comprobación visual real pendiente. CV-034 obtuvo 960/960 en ambos candidatos, pero permanece separado hasta verificar el comportamiento de WonderCraft ante el SWF faltante.
 
 Validación CV-035: 956/956 .NET y 6/6 Node (962 pruebas en cada repositorio), 0 fallos, 14 advertencias conocidas. [CVPRIV](https://github.com/Aaakua/CVPRIV/actions/runs/48727763311) / [CityVilleDotnet](https://github.com/Aaakua/CityVilleDotnet/actions/runs/48727991721). Integrado el 2026-12-11. Pruebas visuales en navegador pendientes; no se modifica SWF. CV-034 permanece separado (960/960 en candidato) hasta comprobar WonderCraft.
+
+### 2026-12-11 — validación local y candidatos CV-035/CV-036
+
+El propietario confirma que las texturas de Villa Igualdad y rascacielos marino ya aparecen, aunque borrosas; conservarlas de momento, exclusivamente como último recurso. Prioridad: original exacto, variante original compatible, nivel inferior original, reconstrucción de alta fidelidad validada, y solo al final ampliación del icono de baja resolución. No modificar los sprites actuales en este lote. Zorro sigue confirmado.
+
+CV-035 reabierto: el interruptor no aparece en la instalación Docker. Se comprobó que docker-compose.yml monta ./wwwroot sobre /app/wwwroot, ocultando archivos publicados por la API. Candidato: servir solo los dos recursos del tema desde el ensamblado antes del middleware de estáticos, con MIME correcto, GET/HEAD y no-store, sin copiar ni modificar los assets montados. Cinco casos automatizados nuevos; navegador y arranque real pendientes.
+
+CV-036: el propietario no puede mejorar rascacielos marino. El XML original define SkyscraperWater_upgradeMechanics con UpgradeMechanic y gateName pre_upgrade, no como mecánica inline del item. UpgradeBuilding solo resolvía mecánica inline o fallback municipal/PartnerBuild, por lo que podía entrar en la ruta de pago cash de forma incorrecta. Candidato estrictamente limitado a skyscraper_water_1..5 de clase Skyscraper: resolver pre_upgrade original, validar existencias antes de consumir y mantener el pago cash en su ruta BuyUpgradeBuildings existente. Rechazar configuración sin gate en vez de cobrar por error. No eliminar requisitos, cambiar precios, activar niveles, modificar flags de expiración ni conceder materiales. Las tres regresiones SQL cubren niveles 1 y 2 y falta de materiales; no demuestran que el diálogo Modules.Skyscraper.SkyscraperDialog abra ni que el SWF envíe la transacción. Se verificó que el archivo de assets original no tiene SWF con nombre skyscraper; puede estar incorporado al SWF principal, por lo que no afirmar que se perdió. Candidato pendiente de CI y prueba real. Objetivo: 964 .NET + 6 Node = 970 casos sobre base integrada 962. CV-034 permanece independiente.

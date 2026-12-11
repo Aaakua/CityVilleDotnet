@@ -1261,6 +1261,16 @@
             </randomModifiers>
             <gates/>
         </item>
+            <item name="skyscraper_water_1" type="skyscraper" className="Skyscraper">
+            <sizeX>4</sizeX><sizeY>4</sizeY><growTime>1</growTime>
+            <gates><gate type="inventory" name="pre_upgrade"><key name="material_plumbing_tube" amount="2"/><key name="material_box_of_bolts" amount="2"/><key name="material_silver_paint" amount="2"/></gate></gates>
+            <upgrade item="skyscraper_water_2" cashcost="35"><requirements/></upgrade>
+        </item>
+        <item name="skyscraper_water_2" derivesFrom="skyscraper_water_1" type="skyscraper">
+            <gates><gate type="inventory" name="pre_upgrade"><key name="material_water_pipes" amount="3"/><key name="material_glass_tiles" amount="3"/><key name="material_planter" amount="3"/></gate></gates>
+            <upgrade item="skyscraper_water_3" cashcost="38"><requirements/></upgrade>
+        </item>
+        <item name="skyscraper_water_3" derivesFrom="skyscraper_water_1" type="skyscraper"><upgrade/><gates/></item>
     </items>
 
     <validators>

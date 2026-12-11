@@ -20,6 +20,7 @@ on:
       - validation-2012-electric-quest
       - validation-2012-local-catalog
       - validation-2012-dark-mode
+      - validation-2012-theme-mount-water-upgrade
   pull_request:
     branches:
       - main

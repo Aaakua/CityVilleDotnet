@@ -68,12 +68,19 @@ internal sealed class UpgradeBuilding(CityVilleDbContext context) : AmfService<U
 
         // By default, upgrade mechanic has a gate linked with a gateName; sometimes not and use pre_upgrade as fallback
         var partnerBuild = obj.ClassName == BuildingClassType.PartnerBuild;
+        // The marine tower declares UpgradeMechanic in SkyscraperWater_upgradeMechanics,
+        // a named pack rather than inline mechanics. Its original material gate is pre_upgrade.
+        var marineTower = obj.ClassName == BuildingClassType.Skyscraper &&
+            obj.ItemName is "skyscraper_water_1" or "skyscraper_water_2" or "skyscraper_water_3" or "skyscraper_water_4" or "skyscraper_water_5";
         var upgradeGateName = gameItem.GetGameEventMechanic("upgrade")?.GateName ??
-            (obj.ClassName == BuildingClassType.Municipal ||
+            (obj.ClassName == BuildingClassType.Municipal || marineTower ||
              (partnerBuild && gameItem.GetGates().Any(g => g.Name == "pre_upgrade")) ? "pre_upgrade" : null);
         var gateKeyCount = upgradeGateName is null ? 0 : gameItem.GetInventoryGateKeys(upgradeGateName).Count;
 
-        if (partnerBuild && upgradeGateName is not null)
+        if (marineTower && gateKeyCount == 0)
+            return new CityVilleResponse().Error(GameErrorType.InvalidData);
+
+        if ((partnerBuild || marineTower) && upgradeGateName is not null)
         {
             // Feed/grind materials live in currentInventory. Validate before any mutation.
             var requiredItems = gameItem.GetInventoryGateKeys(upgradeGateName)

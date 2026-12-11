@@ -78,4 +78,10 @@
 	  </EmbeddedResource>
 	</ItemGroup>
 
+    <!-- Docker mounts the legacy wwwroot over published static files. Keep the portal theme in the assembly. -->
+    <ItemGroup>
+        <EmbeddedResource Include="wwwroot/js/portal-theme.js" LogicalName="CityVille.Portal.Theme.js" />
+        <EmbeddedResource Include="wwwroot/css/portal-theme.css" LogicalName="CityVille.Portal.Theme.css" />
+    </ItemGroup>
+
 </Project>

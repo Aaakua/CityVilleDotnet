@@ -202,6 +202,12 @@ app.Use(async (ctx, next) =>
                 ctx.Request.Method, ctx.Request.Path.Value, ctx.Response.StatusCode, timer.ElapsedMilliseconds);
     }
 });
+// Serve versioned application-owned theme assets independently of the mounted game archive.
+app.Use(async (ctx, next) =>
+{
+    if (!await PortalThemeAssets.TryRespondAsync(ctx))
+        await next(ctx);
+});
 app.UseStaticFiles(new StaticFileOptions
 {
     OnPrepareResponse = ctx =>
