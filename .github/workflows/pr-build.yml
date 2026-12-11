@@ -15,6 +15,7 @@ on:
       - validation-2012-icon-read-safety
       - validation-2012-fox-collections-quests
       - validation-2012-alien-ship
+      - validation-2012-xml-version
   pull_request:
     branches:
       - main

@@ -40,6 +40,8 @@ Actualizado 2026-12-10. Estados: investigación, candidato, CI aprobado, integra
 | CV-029 | Alta | Zorro muestra cuadro transparente | Integrado: atlas shader original, 35 frames; 924/924; comprobar SWF |
 | CV-030 | Alta | Rascacielos marino roto | Investigación: seis iconos originales; sprites de mapa ausentes |
 
+| CV-031 | Alta | Identificador fijo del XML visual puede permitir reutilización de configuración anterior | Candidato: SHA-256 de bytes y no-store; verificar cliente |
+
 ## Registro de validación
 
 - 883/883 inicial; 890/890 iconos; 895/895 orientaciones; 902/902 iconos de cadenas.
@@ -85,3 +87,7 @@ Las ejecuciones corregidas [CVPRIV](https://github.com/Aaakua/CVPRIV/actions/run
 Revisión del ZIP original: los composites mun_ufo_mothership_lv2_SW.png (208x185) y SE.png (204x185) sobreviven, incluyendo sombras y colores; se inspeccionaron visualmente. En las etapas deco_alien_rescue_ship_1..8 las capas de construcción, cúpula y luces faltan. Candidato: reemplazar únicamente grupos static de familia totalmente ausentes con el composite original de la misma orientación y dimensiones verificadas; anclajes aproximados de la sombra original final (-30,-9 SW; -21,-9 SE). No alterar etapas, huella 4x4, misiones, costes ni datos. Cuatro regresiones nuevas aprobadas; 928/928 en ambos candidatos; cliente real y anclaje pendientes. Los cuatro personajes (ocho definiciones) conservan su incidencia abierta, sin atlas confirmado. CV-030: las cuatro vistas por nivel del rascacielos marino usan planted/grown, phase upgrade/wonder; dimensiones visuales varían 137x240 a 178x430, huella lógica 4x4. Los seis iconos originales tienen siluetas distintas; no son atlas ni sprites de mapa. Sin sustitución instalada todavía. CV-003: revisar XML servido y caché (game_config_url usa v=7 fijo), las texturas de componentes siguen ausentes en ZIP; no declarar cerrado. No hay evidencia de que caché sea la causa del fallo reportado.
 
 Validación CV-017 (nave): [CVPRIV](https://github.com/Aaakua/CVPRIV/actions/runs/48630390959) y [CityVilleDotnet](https://github.com/Aaakua/CityVilleDotnet/actions/runs/48630505767), 928/928 (538 dominio, 390 integración), sin fallidas ni omitidas. Integrada el 2026-12-11. Personajes, animaciones y validación visual siguen abiertos.
+
+### CV-031 — versión de configuración visual (candidato, no integrado)
+
+El game_config_url de la revisión 2012 usaba v=7 constante. La configuración compatible se genera al arrancar, pero el cliente podría reutilizar una versión anterior. Candidato: snapshot inmutable de los bytes generados, hash SHA-256 en la URL, respuesta XML no-store y misma instancia para el arranque y el endpoint. Conservar las rutas explícitas rev y el comportamiento de ZCache; no cambiar XML original ni datos. Cinco regresiones nuevas: hash estable, cambio de URL, copia defensiva, cabecera y flashVars. Objetivo 933 sobre base 928. CI pendiente. No se ha demostrado que caché sea causa única de Igualdad ni de otros defectos visuales.

@@ -1,3 +1,4 @@
+using CityVilleDotnet.Api.Data;
 using System.Globalization;
 using CityVilleDotnet.Domain.Entities;
 using CityVilleDotnet.Persistence;
@@ -14,7 +15,7 @@ using CityVilleDotnet.Common.Utils;
 namespace CityVilleDotnet.Api.Pages;
 
 [Authorize]
-public class GameModel(UserManager<ApplicationUser> userManager, CityVilleDbContext dbContext, IConfiguration configuration, IWebHostEnvironment environment) : PageModel
+public class GameModel(UserManager<ApplicationUser> userManager, CityVilleDbContext dbContext, IConfiguration configuration, IWebHostEnvironment environment, CompatibleSettingsSnapshot compatibilitySettings) : PageModel
 {
     public static List<string> PreloadAssets =
     [
@@ -223,7 +224,7 @@ public class GameModel(UserManager<ApplicationUser> userManager, CityVilleDbCont
             ["generateSchema"] = "1",
             ["sn_app_url"] = $"{Request.Scheme}://{Request.Host}{Request.PathBase}/Game",
             ["snapiEnable"] = "1",
-            ["game_config_url"] = $"{Request.Scheme}://{Request.Host}{Request.PathBase}/gameSettings.compat.xml?v=7",
+            ["game_config_url"] = compatibilitySettings.Url(Request),
             ["quest_url"] = $"{Request.Scheme}://{Request.Host}{Request.PathBase}/questSettings.xml?v=1",
             ["effects_config_url"] = $"{Request.Scheme}://{Request.Host}{Request.PathBase}/effectsConfig.xml",
             ["font_mapper_url"] = $"{Request.Scheme}://{Request.Host}{Request.PathBase}/FontMapper.swf",

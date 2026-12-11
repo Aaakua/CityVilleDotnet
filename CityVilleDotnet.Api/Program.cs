@@ -94,6 +94,9 @@ builder.Services.AddAuthorizationBuilder()
     .AddPolicy(AdminPolicy.Name, policy => policy.RequireAuthenticatedUser().AddRequirements(new AdminRequirement()));
 
 builder.Services.AddSingleton<LogFileReader>();
+builder.Services.AddSingleton(sp => new CompatibleSettingsSnapshot(CompatibleGameSettings.Build(
+    sp.GetRequiredService<IWebHostEnvironment>().WebRootPath,
+    sp.GetRequiredService<ILogger<CompatibleSettingsSnapshot>>())));
 
 builder.Services.AddRazorPages(options => options.Conventions.AuthorizeFolder("/Admin", AdminPolicy.Name)).AddViewLocalization();
 builder.Services.AddFastEndpoints();
@@ -278,8 +281,8 @@ ServerUtils.CheckRequiredFiles(logger);
 GameSettingsManager.Instance.Initialize(scope.ServiceProvider.GetRequiredService<ILogger<GameSettingsManager>>());
 QuestSettingsManager.Instance.Initialize(scope.ServiceProvider.GetRequiredService<ILogger<QuestSettingsManager>>());
 
-var compatibilitySettings = CompatibleGameSettings.Build(app.Environment.WebRootPath, logger);
-app.MapGet("/gameSettings.compat.xml", () => Results.File(compatibilitySettings, "application/xml"));
+var compatibilitySettings = app.Services.GetRequiredService<CompatibleSettingsSnapshot>();
+app.MapGet("/gameSettings.compat.xml", (HttpContext context) => compatibilitySettings.Response(context));
 
 await SamanthaSeeder.SeedAsync(app.Services);
 
