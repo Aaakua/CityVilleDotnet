@@ -1,6 +1,11 @@
 ﻿using CityVilleDotnet.Api.Common.Amf;
 using CityVilleDotnet.Api.Services.WorldService.Common;
 using CityVilleDotnet.Domain.Entities;
+using CityVilleDotnet.Common.Enums;
+using CityVilleDotnet.Common.Settings;
+using CityVilleDotnet.Common.Utils;
+using CityVilleDotnet.Domain.EnumExtensions;
+using CityVilleDotnet.Domain.Enums;
 using CityVilleDotnet.Persistence;
 using FluentValidation;
 using FluorineFx;
@@ -29,17 +34,50 @@ public class PlaceFromStorage(CityVilleDbContext context) : AmfService<PlaceFrom
 
         if (item is null) throw new Exception("Item can't be found from inventory");
 
-        var inventoryItem = player.RemoveItem(request.Building.ItemName, 1, storageRequest.Key);
+        // A stack without StoredObject is legitimate for classes explicitly stored as
+        // quantities by SendToStorage. Do not consume it until reconstruction is possible.
+        // Only static, unambiguous XML classes are supported by this candidate.
         var world = player.GetWorld();
+        var gameItem = GameSettingsManager.Instance.GetItem(request.Building.ItemName);
+        if (item.Amount <= 0)
+            return new CityVilleResponse().Error(GameErrorType.InvalidState);
 
+        WorldObject newBuilding;
         if (item.StoredObject is not null)
         {
-            var newBuilding = item.StoredObject.Clone(request.Building.Position.X, request.Building.Position.Y, request.Building.Position.Z, world.GetAvailableBuildingId());
+            // Old saves can contain grouped copies of a stateful object. Never duplicate
+            // the same snapshot or silently discard the remaining units in such a row.
+            if (item.Amount != 1)
+                return new CityVilleResponse().Error(GameErrorType.InvalidState);
 
+            newBuilding = item.StoredObject.Clone(request.Building.Position.X, request.Building.Position.Y, request.Building.Position.Z, world.GetAvailableBuildingId());
             newBuilding.SetDirection(request.Building.Direction);
-
-            world.Objects.Add(newBuilding);
         }
+        else
+        {
+            var expectedClass = gameItem?.Type switch
+            {
+                "decoration" => BuildingClassType.Decoration,
+                "road" => BuildingClassType.Road,
+                "sidewalk" => BuildingClassType.Sidewalk,
+                "parking_lot" => BuildingClassType.ParkingLot,
+                _ => (BuildingClassType?)null
+            };
+            // GetBuildingClassType has a Decoration fallback for unknown types.
+            // Requiring both exact XML type and class avoids treating unknown items as decorations.
+            if (gameItem is null || expectedClass is null || gameItem.Construction is not null ||
+                gameItem.GetBuildingClassType() != expectedClass.Value || !expectedClass.Value.IsStackable())
+                return new CityVilleResponse().Error(GameErrorType.InvalidState);
+
+            var now = ServerUtils.GetCurrentTime();
+            newBuilding = new WorldObject(item.Name, expectedClass.Value, null, false, -1,
+                WorldObjectState.Static, request.Building.Direction, now, now,
+                request.Building.Position.X, request.Building.Position.Y, request.Building.Position.Z,
+                world.GetAvailableBuildingId());
+        }
+
+        world.AddBuilding(newBuilding);
+        var inventoryItem = player.RemoveItem(request.Building.ItemName, 1, storageRequest.Key);
 
         if (inventoryItem is not null)
         {
