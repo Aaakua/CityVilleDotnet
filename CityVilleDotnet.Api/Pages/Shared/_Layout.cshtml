@@ -12,8 +12,11 @@
 
 
 	@await RenderSectionAsync("Header", required: false)
+    <script src="~/js/portal-theme.js" asp-append-version="true"></script>
+    <link rel="stylesheet" href="~/css/portal-theme.css" asp-append-version="true" />
 </head>
 <body>
+<div class="cv-theme-access"><partial name="_ThemeSwitch" /></div>
 @RenderBody()
 
 <script src="~/lib/bootstrap/js/bootstrap.bundle.min.js" asp-append-version="true"></script>
