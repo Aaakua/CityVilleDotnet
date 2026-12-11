@@ -17,7 +17,7 @@ public sealed class LoadWorld(CityVilleDbContext context, ILogger<LoadWorld> log
 
         var firstTimeLoaded = await GameWorldFactory.EnsureCreatedAsync(context, playerId, request.TargetUsedId, request.Type, cancellationToken);
 
-        var playerToLoad = await context.Set<Player>()
+        IQueryable<Player> query = context.Set<Player>()
             .AsSplitQuery()
             .Include(x => x.Worlds.Where(w => w.Type == request.Type))
             .ThenInclude(w => w.Objects)
@@ -39,8 +39,16 @@ public sealed class LoadWorld(CityVilleDbContext context, ILogger<LoadWorld> log
             .ThenInclude(w => w.MacroObjects)
             .Include(x => x.Worlds.Where(w => w.Type == request.Type))
             .ThenInclude(w => w.TrainOrder)
-            .ThenInclude(o => o!.Workers)
-            .FirstOrDefaultAsync(x => x.Snuid == request.TargetUsedId, cancellationToken);
+            .ThenInclude(o => o!.Workers);
+
+        // The original response includes the player's storage component. Only
+        // load private snapshots for the authenticated owner, not for visitors.
+        if (await context.Set<Player>().AnyAsync(x => x.Id == playerId && x.Snuid == request.TargetUsedId, cancellationToken))
+            query = query.Include(x => x.InventoryItems)
+                .ThenInclude(x => x.StoredObject)
+                .ThenInclude(x => x!.MechanicCounters);
+
+        var playerToLoad = await query.FirstOrDefaultAsync(x => x.Snuid == request.TargetUsedId, cancellationToken);
 
         if (playerToLoad is null)
             throw new Exception($"Unable to find player with Player.Uid {request.TargetUsedId}");

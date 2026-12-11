@@ -17,13 +17,10 @@ public class PreloadWorld(CityVilleDbContext context, ILogger<PreloadWorld> logg
 
         await GameWorldFactory.EnsureCreatedAsync(context, playerId, request.VisitUserId, request.Type, cancellationToken);
 
-        var user = await context.Set<Player>()
+        IQueryable<Player> query = context.Set<Player>()
             .AsSplitQuery()
             .AsNoTracking()
             .Include(x => x.Quests)
-            .Include(x => x.InventoryItems)
-            .ThenInclude(x => x.StoredObject)
-            .ThenInclude(x => x!.MechanicCounters)
             .Include(x => x.Worlds.Where(w => w.Type == request.Type))
             .ThenInclude(w => w.MapRects)
             .Include(x => x.Worlds.Where(w => w.Type == request.Type))
@@ -58,8 +55,18 @@ public class PreloadWorld(CityVilleDbContext context, ILogger<PreloadWorld> logg
             .Include(x => x.Franchises)
             .ThenInclude(x => x.Locations)
             .Include(x => x.LotOrders) // FIXME: Limit orders
-            .Include(x => x.VisitorHelpOrders) // FIXME: Limit orders
-            .FirstOrDefaultAsync(x => x.Snuid == request.VisitUserId, cancellationToken);
+            .Include(x => x.VisitorHelpOrders); // FIXME: Limit orders
+
+        // The original response includes the player's storage component. Only
+        // load private snapshots for the authenticated owner, not for visitors.
+        if (await context.Set<Player>().AnyAsync(x => x.Id == playerId && x.Snuid == request.VisitUserId, cancellationToken))
+            query = query.Include(x => x.InventoryItems)
+                .ThenInclude(x => x.StoredObject)
+                .ThenInclude(x => x!.MechanicCounters);
+        else
+            query = query.Include(x => x.InventoryItems); // Preserve the pre-existing visitor payload.
+
+        var user = await query.FirstOrDefaultAsync(x => x.Snuid == request.VisitUserId, cancellationToken);
 
         if (user is null)
             throw new Exception($"Unable to find user with Player.Uid {request.VisitUserId}");

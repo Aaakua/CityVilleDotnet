@@ -320,4 +320,53 @@ public sealed class PlaceFromStorageRegressionTest(DatabaseFixture fixture) : In
         var obj = (ASObject)vector.Single()!;
         ((ASObject)obj["mechanicData"])["test_storage_counter"].Should().Be(1);
     }
+
+    [Theory]
+    [InlineData("load", true)]
+    [InlineData("load", false)]
+    [InlineData("open", true)]
+    [InlineData("open", false)]
+    public async Task ReturnToWorld_StorageSnapshotsOnlyForOwner(string action, bool owner)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var warehouse = Faker.WorldObject(itemName: "test_inventory_warehouse", className: BuildingClassType.ItemStorage);
+        var snapshot = Faker.WorldObject(itemName: "bus_bakery", className: BuildingClassType.Business);
+        snapshot.IncrementMechanicCounter("test_storage_counter");
+        var user = Faker.Player(world: Faker.World(objects: [warehouse]));
+        user.InventoryItems.Add(new InventoryItem("bus_bakery", 1, Key, snapshot));
+        await Context.AddAsync(user, ct);
+        await Context.SaveChangesAsync(ct);
+        Context.ChangeTracker.Clear();
+
+        var caller = owner ? user.Id : Guid.NewGuid();
+        var response = action == "load"
+            ? await new LoadWorld(Context, Microsoft.Extensions.Logging.Abstractions.NullLogger<LoadWorld>.Instance)
+                .HandlePacket(new LoadWorldRequest { TargetUsedId = user.Snuid, Type = WorldType.Main }, caller, ct)
+            : await new OpenWorld(Context, Microsoft.Extensions.Logging.Abstractions.NullLogger<OpenWorld>.Instance)
+                .HandlePacket(new OpenWorldRequest { OwnerId = user.Snuid, WorldType = WorldType.Main, PreloadRequired = true }, caller, ct);
+        response["errorType"].Should().Be(0);
+        var data = (ASObject)response["data"];
+        var player = (ASObject)data["player"];
+        var storage = (ASObject)player["storageComponent"];
+        var types = (ASObject)storage["m_storage"];
+        var bins = (ASObject)types["itemType"];
+        var bin = (ASObject)bins[Key];
+        var inventory = (ASObject)bin["m_storage"];
+        if (owner)
+        {
+            var vector = (List<object?>)inventory["bus_bakery"];
+            var obj = (ASObject)vector.Single()!;
+            ((ASObject)obj["mechanicData"])["test_storage_counter"].Should().Be(1);
+        }
+        else
+        {
+            inventory.ContainsKey("bus_bakery").Should().BeFalse();
+        }
+
+        Context.ChangeTracker.Clear();
+        var saved = await Context.Set<Player>().Include(x => x.InventoryItems)
+            .ThenInclude(x => x.StoredObject).SingleAsync(x => x.Id == user.Id, ct);
+        saved.InventoryItems.Should().ContainSingle(x => x.Name == "bus_bakery" && x.StorageType == Key)
+            .Which.StoredObject.Should().NotBeNull();
+    }
 }

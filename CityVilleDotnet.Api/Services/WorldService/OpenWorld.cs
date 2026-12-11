@@ -20,7 +20,7 @@ public class OpenWorld(CityVilleDbContext context, ILogger<OpenWorld> logger) : 
 
         var firstTimeLoaded = await GameWorldFactory.EnsureCreatedAsync(context, playerId, request.OwnerId, request.WorldType, cancellationToken);
 
-        var playerToLoad = await context.Set<Player>()
+        IQueryable<Player> query = context.Set<Player>()
             .AsNoTracking()
             .AsSplitQuery()
             .Include(x => x.Worlds.Where(w => w.Type == request.WorldType))
@@ -48,8 +48,16 @@ public class OpenWorld(CityVilleDbContext context, ILogger<OpenWorld> logger) : 
             .ThenInclude(w => w.TrainOrder)
             .ThenInclude(o => o!.Workers)
             .Include(x => x.Cars)
-            .Include(x => x.CraftingParts)
-            .FirstOrDefaultAsync(x => x.Snuid == request.OwnerId, cancellationToken);
+            .Include(x => x.CraftingParts);
+
+        // The original response includes the player's storage component. Only
+        // load private snapshots for the authenticated owner, not for visitors.
+        if (await context.Set<Player>().AnyAsync(x => x.Id == playerId && x.Snuid == request.OwnerId, cancellationToken))
+            query = query.Include(x => x.InventoryItems)
+                .ThenInclude(x => x.StoredObject)
+                .ThenInclude(x => x!.MechanicCounters);
+
+        var playerToLoad = await query.FirstOrDefaultAsync(x => x.Snuid == request.OwnerId, cancellationToken);
 
         if (playerToLoad is null)
             throw new Exception($"Unable to find player with Player.Uid {request.OwnerId}");
