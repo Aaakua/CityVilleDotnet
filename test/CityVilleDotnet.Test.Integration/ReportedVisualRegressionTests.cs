@@ -290,4 +290,73 @@ public sealed class ReportedVisualRegressionTests : IDisposable
         var doc = Build($"<items><item name='bus_glass_dance_club'>{DanceGroup("SW", DanceLayer("bus_galss_dance_club_anim_light_01_SW_16_22x30.png"))}</item></items>");
         Assert.Single(doc.Descendants("asset"));
     }
+
+    private const string Area51 = "assets/area51/mun_area51/";
+    private const string WeddingCosmo = "assets/municipals/mun_wedding_cosmo/";
+    private const string WeddingRestaurant = "assets/businesses/bus_wedding_rehersal_restaurant_cosmo/";
+    private static string SpecialOverlay(string url) =>
+        $"<image className='AnimatedBitmap' numFrames='4' frameWidth='14' frameHeight='84'><asset url='{url}'/></image>";
+    private static string SpecialGroup(string direction, string basePath, string layers) =>
+        $"<image name='static' direction='{direction}' width='200' height='283'><image url='{basePath}' offsetX='-1'/>{layers}</image>";
+
+    [Theory]
+    [InlineData("SW")]
+    [InlineData("SE")]
+    public void Area51_FinalLevelPreservesBaseAndRemovesKnownMissingEffects(string angle)
+    {
+        var basePath = Area51 + $"mun_area51_lv6_{angle}.png";
+        Png(basePath, 200, 283);
+        var layer = SpecialOverlay(Area51 + $"mun_area51_lv6_blue_light_01_{angle}_4_14x84.png");
+        var doc = Build($"<items><item name='mun_area51_5'><cost>100</cost>{SpecialGroup(angle, basePath, layer + layer)}</item></items>");
+        var item = doc.Descendants("item").Single();
+        Assert.Single(item.Element("image")!.Elements("image"));
+        Assert.Equal(basePath, (string?)item.Element("image")!.Element("image")!.Attribute("url"));
+        Assert.Equal("100", item.Element("cost")!.Value);
+    }
+
+    [Theory]
+    [InlineData("SW")]
+    [InlineData("SE")]
+    public void WeddingReception_RemovesKnownMissingCrossFolderEffects(string angle)
+    {
+        var basePath = WeddingCosmo + $"mun_wedding_cosmopolitan_{angle}.png";
+        Png(basePath, 214, 136);
+        var lights = SpecialOverlay(WeddingRestaurant + "FX_Light_01_SW_2_16x16.png");
+        var top = SpecialOverlay(WeddingCosmo + $"mun_wedding_cosmopolitan_top_{angle}_anim_1_38_20.png");
+        var doc = Build($"<items><item name='mun_wedding_reception_cosmo_2'>{SpecialGroup(angle, basePath, lights + top)}</item></items>");
+        Assert.Single(doc.Descendants("item").Single().Element("image")!.Elements("image"));
+    }
+
+    [Fact]
+    public void SpecialOverlays_PreserveOriginalAndRecoveredAtlas()
+    {
+        var basePath = Area51 + "mun_area51_lv6_SW.png";
+        var original = Area51 + "mun_area51_lv6_blue_light_01_SW_4_14x84.png";
+        var recovered = Area51 + "mun_area51_lv6_blue_light_02_SE_4_34x120.png";
+        Png(basePath, 200, 283);
+        Png(original, 28, 168);
+        Png(recovered, 68, 240);
+        var layer = $"<image className='AnimatedBitmap' numFrames='4' frameWidth='34' frameHeight='120'><asset url='{Area51}mun_area51_lv6_blue_light_02_SW_4_34x120.png'/></image>";
+        var doc = Build($"<items><item name='mun_area51_5'>{SpecialGroup("SW", basePath, SpecialOverlay(original) + layer)}</item></items>");
+        Assert.Equal(new[] { original, recovered }, doc.Descendants("asset").Select(a => (string?)a.Attribute("url")).ToArray());
+    }
+
+    [Fact]
+    public void SpecialOverlays_LeaveUnknownLayersAndLowerLevelsUnchanged()
+    {
+        var basePath = Area51 + "mun_area51_lv6_SW.png";
+        Png(basePath, 200, 283);
+        var known = SpecialOverlay(Area51 + "mun_area51_lv6_blue_light_01_SW_4_14x84.png");
+        var unknown = SpecialOverlay(Area51 + "unknown.png");
+        var doc = Build($"<items><item name='mun_area51_5'>{SpecialGroup("SW", basePath, unknown)}</item><item name='mun_area51_4'>{SpecialGroup("SW", basePath, known)}</item></items>");
+        Assert.Equal(2, doc.Descendants("asset").Count());
+    }
+
+    [Fact]
+    public void SpecialOverlays_WithoutBaseDoNotHideMissingArt()
+    {
+        var layer = SpecialOverlay(WeddingRestaurant + "FX_Light_01_SW_2_16x16.png");
+        var doc = Build($"<items><item name='mun_wedding_reception_cosmo_2'>{SpecialGroup("SW", WeddingCosmo + "mun_wedding_cosmopolitan_SW.png", layer)}</item></items>");
+        Assert.Single(doc.Descendants("asset"));
+    }
 }

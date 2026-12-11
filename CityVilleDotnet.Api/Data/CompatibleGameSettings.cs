@@ -609,6 +609,52 @@ public static class CompatibleGameSettings
         }
     }
 
+
+    // The original archive contains the final Area 51 base and the cosmopolitan
+    // reception base, but not these explicitly identified animation atlases.
+    // Never suppress an entire missing building or an unrelated animation.
+    private static void RepairArea51AndWeddingOverlays(XDocument doc, HashSet<string> exact, ILogger logger)
+    {
+        const string area = "assets/area51/mun_area51/";
+        const string wedding = "assets/municipals/mun_wedding_cosmo/";
+        const string restaurant = "assets/businesses/bus_wedding_rehersal_restaurant_cosmo/";
+        const string traditional = "assets/businesses/bus_wedding_rehersal_restaurant_traditional/";
+        var areaNames = new[] { "mun_area51_lv6_51_number_{0}_2_12x20.png", "mun_area51_lv6_redlight_{0}_5_28x188.png",
+            "mun_area51_lv6_blue_light_01_{0}_4_14x84.png", "mun_area51_lv6_blue_light_02_{0}_4_34x120.png",
+            "mun_area51_lv6_blue_light_03_{0}_4_22x106.png", "mun_area51_lv6_top_light01_{0}_3_14x16.png",
+            "Alien_{0}_24_22x32.png", "scientist_{0}_24_26x34.png", "buttom_light_{0}_8_22x32.png" };
+        var weddingNames = new[] { restaurant + "eating_02_anim_{0}_40_34x38.png", restaurant + "waiter_anim_{0}_24_26x24.png",
+            traditional + "oldfashion_eating_01_{0}_30_36x40.png", traditional + "oldfashion_eating_02_anim_{0}_40_36x38.png",
+            wedding + "mun_wedding_cosmopolitan_top_{0}_anim_1_38_20.png", wedding + "guitar_paly_anim_{0}_37_26x34.png",
+            restaurant + "FX_Light_01_{0}_2_16x16.png", restaurant + "FX_Light_02_{0}_2_16x16.png" };
+        var angles = new[] { "SW", "SE" };
+        var areaPaths = angles.SelectMany(a => areaNames.Select(n => area + string.Format(CultureInfo.InvariantCulture, n, a))).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var weddingPaths = angles.SelectMany(a => weddingNames.Select(n => string.Format(CultureInfo.InvariantCulture, n, a))).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var item in doc.Descendants("items").Elements("item"))
+        {
+            var name = (string?)item.Attribute("name");
+            if (name is not ("mun_area51_5" or "mun_wedding_reception_cosmo_2")) continue;
+            var isArea = name == "mun_area51_5";
+            var allowed = isArea ? areaPaths : weddingPaths;
+            foreach (var group in item.Elements("image").Where(i => (string?)i.Attribute("name") == "static"))
+            {
+                var direction = (string?)group.Attribute("direction");
+                if (direction is not ("SW" or "SE")) continue;
+                var basePath = (isArea ? area + "mun_area51_lv6_" : wedding + "mun_wedding_cosmopolitan_") + direction + ".png";
+                if (!exact.Contains(basePath) || !group.Elements("image").Any(i =>
+                        i.Attribute("className") is null && string.Equals((string?)i.Attribute("url"), basePath, StringComparison.OrdinalIgnoreCase)))
+                    continue;
+                foreach (var layer in group.Elements("image").Where(i => (string?)i.Attribute("className") == "AnimatedBitmap").ToArray())
+                {
+                    var urls = layer.DescendantsAndSelf().Attributes("url").Select(a => a.Value).ToArray();
+                    if (urls.Length != 1 || exact.Contains(urls[0]) || !allowed.Contains(urls[0])) continue;
+                    layer.Remove();
+                    logger.LogInformation("Omitted missing optional overlay for {Item}: {Asset}", name, urls[0]);
+                }
+            }
+        }
+    }
+
     public static byte[] Build(string root, ILogger logger)
     {
         var doc = XDocument.Load(Path.Combine(root, "gameSettings.xml"), LoadOptions.PreserveWhitespace);
@@ -666,6 +712,7 @@ public static class CompatibleGameSettings
         }
         RepairEuroStadiumOverlays(doc, exact, logger);
         RepairGlassDanceClubOverlays(doc, exact, logger);
+        RepairArea51AndWeddingOverlays(doc, exact, logger);
         logger.LogInformation("Visual compatibility XML: repaired {Count} animation references ({Angles} alternate orientations)", changed, otherAngles);
         using var stream = new MemoryStream();
         doc.Save(stream, SaveOptions.DisableFormatting);

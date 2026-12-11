@@ -149,3 +149,8 @@ Auditoría del ZIP: 64 referencias de capas faltantes en dos variantes y dos ori
 ### CV-037 — integrado, 2026-12-11
 
 CI de candidatos confirmado: 969 .NET + 6 Node = 975/975 en cada repositorio, cero fallidas/omitidas y errores; 14 advertencias conocidas. [Privado](https://github.com/Aaakua/CVPRIV/actions/runs/48826301734) / [Público](https://github.com/Aaakua/CityVilleDotnet/actions/runs/48826342630). Integración fast-forward de commits aprobados; comprobación del cliente y CI de ramas finales pendientes. CV-036 ya aprobó CI posterior a integración en ambas ramas. Se mantiene la ausencia de animaciones como limitación documentada.
+
+
+### CV-038 — candidato, Área 51 y recepción cosmopolita
+
+ZIP/XML: 24 referencias de animación ausentes en Área 51 nivel 5, 28 en recepción cosmopolita, con base original presente en ambas orientaciones. Lista exacta de rutas, siete regresiones; sin alterar niveles inferiores ni otros objetos. CI y cliente real pendientes. Ver [auditoría](area51-wedding-overlays-audit.md).
