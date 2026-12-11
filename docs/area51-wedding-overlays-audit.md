@@ -1,3 +1,8 @@
 # CV-038 — Area 51 and cosmopolitan wedding reception
 
 Original 2012 ZIP and XML inspected 2026-12-11. `mun_area51_5` uses `mun_area51_lv6_SW/SE.png` (both present); each orientation references 12 absent animation layers, including repeated top lights, red/blue lights, numbers, scientist and alien. `mun_wedding_reception_cosmo_2` uses `mun_wedding_cosmopolitan_SW/SE.png` (both present); each orientation references 14 absent layers, including diners, waiter, guitar, top details and lights from three folders. Counts are references, not unique assets. The candidate uses explicit allowed path names, exact surviving base, known item ID, direction and AnimatedBitmap only, after ordinary atlas recovery. Original/recovered atlas retained; no original archive change, no economy or progression changes. Lower Area 51 levels and other wedding objects excluded; level 4 lacks both primary sprites and needs separate recovery. Seven regression cases; CI and actual-client validation pending. Missing animations are not reconstructed, only prevented from loading a false purple fallback.
+
+
+### CV-038 — integrado, 2026-12-11
+
+CI de candidatos confirmado: 976 .NET + 6 Node = 982/982 en cada repositorio, cero fallidas/omitidas, cero errores; 14 advertencias conocidas. [Privado](https://github.com/Aaakua/CVPRIV/actions/runs/48829187505) / [Público](https://github.com/Aaakua/CityVilleDotnet/actions/runs/48829232749). Integración fast-forward de commits aprobados. CI de ramas finales y render real pendientes. CV-037 aprobó CI de ambas ramas finales, incluidas sus actualizaciones documentales. No se reconstruyeron las animaciones perdidas.
