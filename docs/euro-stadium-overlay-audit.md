@@ -1,0 +1,3 @@
+# CV-036 — European stadium purple overlays
+
+2026-12-11. Original archive: euro_stadium base SW/SE and icon survive; 28 optional AnimatedBitmap atlases missing (17 SW, 11 SE), including TV, players, crowd and lights. No confetti reference identified. assets/default.png is 40x40 purple RGBA (184,61,186,127), served by fallback middleware for missing PNGs. Strong explanation, not yet a client trace. Candidate omits only known absent layers after ordinary atlas recovery and when original base survives. Preserve all existing/recovered art, geometry, flags, other items and mechanics. Six regression cases; CI and actual client verification pending. Missing flag 3D assets are a separate investigation. No original assets redistributed.

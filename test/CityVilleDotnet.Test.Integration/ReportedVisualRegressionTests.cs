@@ -178,4 +178,63 @@ public sealed class ReportedVisualRegressionTests : IDisposable
     }
 
     public void Dispose() => Directory.Delete(_root, true);
+
+    private const string Euro = "assets/stadiums/euro_stadium/mun_euro_stadium/";
+    private static string EuroGroup(string direction, string layers) =>
+        $"<image name='static' direction='{direction}' width='487' height='299'><image url='{Euro}mun_euro_stadium_{direction}.png' offsetX='-119' offsetY='-1'/>{layers}</image>";
+    private static string EuroLayer(string file) =>
+        $"<image className='AnimatedBitmap' numFrames='12' frameWidth='36' frameHeight='28' fps='6'><asset name='base' url='{Euro}{file}'/></image>";
+
+    [Theory]
+    [InlineData("SW")]
+    [InlineData("SE")]
+    public void EuroStadium_OmitsMissingOptionalLayersAndPreservesBase(string direction)
+    {
+        Png(Euro + $"mun_euro_stadium_{direction}.png", 487, 299);
+        var layer = EuroLayer($"FX_light_flash_01_{direction}_12_36x28.png");
+        var doc = Build($"<items><item name='euro_stadium'><sizeX>6</sizeX><cost>150000</cost>{EuroGroup(direction, layer)}</item></items>");
+        var item = doc.Descendants("item").Single();
+        var group = item.Element("image")!;
+        Assert.Single(group.Elements("image"));
+        Assert.Equal("487", (string?)group.Attribute("width"));
+        Assert.Equal("-119", (string?)group.Element("image")!.Attribute("offsetX"));
+        Assert.Equal("150000", item.Element("cost")!.Value);
+        Assert.Equal("6", item.Element("sizeX")!.Value);
+    }
+
+    [Fact]
+    public void EuroStadium_PreservesOriginalAnimation()
+    {
+        Png(Euro + "mun_euro_stadium_SW.png", 487, 299);
+        const string flash = "FX_light_flash_01_SW_12_36x28.png";
+        Png(Euro + flash, 144, 84);
+        var doc = Build($"<items><item name='euro_stadium'>{EuroGroup("SW", EuroLayer(flash))}</item></items>");
+        Assert.Equal(Euro + flash, (string?)doc.Descendants("asset").Single().Attribute("url"));
+    }
+
+    [Fact]
+    public void EuroStadium_DoesNotAlterOtherItemsOrUnknownLayers()
+    {
+        Png(Euro + "mun_euro_stadium_SW.png", 487, 299);
+        var known = EuroLayer("FX_light_flash_01_SW_12_36x28.png");
+        var unknown = EuroLayer("unknown.png");
+        var doc = Build($"<items><item name='euro_stadium'>{EuroGroup("SW", unknown)}</item><item name='other_stadium'>{EuroGroup("SW", known)}</item></items>");
+        Assert.Equal(2, doc.Descendants("asset").Count());
+    }
+
+    [Fact]
+    public void EuroStadium_WithoutBaseDoesNotHideMissingLayers()
+    {
+        var doc = Build($"<items><item name='euro_stadium'>{EuroGroup("SW", EuroLayer("FX_light_flash_01_SW_12_36x28.png"))}</item></items>");
+        Assert.Single(doc.Descendants("asset"));
+    }
+
+    [Fact]
+    public void EuroStadium_PreservesRecoveredAtlas()
+    {
+        Png(Euro + "mun_euro_stadium_SW.png", 487, 299);
+        Png(Euro + "FX_light_flash_01_SE_12_36x28.png", 144, 84);
+        var doc = Build($"<items><item name='euro_stadium'>{EuroGroup("SW", EuroLayer("FX_light_flash_01_SW_12_36x28.png"))}</item></items>");
+        Assert.Equal(Euro + "FX_light_flash_01_SE_12_36x28.png", (string?)doc.Descendants("asset").Single().Attribute("url"));
+    }
 }

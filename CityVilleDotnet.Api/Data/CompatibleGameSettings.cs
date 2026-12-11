@@ -547,6 +547,36 @@ public static class CompatibleGameSettings
         }
     }
 
+
+    // Omit only known missing optional overlays after ordinary atlas recovery.
+    // Keep original stadium artwork, geometry, flags, mechanics and other items.
+    private static void RepairEuroStadiumOverlays(XDocument doc, HashSet<string> exact, ILogger logger)
+    {
+        const string folder = "assets/stadiums/euro_stadium/mun_euro_stadium/";
+        foreach (var item in doc.Descendants("items").Elements("item").Where(i => (string?)i.Attribute("name") == "euro_stadium"))
+        foreach (var group in item.Elements("image").Where(i => (string?)i.Attribute("name") == "static"))
+        {
+            var direction = (string?)group.Attribute("direction");
+            if (direction is not ("SW" or "SE")) continue;
+            var basePath = folder + "mun_euro_stadium_" + direction + ".png";
+            if (!exact.Contains(basePath) || !group.Elements("image").Any(i =>
+                    i.Attribute("className") is null && string.Equals((string?)i.Attribute("url"), basePath, StringComparison.OrdinalIgnoreCase)))
+                continue;
+            foreach (var layer in group.Elements("image").Where(i => (string?)i.Attribute("className") == "AnimatedBitmap").ToArray())
+            {
+                var urls = layer.DescendantsAndSelf().Attributes("url").Select(a => a.Value).ToArray();
+                if (urls.Length != 1 || exact.Contains(urls[0]) ||
+                    !urls[0].StartsWith(folder, StringComparison.OrdinalIgnoreCase)) continue;
+                var name = urls[0][folder.Length..];
+                if (!Regex.IsMatch(name,
+                    @"^(?:TV_anim_(?:SW|SE)_50_40x48|player_anim_(?:SW|SE)_60_110x64|mun_euro_stadium_crowd_(?:SW|SE)_1_238x82|FX_light_(?:top|flash|spot)_0[1-6]_(?:SW|SE)_12_\d+x\d+)\.png$",
+                    RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)) continue;
+                layer.Remove();
+                logger.LogInformation("European stadium: omitted missing optional visual layer {Asset}", urls[0]);
+            }
+        }
+    }
+
     public static byte[] Build(string root, ILogger logger)
     {
         var doc = XDocument.Load(Path.Combine(root, "gameSettings.xml"), LoadOptions.PreserveWhitespace);
@@ -602,6 +632,7 @@ public static class CompatibleGameSettings
                 break;
             }
         }
+        RepairEuroStadiumOverlays(doc, exact, logger);
         logger.LogInformation("Visual compatibility XML: repaired {Count} animation references ({Angles} alternate orientations)", changed, otherAngles);
         using var stream = new MemoryStream();
         doc.Save(stream, SaveOptions.DisableFormatting);
