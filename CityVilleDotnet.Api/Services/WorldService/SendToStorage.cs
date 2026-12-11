@@ -1,6 +1,7 @@
 using CityVilleDotnet.Api.Common.Amf;
 using CityVilleDotnet.Api.Services.WorldService.Common;
 using CityVilleDotnet.Domain.Entities;
+using CityVilleDotnet.Common.Enums;
 using CityVilleDotnet.Domain.EnumExtensions;
 using CityVilleDotnet.Domain.Enums;
 using CityVilleDotnet.Persistence;
@@ -33,6 +34,12 @@ public class SendToStorage(CityVilleDbContext context) : AmfService<SendToStorag
 
         var storageRequest = request.Storage[0];
         var isStackable = obj.GetClassName().IsStackable();
+
+        // The legacy inventory key groups by name. A second stateful object would
+        // discard its snapshot. Retain it in the city until distinct-row/AMF support exists.
+        if (player.InventoryItems.Any(i => i.Name == obj.GetItemName() && i.StorageType == storageRequest.Key &&
+                (!isStackable || i.StoredObject is not null)))
+            return new CityVilleResponse().Error(GameErrorType.InvalidState);
 
         player.AddItem(obj.GetItemName(), 1, storageRequest.Key, isStackable ? null : obj);
 

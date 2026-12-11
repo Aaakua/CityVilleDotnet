@@ -164,3 +164,8 @@ CI de candidatos confirmado: 976 .NET + 6 Node = 982/982 en cada repositorio, ce
 ### CV-023 — segundo candidato, recuperación de apilables estáticos
 
 Confirmado en código: guardado apilable sin StoredObject, retirada descuenta sin crear objeto. Candidato limitado a decoración, carretera, acera y aparcamiento con clase XML inequívoca; no descuenta casos no reconstruibles ni duplica snapshots agrupados. Cinco regresiones; CI pendiente. **Retenido** hasta validar clases restantes y compatibilidad cliente/estado histórico. Ver [auditoría](storage-static-recovery-audit.md). CV-027 permanece abierto.
+
+
+### CV-023 — segunda iteración, 2026-12-11
+
+Primera iteración aprobada en ambos candidatos: 981 .NET + 6 Node = 987/987, cero fallos/omitidas/errores, 14 advertencias conocidas. [Privado](https://github.com/Aaakua/CVPRIV/actions/runs/48830641725) / [Público](https://github.com/Aaakua/CityVilleDotnet/actions/runs/48830683002). Segunda iteración experimental: reanexar snapshot único de residencia/negocio ordinario no vinculado en vez de Clone, conservar identidad SQL y entidades dependientes, asignar nuevo identificador local igual que antes; impedir agrupación destructiva al guardar un segundo objeto con estado bajo la misma clave. Tres nuevas regresiones SQL. **No integrar aun con CI verde:** bloqueo temporal de segundos objetos legítimos, clases especiales, identidad AMF, referencias de mundo y agrupación histórica requieren solución adicional; no migrar ni reparar datos por inferencia. Cliente real pendiente.

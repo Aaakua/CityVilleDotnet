@@ -1015,6 +1015,15 @@ public partial class WorldObject
         Direction = direction;
     }
 
+    // Reattach an existing unlinked inventory snapshot instead of cloning its
+    // incomplete subset of fields. Preserve SQL identity and all child entities.
+    public void RestoreInventoryPosition(int x, int y, int z, int direction, int id)
+    {
+        MoveTo(x, y, z, direction);
+        WorldFlatId = id;
+        TempId = -1;
+    }
+
     public WorldObject Clone(int x, int y, int z, int id)
     {
         return new WorldObject(ItemName, ClassName, ContractName, Deleted, TempId, State, Direction, ServerUtils.GetCurrentTime(), ServerUtils.GetCurrentTime(), x, y, z, id);

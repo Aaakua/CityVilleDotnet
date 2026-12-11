@@ -24,6 +24,7 @@ public class PlaceFromStorage(CityVilleDbContext context) : AmfService<PlaceFrom
             .ThenInclude(x => x.MechanicCounters)
             .Include(x => x.InventoryItems)
             .ThenInclude(x => x.StoredObject)
+            .ThenInclude(x => x!.FranchiseLocation)
             .FirstOrDefaultAsync(x => x.Id == playerId, cancellationToken);
 
         if (player is null) throw new Exception("Player not found");
@@ -50,8 +51,20 @@ public class PlaceFromStorage(CityVilleDbContext context) : AmfService<PlaceFrom
             if (item.Amount != 1)
                 return new CityVilleResponse().Error(GameErrorType.InvalidState);
 
-            newBuilding = item.StoredObject.Clone(request.Building.Position.X, request.Building.Position.Y, request.Building.Position.Z, world.GetAvailableBuildingId());
-            newBuilding.SetDirection(request.Building.Direction);
+            var snapshot = item.StoredObject;
+            // Reattachment is deliberately limited to unlinked ordinary buildings.
+            // Other legacy snapshots need a separate contract/identifier audit.
+            if (snapshot.ClassName is not (BuildingClassType.Business or BuildingClassType.Residence) ||
+                snapshot.Deleted || snapshot.StoredInId is not null ||
+                snapshot.ParentMacroObjectId is not null || snapshot.IsMacroObjectCandidate ||
+                snapshot.ItemOwner is not null || snapshot.FranchiseLocation is not null ||
+                snapshot.GetItemName() != item.Name ||
+                world.Objects.Any(o => o.Id == snapshot.Id))
+                return new CityVilleResponse().Error(GameErrorType.InvalidState);
+
+            newBuilding = snapshot;
+            newBuilding.RestoreInventoryPosition(request.Building.Position.X, request.Building.Position.Y,
+                request.Building.Position.Z, request.Building.Direction, world.GetAvailableBuildingId());
         }
         else
         {
@@ -81,11 +94,7 @@ public class PlaceFromStorage(CityVilleDbContext context) : AmfService<PlaceFrom
 
         if (inventoryItem is not null)
         {
-            if (inventoryItem.StoredObject is not null)
-            {
-                context.Remove(inventoryItem.StoredObject);
-            }
-
+            // The stored entity is now attached to the world. Delete only the inventory row.
             context.Remove(inventoryItem);
         }
 
