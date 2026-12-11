@@ -95,6 +95,9 @@ public class Quest
             if (reward.Goods is not null)
                 player.AddGoods(int.Parse(reward.Goods));
 
+            if (reward.PremiumGoods is not null)
+                player.AddPremiumGoods(int.Parse(reward.PremiumGoods));
+
             if (reward.Item is not null)
                 player.AddItem(reward.Item, reward.ItemCount);
 

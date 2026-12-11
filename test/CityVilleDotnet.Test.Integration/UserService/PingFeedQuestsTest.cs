@@ -20,6 +20,58 @@ public class PingFeedQuestsTest(DatabaseFixture fixture) : IntegrationTest(fixtu
     private const string QuestName = "qm_test_consume_items";
 
     [Fact]
+    public async Task PingFeedQuests_ElectricReward_PersistsOnceAcrossReconnect()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var user = Faker.Player();
+        var quest = Faker.Quest(name: "qf_electric_company", length: 1);
+        quest.Progress[0] = 1;
+        user.Quests.Add(quest);
+        var gold = user.Gold;
+        var premium = user.PremiumGoods;
+        await Context.AddAsync(user, ct);
+        await Context.SaveChangesAsync(ct);
+        Context.ChangeTracker.Clear();
+
+        for (var i = 0; i < 2; i++)
+        {
+            var response = await new PingFeedQuests(Context).HandlePacket([], user.Id, ct);
+            response["errorType"].Should().Be(0);
+            Context.ChangeTracker.Clear();
+            var saved = await Context.Set<Player>().Include(x => x.Quests)
+                .SingleAsync(x => x.Id == user.Id, ct);
+            saved.Gold.Should().Be(gold + 7000);
+            saved.PremiumGoods.Should().Be(premium + 600);
+            saved.Quests.Should().ContainSingle(q => q.Name == "qf_electric_company")
+                .Which.QuestType.Should().Be(QuestType.Completed);
+            saved.Quests.Should().ContainSingle(q => q.Name == "qf_electric_company2");
+            Context.ChangeTracker.Clear();
+        }
+    }
+
+    [Fact]
+    public async Task PingFeedQuests_ElectricAlreadyCompleted_DoesNotGrantRetroactiveReward()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var user = Faker.Player();
+        user.Quests.Add(Faker.Quest(name: "qf_electric_company", length: 1, questType: QuestType.Completed));
+        var gold = user.Gold;
+        var premium = user.PremiumGoods;
+        await Context.AddAsync(user, ct);
+        await Context.SaveChangesAsync(ct);
+        Context.ChangeTracker.Clear();
+
+        var response = await new PingFeedQuests(Context).HandlePacket([], user.Id, ct);
+        response["errorType"].Should().Be(0);
+        Context.ChangeTracker.Clear();
+        var saved = await Context.Set<Player>().Include(x => x.Quests).SingleAsync(x => x.Id == user.Id, ct);
+        saved.Gold.Should().Be(gold);
+        saved.PremiumGoods.Should().Be(premium);
+        saved.Quests.Should().ContainSingle(q => q.Name == "qf_electric_company")
+            .Which.QuestType.Should().Be(QuestType.Completed);
+    }
+
+    [Fact]
     public async Task PingFeedQuests_ConsumeItemsAtInit_SavesProgressAndDeletesItems()
     {
         var user = Faker.Player();

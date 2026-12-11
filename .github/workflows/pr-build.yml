@@ -17,6 +17,7 @@ on:
       - validation-2012-alien-ship
       - validation-2012-xml-version
       - validation-2012-water-villa
+      - validation-2012-electric-quest
   pull_request:
     branches:
       - main

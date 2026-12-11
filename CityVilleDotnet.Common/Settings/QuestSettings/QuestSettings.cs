@@ -166,6 +166,8 @@ public class QuestRewards
 
     [XmlAttribute("goods")] public string? Goods { get; set; }
 
+    [XmlAttribute("premium_goods")] public string? PremiumGoods { get; set; }
+
     [XmlAttribute("energy")] public string? Energy { get; set; }
 
     [XmlAttribute("itemUnlock")] public string? ItemUnlock { get; set; }

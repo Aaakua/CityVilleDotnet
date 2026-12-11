@@ -293,4 +293,14 @@
             <task action="incrementalPopulationCount" total="2500"/>
         </tasks>
     </quest>
+    <!-- Historical reward contract of the original electrical-company quest;
+         a minimal seenQuest fixture isolates completion and reward persistence. -->
+    <quest name="qf_electric_company" delay="1" visible="true" spawns_from="_manual">
+        <tasks><task action="seenQuest" type="qf_electric_company" total="1"/></tasks>
+        <resourceModifiers><questRewards premium_goods="600" gold="7000"/></resourceModifiers>
+        <sequels><sequel name="qf_electric_company2"/></sequels>
+    </quest>
+    <quest name="qf_electric_company2" delay="1" visible="true" spawns_from="qf_electric_company">
+        <tasks><task action="seenQuest" type="qf_electric_company2" total="1"/></tasks>
+    </quest>
 </quests>
