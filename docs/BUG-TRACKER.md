@@ -139,3 +139,8 @@ Validación CV-035: 956/956 .NET y 6/6 Node (962 pruebas en cada repositorio), 0
 ### CV-036 — integrado, 2026-12-11
 
 CI confirmado en ambos candidatos: 962 .NET + 6 Node = 968/968, cero fallidas/omitidas, cero errores y 14 advertencias conocidas. [Privado](https://github.com/Aaakua/CVPRIV/actions/runs/48825195795) / [Público](https://github.com/Aaakua/CityVilleDotnet/actions/runs/48825237445). Integración fast-forward de los mismos commits aprobados en legacy2012 y 2012. Verificación en el cliente real y ejecución posterior en ramas principales pendientes. No se modifica economía ni recursos originales.
+
+
+### CV-037 — candidato, discoteca de cristal Downtown
+
+Auditoría del ZIP: 64 referencias de capas faltantes en dos variantes y dos orientaciones, incluidas repeticiones; base original presente. Reparación selectiva después de recuperación de atlas, siete regresiones. CI y validación en cliente pendientes. Ver [auditoría](glass-dance-overlays-audit.md).

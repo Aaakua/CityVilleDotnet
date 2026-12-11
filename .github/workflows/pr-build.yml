@@ -21,6 +21,7 @@ on:
       - validation-2012-local-catalog
       - validation-2012-dark-mode
       - validation-2012-euro-stadium
+      - validation-2012-glass-dance-overlays
   pull_request:
     branches:
       - main

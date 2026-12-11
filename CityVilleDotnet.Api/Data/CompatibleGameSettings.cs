@@ -577,6 +577,38 @@ public static class CompatibleGameSettings
         }
     }
 
+
+    // The Downtown glass dance club has surviving base artwork, but the original
+    // animation atlas references can be absent. Restrict this to its two known IDs.
+    private static void RepairGlassDanceClubOverlays(XDocument doc, HashSet<string> exact, ILogger logger)
+    {
+        const string folder = "assets/downtown/businesses/bus_glass_dance_club/";
+        foreach (var item in doc.Descendants("items").Elements("item").Where(i =>
+                     (string?)i.Attribute("name") is "bus_glass_dance_club" or "bus_glass_dance_club_2"))
+        foreach (var group in item.Elements("image").Where(i => (string?)i.Attribute("name") == "static"))
+        {
+            var direction = (string?)group.Attribute("direction");
+            if (direction is not ("SW" or "SE")) continue;
+            var basePath = folder + "bus_glass_dance_club_" + direction + ".png";
+            if (!exact.Contains(basePath) || !group.Elements("image").Any(i =>
+                    i.Attribute("className") is null && string.Equals((string?)i.Attribute("url"), basePath, StringComparison.OrdinalIgnoreCase)))
+                continue;
+            foreach (var layer in group.Elements("image").Where(i => (string?)i.Attribute("className") == "AnimatedBitmap").ToArray())
+            {
+                var urls = layer.DescendantsAndSelf().Attributes("url").Select(a => a.Value).ToArray();
+                if (urls.Length != 1 || exact.Contains(urls[0]) ||
+                    !urls[0].StartsWith(folder, StringComparison.OrdinalIgnoreCase)) continue;
+                var name = urls[0][folder.Length..];
+                // The misspelling "galss" belongs to the original XML.
+                if (!Regex.IsMatch(name,
+                    @"^(?:bus_galss_dance_club_anim_light_0[1-4]_(?:SW|SE)_16_\d+x\d+|bus_glass_dance_club_anim_grid_0[1-8]_(?:SW|SE)_60_\d+x\d+|bus_dance_club_DJ_anim_(?:SW|SE)_60_34x56|bus_dance_club_crowd_dance_anim_(?:SW|SE)_60_54x72|corp_bus_dance_club_dance_02_anim_(?:SW|SE)_60_22x48)\.png$",
+                    RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)) continue;
+                layer.Remove();
+                logger.LogInformation("Glass dance club: omitted missing optional visual layer {Asset}", urls[0]);
+            }
+        }
+    }
+
     public static byte[] Build(string root, ILogger logger)
     {
         var doc = XDocument.Load(Path.Combine(root, "gameSettings.xml"), LoadOptions.PreserveWhitespace);
@@ -633,6 +665,7 @@ public static class CompatibleGameSettings
             }
         }
         RepairEuroStadiumOverlays(doc, exact, logger);
+        RepairGlassDanceClubOverlays(doc, exact, logger);
         logger.LogInformation("Visual compatibility XML: repaired {Count} animation references ({Angles} alternate orientations)", changed, otherAngles);
         using var stream = new MemoryStream();
         doc.Save(stream, SaveOptions.DisableFormatting);

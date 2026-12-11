@@ -237,4 +237,57 @@ public sealed class ReportedVisualRegressionTests : IDisposable
         var doc = Build($"<items><item name='euro_stadium'>{EuroGroup("SW", EuroLayer("FX_light_flash_01_SW_12_36x28.png"))}</item></items>");
         Assert.Equal(Euro + "FX_light_flash_01_SE_12_36x28.png", (string?)doc.Descendants("asset").Single().Attribute("url"));
     }
+
+    private const string DanceClub = "assets/downtown/businesses/bus_glass_dance_club/";
+    private static string DanceGroup(string direction, string layers) =>
+        $"<image name='static' direction='{direction}' width='206' height='152'><image url='{DanceClub}bus_glass_dance_club_{direction}.png' offsetX='-12'/>{layers}</image>";
+    private static string DanceLayer(string file) =>
+        $"<image className='AnimatedBitmap' numFrames='16' frameWidth='22' frameHeight='30'><asset name='base' url='{DanceClub}{file}'/></image>";
+
+    [Theory]
+    [InlineData("bus_glass_dance_club", "SW")]
+    [InlineData("bus_glass_dance_club", "SE")]
+    [InlineData("bus_glass_dance_club_2", "SW")]
+    [InlineData("bus_glass_dance_club_2", "SE")]
+    public void GlassDanceClub_RemovesOnlyKnownMissingOverlays(string id, string direction)
+    {
+        Png(DanceClub + $"bus_glass_dance_club_{direction}.png", 206, 152);
+        var light = DanceLayer($"bus_galss_dance_club_anim_light_01_{direction}_16_22x30.png");
+        var grid = DanceLayer($"bus_glass_dance_club_anim_grid_01_{direction}_60_20x10.png");
+        var dj = DanceLayer($"bus_dance_club_DJ_anim_{direction}_60_34x56.png");
+        var doc = Build($"<items><item name='{id}'><cost>700</cost>{DanceGroup(direction, light + light + grid + dj)}</item></items>");
+        var item = doc.Descendants("item").Single();
+        Assert.Single(item.Element("image")!.Elements("image"));
+        Assert.Equal("-12", (string?)item.Element("image")!.Element("image")!.Attribute("offsetX"));
+        Assert.Equal("700", item.Element("cost")!.Value);
+    }
+
+    [Fact]
+    public void GlassDanceClub_PreservesExistingAndRecoveredAtlases()
+    {
+        Png(DanceClub + "bus_glass_dance_club_SW.png", 206, 152);
+        const string original = "bus_galss_dance_club_anim_light_01_SW_16_22x30.png";
+        const string recovered = "bus_galss_dance_club_anim_light_02_SE_16_22x30.png";
+        Png(DanceClub + original, 88, 120);
+        Png(DanceClub + recovered, 88, 120);
+        var doc = Build($"<items><item name='bus_glass_dance_club'>{DanceGroup("SW", DanceLayer(original) + DanceLayer("bus_galss_dance_club_anim_light_02_SW_16_22x30.png"))}</item></items>");
+        var urls = doc.Descendants("asset").Select(a => (string?)a.Attribute("url")).ToArray();
+        Assert.Equal(new[] { DanceClub + original, DanceClub + recovered }, urls);
+    }
+
+    [Fact]
+    public void GlassDanceClub_DoesNotTouchUnknownLayersOrOtherObjects()
+    {
+        Png(DanceClub + "bus_glass_dance_club_SW.png", 206, 152);
+        var known = DanceLayer("bus_galss_dance_club_anim_light_01_SW_16_22x30.png");
+        var doc = Build($"<items><item name='bus_glass_dance_club'>{DanceGroup("SW", DanceLayer("unknown.png"))}</item><item name='other_club'>{DanceGroup("SW", known)}</item></items>");
+        Assert.Equal(2, doc.Descendants("asset").Count());
+    }
+
+    [Fact]
+    public void GlassDanceClub_WithoutOriginalBaseRetainsLayers()
+    {
+        var doc = Build($"<items><item name='bus_glass_dance_club'>{DanceGroup("SW", DanceLayer("bus_galss_dance_club_anim_light_01_SW_16_22x30.png"))}</item></items>");
+        Assert.Single(doc.Descendants("asset"));
+    }
 }
