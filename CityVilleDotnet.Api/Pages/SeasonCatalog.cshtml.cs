@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Globalization;
 using System.Xml.Linq;
+using CityVilleDotnet.Api.Middleware;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 
@@ -10,19 +11,19 @@ namespace CityVilleDotnet.Api.Pages;
 [Authorize]
 public sealed class SeasonCatalogModel(IWebHostEnvironment environment) : PageModel
 {
-    public sealed record Entry(string Id, string Name, string Label, string? Source, string? Detail);
+    public sealed record Entry(string Id, string Name, string Label, bool Documented, string? Detail, string? ImagePath);
     private static readonly ConcurrentDictionary<string, Lazy<Entry[]>> Cache = new(StringComparer.Ordinal);
-    private const string NewYearSource = "https://fans-cityville-vip.blogspot.com/2011/12/";
-    private static readonly Dictionary<string, (string Month, string Source)> Documented = new(StringComparer.Ordinal)
+    private const string NewYearDetail = "Colección de Año Nuevo 2012, documentada en diciembre de 2011. El mes de publicación no acredita el día exacto de lanzamiento.";
+    private static readonly Dictionary<string, (string Month, string Detail)> Documented = new(StringComparer.Ordinal)
     {
-        ["res_NYE2012_house01"] = ("dic 2011", NewYearSource),
-        ["res_NYE2012_house02"] = ("dic 2011", NewYearSource),
-        ["res_NYE2012_house05"] = ("dic 2011", NewYearSource),
-        ["bus_NYE2012_high_end_clothing_shop"] = ("dic 2011", NewYearSource),
-        ["mun_NYE2012_snowboard_course"] = ("dic 2011", NewYearSource),
-        ["deco_NYE2012_party_people"] = ("dic 2011", NewYearSource),
-        ["deco_NYE2012_couple_kissing"] = ("dic 2011", NewYearSource),
-        ["deco_mjballoon"] = ("nov 2011", "https://zynga-blog.blogspot.com/2011/11/guide-to-mjs-immortal-tour.html?m=0")
+        ["res_NYE2012_house01"] = ("dic 2011", NewYearDetail),
+        ["res_NYE2012_house02"] = ("dic 2011", NewYearDetail),
+        ["res_NYE2012_house05"] = ("dic 2011", NewYearDetail),
+        ["bus_NYE2012_high_end_clothing_shop"] = ("dic 2011", NewYearDetail),
+        ["mun_NYE2012_snowboard_course"] = ("dic 2011", NewYearDetail),
+        ["deco_NYE2012_party_people"] = ("dic 2011", NewYearDetail),
+        ["deco_NYE2012_couple_kissing"] = ("dic 2011", NewYearDetail),
+        ["deco_mjballoon"] = ("nov 2011", "Evento de la gira Michael Jackson: The Immortal World Tour, documentado en noviembre de 2011.")
     };
     private static readonly string[] Months = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
     public IReadOnlyList<Entry> Rows { get; private set; } = [];
@@ -81,6 +82,37 @@ public sealed class SeasonCatalogModel(IWebHostEnvironment environment) : PageMo
             return null;
         }
 
+        // Only use original local images from this item's XML or its declared parent.
+        // Resolve the actual case on Linux and reject traversal, external URLs and symlinks.
+        string? FindImage(XElement item)
+        {
+            var visited = new HashSet<XElement>();
+            while (visited.Add(item))
+            {
+                foreach (var group in item.Elements("image")
+                    .Where(g => (string?)g.Attribute("name") is "icon" or "initial")
+                    .OrderBy(g => (string?)g.Attribute("name") == "icon" ? 0 : 1))
+                {
+                    foreach (var url in group.DescendantsAndSelf().Attributes("url").Select(a => a.Value))
+                    {
+                        var path = url.StartsWith("/assets/", StringComparison.Ordinal) ? url : "/" + url;
+                        if (!path.StartsWith("/assets/", StringComparison.Ordinal) ||
+                            path.Contains('%') || path.Contains('?') || path.Contains('#') ||
+                            Path.GetExtension(path).ToLowerInvariant() is not (".png" or ".jpg" or ".jpeg" or ".gif"))
+                            continue;
+                        var file = FallbackAssetMiddleware.FindCaseInsensitiveAsset(root, path);
+                        if (file is null) continue;
+                        var relative = Path.GetRelativePath(root, file).Replace('\\', '/');
+                        return "/" + string.Join("/", relative.Split('/').Select(Uri.EscapeDataString));
+                    }
+                }
+                var parent = (string?)item.Attribute("derivesFrom");
+                if (parent is null || !items.TryGetValue(parent, out var next)) break;
+                item = next;
+            }
+            return null;
+        }
+
         static DateOnly? ParseDate(string? value)
         {
             var token = value?.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
@@ -93,7 +125,7 @@ public sealed class SeasonCatalogModel(IWebHostEnvironment environment) : PageMo
             var name = names.GetValueOrDefault(id, id);
             if (Documented.TryGetValue(id, out var known))
             {
-                entries.Add(new Entry(id, name, "Objeto de colección · " + known.Month, known.Source, "Colección documentada en una publicación de la época."));
+                entries.Add(new Entry(id, name, "Objeto de colección · " + known.Month, true, known.Detail, FindImage(item)));
                 continue;
             }
             if (!string.Equals(Read(item, "buyable", true), "true", StringComparison.OrdinalIgnoreCase)) continue;
@@ -102,14 +134,14 @@ public sealed class SeasonCatalogModel(IWebHostEnvironment environment) : PageMo
             if (end is null) continue;
             // Repeated September 2011 default and long-dated expiry are not release evidence.
             if (start is not null && end < start)
-                entries.Add(new Entry(id, name, "Objeto con fecha por revisar", null, "El XML contiene una fecha final anterior al inicio."));
+                entries.Add(new Entry(id, name, "Objeto con fecha por revisar", false, "El XML contiene una fecha final anterior al inicio.", FindImage(item)));
             else if (start is not null && start.Value != new DateOnly(2011, 9, 14) &&
                      start.Value.Year is >= 2010 and <= 2013 && end.Value.Year <= 2014 &&
                      end.Value.DayNumber - start.Value.DayNumber <= 366)
-                entries.Add(new Entry(id, name, $"Objeto de temporada · {Months[start.Value.Month - 1]} {start.Value.Year} (inicio XML)", null, "Fecha técnica, no lanzamiento histórico confirmado."));
+                entries.Add(new Entry(id, name, $"Objeto de temporada · {Months[start.Value.Month - 1]} {start.Value.Year} (inicio XML)", false, "Fecha técnica, no lanzamiento histórico confirmado.", FindImage(item)));
             else if (end.Value.Year <= 2014)
-                entries.Add(new Entry(id, name, "Objeto de temporada · fecha por verificar", null, "No existe evidencia fiable del mes original."));
+                entries.Add(new Entry(id, name, "Objeto de temporada · fecha por verificar", false, "No existe evidencia fiable del mes original.", FindImage(item)));
         }
-        return entries.OrderByDescending(x => x.Source is not null).ThenBy(x => x.Name, StringComparer.OrdinalIgnoreCase).ToArray();
+        return entries.OrderByDescending(x => x.Documented).ThenBy(x => x.Name, StringComparer.OrdinalIgnoreCase).ToArray();
     }
 }

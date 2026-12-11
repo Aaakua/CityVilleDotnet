@@ -1,0 +1,46 @@
+@using System.Reflection
+@using CityVilleDotnet.Api.Common.Identity
+@using Microsoft.AspNetCore.Authorization
+@inject IAuthorizationService AuthorizationService
+@{
+    var isAdmin = (await AuthorizationService.AuthorizeAsync(User, AdminPolicy.Name)).Succeeded;
+}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self'; script-src 'none'; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'" />
+    <title>Colecciones históricas · CityVille.NET</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/lib/bootstrap-icons/bootstrap-icons.min.css" />
+    <link rel="stylesheet" href="~/css/classic-portal.css" asp-append-version="true" />
+</head>
+<body class="cv-portal d-flex flex-column min-vh-100">
+    <nav class="navbar cv-navbar sticky-top bg-white">
+        <div class="container d-flex flex-wrap gap-2">
+            <a class="cv-brand d-flex align-items-center text-decoration-none py-2" asp-page="/Game">
+                <span class="cv-brand-mark" aria-hidden="true"><i class="bi bi-buildings-fill"></i></span>
+                <span class="cv-brand-word">CityVille<span>.NET</span></span>
+            </a>
+            <div class="nav flex-wrap">
+                <a class="nav-link" asp-page="/Game">Jugar</a>
+                <a class="nav-link" asp-page="/Friends/List">Amigos</a>
+                <a class="nav-link fw-bold" asp-page="/SeasonCatalog" aria-current="page">Colecciones</a>
+                <a class="nav-link" asp-page="/Profile">Perfil</a>
+                @if (isAdmin)
+                {
+                    <a class="nav-link text-danger" asp-page="/Admin/Index">Administración</a>
+                }
+                <a class="nav-link" asp-page="/Account/Logout">Salir</a>
+            </div>
+        </div>
+    </nav>
+    <main class="container py-4 flex-grow-1">
+        @RenderBody()
+    </main>
+    <footer class="text-center text-muted small py-3">
+        CityVilleDotnet · @(Assembly.GetEntryAssembly()?.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "dev")
+    </footer>
+</body>
+</html>

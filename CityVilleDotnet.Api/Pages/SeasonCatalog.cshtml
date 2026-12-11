@@ -1,16 +1,16 @@
 @page
 @model CityVilleDotnet.Api.Pages.SeasonCatalogModel
 @{
-    Layout = "Shared/_GameLayout";
+    Layout = "Shared/_CatalogLayout";
     ViewData["Title"] = "Colecciones históricas";
 }
 <section class="card border-0 shadow-sm mb-4" id="season-catalog">
     <div class="card-body">
-        <h1 class="h3 font-weight-bold text-info">Colecciones históricas</h1>
-        <p class="text-muted">Archivo de referencia de CityVille. Las fechas documentadas y los inicios registrados en el XML se distinguen; no se modifica la disponibilidad de los objetos en el juego.</p>
-        <form method="get" class="form-inline mb-3">
-            <label for="season-search" class="sr-only">Buscar objeto</label>
-            <input id="season-search" name="q" value="@Model.Search" class="form-control mr-2 mb-2" maxlength="100" placeholder="Nombre, ID o mes" />
+        <h1 class="h3 fw-bold text-info">Colecciones históricas</h1>
+        <p class="text-muted">Archivo histórico local de CityVille. Las imágenes proceden de los recursos originales disponibles. Las fechas documentadas y los inicios registrados en el XML se distinguen; no se modifica la disponibilidad de los objetos en el juego.</p>
+        <form method="get" class="d-flex flex-wrap align-items-center gap-2 mb-3">
+            <label for="season-search" class="visually-hidden">Buscar objeto</label>
+            <input id="season-search" name="q" value="@Model.Search" class="form-control w-auto me-2 mb-2" maxlength="100" placeholder="Nombre, ID o mes" />
             <button class="btn btn-primary mb-2" type="submit">Buscar</button>
         </form>
         <p class="text-muted small">@Model.Total resultados · Página @Model.CurrentPage de @Model.PageCount</p>
@@ -19,14 +19,21 @@
             {
                 <div class="col-md-6 col-lg-4 mb-3">
                     <article class="border rounded p-3 h-100 bg-white">
-                        <h2 class="h6 font-weight-bold text-dark mb-1">@item.Name</h2>
+                        <div class="d-flex justify-content-center align-items-center bg-light rounded mb-3" style="height:112px">
+                            @if (item.ImagePath is not null)
+                            {
+                                <img src="@Url.Content("~" + item.ImagePath)" alt="@item.Name" width="100" height="100" loading="lazy" style="object-fit:contain" />
+                            }
+                            else
+                            {
+                                <span class="text-muted small">Imagen original no disponible</span>
+                            }
+                        </div>
+                        <h2 class="h6 fw-bold text-dark mb-1">@item.Name</h2>
                         <div class="small text-muted text-break mb-2">@item.Id</div>
-                        <div class="font-weight-bold text-info">@item.Label</div>
+                        <div class="fw-bold text-info">@item.Label</div>
                         <p class="small text-muted mt-2 mb-1">@item.Detail</p>
-                        @if (item.Source is not null)
-                        {
-                            <a class="small" href="@item.Source" target="_blank" rel="noopener noreferrer">Referencia histórica</a>
-                        }
+
                     </article>
                 </div>
             }
@@ -34,7 +41,7 @@
         <nav aria-label="Páginas del catálogo">
             @if (Model.CurrentPage > 1)
             {
-                <a class="btn btn-outline-primary mr-2" asp-page="/SeasonCatalog" asp-route-q="@Model.Search" asp-route-p="@(Model.CurrentPage-1)">Anterior</a>
+                <a class="btn btn-outline-primary me-2" asp-page="/SeasonCatalog" asp-route-q="@Model.Search" asp-route-p="@(Model.CurrentPage-1)">Anterior</a>
             }
             @if (Model.CurrentPage < Model.PageCount)
             {
