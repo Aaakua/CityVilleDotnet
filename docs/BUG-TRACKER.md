@@ -64,3 +64,8 @@ I found two unbounded metadata traversals: upgrade chains and item derivation. I
 ### validation-2012-classic-batch-06 — partial candidate
 
 I hardened the conversion of queued AMF timestamps against integer overflow while preserving the original 60-second queue window. Ten regression cases cover null, negative, zero, future, stale, boundary and overflowing timestamps. This is a shared timer safeguard, not a verified fix for the park office's repeated collection. I used AI assistance. The candidate also includes the previously CI-approved batch 05 cycle checks; stable Classic remains unchanged.
+
+
+### validation-2012-classic-batch-06 — validation update
+
+CI caught two xUnit theory argument type mismatches: Int32 literals could not bind to nullable Int64. I corrected both literals to Int64 and retained the failed run as evidence. No stable promotion; rerun required.
