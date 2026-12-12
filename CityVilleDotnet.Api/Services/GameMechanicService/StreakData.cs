@@ -27,6 +27,9 @@ internal sealed class StreakData(CityVilleDbContext context) : AmfService<Streak
 
         var obj = world.GetBuildingByClientId(request.ObjectId);
 
+        if (obj.Deleted || obj.StoredInId is not null)
+            return new CityVilleResponse().Error(GameErrorType.InvalidState);
+
         var gameItem = GameSettingsManager.Instance.GetItem(obj.ItemName) ?? throw new Exception($"Can't find game item for {obj.ItemName}");
 
         if (gameItem.Mechanics is null)
