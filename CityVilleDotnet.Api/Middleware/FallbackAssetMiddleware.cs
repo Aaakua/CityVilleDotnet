@@ -55,6 +55,16 @@ public class FallbackAssetMiddleware(
                     return;
                 }
 
+                // A RAD module contains executable dialog behavior, not merely artwork.
+                // Never substitute an unrelated default SWF for a missing dialog.
+                if (extension == ".swf" && requestPath.StartsWith("/assets/rad/", StringComparison.OrdinalIgnoreCase))
+                {
+                    context.Response.Headers["X-CityVille-Asset"] = "missing-rad-module";
+                    context.Response.Headers.CacheControl = "no-store";
+                    logger.LogWarning("Missing original interactive RAD module: {Path}", logPath);
+                    return;
+                }
+
                 if (await TryRecoverOriginalMapIconAsync(context, requestPath)) return;
 
                 var fallbackFile = GetConfiguredFallback(requestPath, logPath);
