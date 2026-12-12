@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {localPng,atlasGrid,frameRect,previewFit,pngDimensions,staticMapSprite,staticMapRect,originalPngResponse,atlasPlaybackFrame,overlapsViewport,pointBounds,selectSpriteDemand} from '../../CityVilleDotnet.Api/wwwroot/native/sprite-preview.mjs';
+import {localPng,atlasGrid,frameRect,previewFit,pngDimensions,staticMapSprite,staticMapRect,originalPngResponse,atlasPlaybackFrame,overlapsViewport,pointBounds,selectSpriteDemand,animatedMapSprite,mapSpriteFrame} from '../../CityVilleDotnet.Api/wwwroot/native/sprite-preview.mjs';
 test('local PNG path policy',()=>{assert.equal(localPng('assets/house/SW.PNG'),true);for(const p of ['https://x/a.png','assets/../a.png','assets/%2e%2e/a.png','assets/a.png?x=1','assets//a.png','assets/a\\b.png','assets/a.jpg'])assert.equal(localPng(p),false);});
 test('atlas uses exact cell divisibility and declared capacity',()=>{const layer={frameWidth:'10',frameHeight:'20',numFrames:'5'};assert.deepEqual(atlasGrid(30,40,layer),{fw:10,fh:20,count:5,columns:3});assert.equal(atlasGrid(31,40,layer),null);assert.equal(atlasGrid(30,40,{...layer,numFrames:'7'}),null);assert.equal(atlasGrid(30,40,{...layer,frameWidth:'0'}),null);});
 test('frame coordinate range',()=>{const grid={fw:10,fh:20,count:5,columns:3};assert.deepEqual(frameRect(grid,4),{x:10,y:20,width:10,height:20});assert.equal(frameRect(grid,5),null);assert.equal(frameRect(grid,-1),null);});
@@ -107,4 +107,30 @@ test('sprite demand changes with camera instead of permanently reserving first l
 test('sprite demand deterministic for equal distance and rejects unsafe paths',()=>{
  assert.deepEqual(selectSpriteDemand([{path:'assets/b.png',distance:1},{path:'assets/a.png',distance:1},{path:'assets/../x.png',distance:0},{path:'assets/c.png',distance:NaN}],48),['assets/a.png','assets/b.png']);
  assert.deepEqual(selectSpriteDemand([],0),[]);
+});
+
+const atlasObject={className:'RainbowDecoration',state:'static',direction:0};
+const atlasLayer={className:'AnimatedBitmap',assets:['assets/whale/animation_SW.png'],frameWidth:'68',frameHeight:'48',numFrames:'30'};
+const atlasGroup={name:'static',direction:'SW',layers:[atlasLayer]};
+test('map atlas accepts a single declared animated decoration layer',()=>{
+ const plan=animatedMapSprite(atlasObject,{groups:[atlasGroup]});
+ assert.deepEqual(plan,{path:atlasLayer.assets[0],atlas:{frameWidth:'68',frameHeight:'48',numFrames:'30'}});
+ assert.equal(animatedMapSprite({...atlasObject,direction:1},{groups:[atlasGroup]}),null);
+ assert.ok(animatedMapSprite({...atlasObject,direction:1},{groups:[{...atlasGroup,direction:'ALL'}]}));
+});
+test('map atlas rejects multi-layer, construction, ambiguous and unrelated metadata',()=>{
+ for(const patch of [{constructionState:0},{targetBuildingName:'x'},{className:'Business'},{state:'open'}])assert.equal(animatedMapSprite({...atlasObject,...patch},{groups:[atlasGroup]}),null);
+ assert.equal(animatedMapSprite(atlasObject,{groups:[atlasGroup,atlasGroup]}),null);
+ assert.equal(animatedMapSprite(atlasObject,{groups:[{...atlasGroup,layers:[atlasLayer,atlasLayer]}]}),null);
+});
+test('map atlas rejects malformed and excessive frame metadata',()=>{
+ for(const patch of [{numFrames:'257'},{frameWidth:'0'},{frameHeight:'2049'},{numFrames:'6.5'},{assets:['assets/whale/icon.png']},{assets:['assets/../a.png']}])assert.equal(animatedMapSprite(atlasObject,{groups:[{...atlasGroup,layers:[{...atlasLayer,...patch}]}]}),null);
+});
+test('map frames crop to one cell and wrap at the provisional clock',()=>{
+ const plan=animatedMapSprite(atlasObject,{groups:[atlasGroup]}),bitmap={width:408,height:240};
+ assert.deepEqual(mapSpriteFrame(plan,bitmap,0),{x:0,y:0,width:68,height:48});
+ assert.deepEqual(mapSpriteFrame(plan,bitmap,1000),{x:0,y:48,width:68,height:48});
+ assert.deepEqual(mapSpriteFrame(plan,bitmap,5000),{x:0,y:0,width:68,height:48});
+ assert.equal(mapSpriteFrame(plan,{width:409,height:240},0),null);
+ assert.deepEqual(mapSpriteFrame({path:'assets/a.png'},bitmap,0),{x:0,y:0,width:408,height:240});
 });
