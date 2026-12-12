@@ -66,3 +66,16 @@ export function originalPngResponse(contentType,provenance){
     return typeof contentType==='string'&&contentType.split(';')[0].trim().toLowerCase()==='image/png'&&
         (provenance==null||provenance==='case-recovered');
 }
+
+
+// Diagnostic playback: row-major order and selectable FPS are provisional.
+// Neither the original Flash clock nor its timeline is inferred from the atlas.
+export function atlasPlaybackFrame(start,elapsedMs,fps,count){
+    if(!Number.isSafeInteger(count)||count<1||count>4096||
+        !Number.isSafeInteger(start)||start<0||start>=count||
+        !Number.isFinite(elapsedMs)||elapsedMs<0||
+        ![6,12,24].includes(fps))return null;
+    const period=count*1000/fps;
+    const step=Math.floor((elapsedMs%period)*fps/1000+1e-9);
+    return (start+step)%count;
+}
