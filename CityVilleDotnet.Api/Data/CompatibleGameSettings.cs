@@ -743,6 +743,50 @@ public static class CompatibleGameSettings
         }
     }
 
+    // Both halves of the original upgraded bridge art are absent from the archive.
+    // Use a matched lower-level visual pair, never mix one recovered upgraded rail
+    // with a differently sized standard rail, and leave gameplay metadata untouched.
+    private static void RepairBridgeVisualPairs(XDocument doc, HashSet<string> exact, ILogger logger)
+    {
+        foreach (var items in doc.Descendants("items"))
+        {
+            var night = items.Parent?.Name.LocalName == "theme";
+            if (!night && items.Parent != doc.Root) continue;
+            var folder = night ? "assets/environment/night/roads/bridge/" : "assets/road/bridge/";
+            XElement? Group(string name, string angle) =>
+                items.Elements("item").SingleOrDefault(i => (string?)i.Attribute("name") == name)?
+                    .Elements("image").SingleOrDefault(g => (string?)g.Attribute("name") == "static" &&
+                        (string?)g.Attribute("direction") == angle);
+            bool Matches(XElement? group, params string[] urls) =>
+                group is not null && group.Attributes().All(a => a.Name.LocalName is "name" or "direction" or "width" or "height") &&
+                group.Elements().Count() == urls.Length && group.Elements().All(e =>
+                    e.Name.LocalName == "image" && !e.HasElements && e.Attributes().All(a => a.Name.LocalName is "url" or "offsetX" or "offsetY")) &&
+                group.Elements().Select(e => (string?)e.Attribute("url")).SequenceEqual(urls, StringComparer.OrdinalIgnoreCase);
+            var deck = folder + "standard/deco_bridge02_SW.png";
+            var back = folder + "standard/deco_bridge01_rail_back_SW.png";
+            var front = folder + "standard/deco_bridge01_rail_front_SW.png";
+            if (!exact.Contains(deck) || !exact.Contains(back) || !exact.Contains(front)) continue;
+            foreach (var angle in new[] { "SW", "SE", "NE", "NW" })
+            {
+                var donorBack = Group("bridge_right", angle);
+                var donorFront = Group("bridge_right_rail", angle);
+                if (!Matches(donorBack, deck, back) || !Matches(donorFront, front)) continue;
+                for (var level = 2; level <= 4; level++)
+                {
+                    var missingBack = folder + $"deco_bridge_upgrade_0{level}/deco_bridge0{level}_rail_back_SW.png";
+                    var missingFront = folder + $"deco_bridge_upgrade_0{level}/deco_bridge0{level}_rail_front_SW.png";
+                    if (exact.Contains(missingBack) || exact.Contains(missingFront)) continue;
+                    var targetBack = Group($"bridge_right_{level}", angle);
+                    var targetFront = Group($"bridge_right_rail_{level}", angle);
+                    if (!Matches(targetBack, deck, missingBack) || !Matches(targetFront, missingFront)) continue;
+                    targetBack!.ReplaceWith(new XElement(donorBack!));
+                    targetFront!.ReplaceWith(new XElement(donorFront!));
+                    logger.LogInformation("Bridge level {Level}: standard visual pair for {Angle}; saved level unchanged", level, angle);
+                }
+            }
+        }
+    }
+
     public static byte[] Build(string root, ILogger logger)
     {
         var doc = XDocument.Load(Path.Combine(root, "gameSettings.xml"), LoadOptions.PreserveWhitespace);
@@ -803,6 +847,7 @@ public static class CompatibleGameSettings
         RepairArea51AndWeddingOverlays(doc, exact, logger);
         RepairCinemaMuseumParkOverlays(doc, exact, logger);
         RepairSkiOverlays(doc, exact, logger);
+        RepairBridgeVisualPairs(doc, exact, logger);
         logger.LogInformation("Visual compatibility XML: repaired {Count} animation references ({Angles} alternate orientations)", changed, otherAngles);
         using var stream = new MemoryStream();
         doc.Save(stream, SaveOptions.DisableFormatting);

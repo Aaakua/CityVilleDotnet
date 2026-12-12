@@ -26,6 +26,7 @@ on:
       - validation-2012-cinema-museum-park
       - validation-2012-portal-backup-safety
       - validation-2012-ski-overlays
+      - validation-2012-bridge-visuals
   pull_request:
     branches:
       - main

@@ -174,3 +174,8 @@ Candidato separado de la base normal CV-040. CI de base 990/990 en ambos reposit
 ### CV-042 — pistas de esquí (2026-12-12)
 
 Auditoría del ZIP original: deco_ski_slope y mun_ski_slope tienen 7 referencias AnimatedBitmap ausentes por orientación cada uno (28 referencias, 4 rutas únicas). bus_advancedskihill tiene 6 por orientación (12 rutas). Las bases originales exactas de los tres objetos sobreviven en SW y SE. Omitir solo esas rutas explícitas si siguen ausentes después de la recuperación ordinaria de atlas y si la base exacta está presente. No modificar XML fuente, economía, jugabilidad ni SWF. Ocho pruebas nuevas, esperado 998 total. Candidato no integrado, render real pendiente. CV-041 aprobado por CI e integrado; validación Compose real pendiente.
+
+
+### CV-043 — barandillas de puentes 2–4 (2026-12-12)
+
+Auditoría directa del ZIP: 6 rutas de barandillas diurnas y 6 nocturnas de los niveles 2–4 ausentes; los tres recursos de nivel1 (tablero, frente, fondo) existen en ambos temas. Los grupos tienen offsets y alturas distintos: no sustituir únicamente URL ni usar andamios. Candidato de compatibilidad visual: reemplazar los dos grupos estáticos emparejados por los originales del nivel1 del mismo tema y orientación únicamente si ambas barandillas de mejora faltan, el donante completo existe y las estructuras/rutas coinciden. No tocar una pareja parcialmente recuperada, otros temas, IDs, attached_deco, nivel, inventario o mecánica. 9 regresiones, esperado 1007 total. Iconos 104 faltantes de niveles3/4 quedan pendientes; existen iconos75 originales. No se afirma recuperación de arte perdido. CV-042 CI posterior confirmado 998/998 en ambos repositorios. Candidato separado, pendiente CI y render real.
