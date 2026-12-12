@@ -61,7 +61,17 @@ internal sealed class Harvest(CityVilleDbContext context, ILogger<Harvest> logge
 
         var isFranchiseHarvest = obj.IsFranchiseSupplied();
 
-        if (!isFranchiseHarvest && !obj.CanHarvest())
+        if (obj.Deleted || (!isFranchiseHarvest && !obj.CanHarvest()))
+            return new CityVilleResponse().Error(GameErrorType.InvalidState);
+
+        // A queued harvest from before the current timed cycle must not collect
+        // that cycle. Compare the original seconds, not the clamped timestamp:
+        // the clamp could make an old replay look newer. Business/franchise
+        // supplies use different readiness rules and are intentionally excluded.
+        if (!isFranchiseHarvest && !className.IsBusiness() &&
+            obj.State is WorldObjectState.Planted or WorldObjectState.Grown &&
+            obj.PlantTime is { } planted && request.ClientEnqueueTime is > 0 &&
+            request.ClientEnqueueTime.Value <= Math.Floor(planted / 1000d))
             return new CityVilleResponse().Error(GameErrorType.InvalidState);
 
         if (!isFranchiseHarvest && !obj.IsTaxiReady && gameItem.EnergyCost?.Harvest is not null)
