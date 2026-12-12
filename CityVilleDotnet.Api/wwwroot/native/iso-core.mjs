@@ -121,3 +121,17 @@ export function constructionProgress(object){
         return {target:object.targetBuildingName,valid:false};
     return {target:object.targetBuildingName,valid:true,completed,required,atGate:completed===required};
 }
+
+
+// Diagnostic only: do not infer live supply readiness without mechanic durations.
+export function infrastructureStatus(object){
+    if(!object)return null;
+    const relevant=String(object.className).toLowerCase()==='powerstation'||object.activationTime!=null||
+        object.inactiveTime!=null||Boolean(object.streakLength)||Boolean(object.energyModifier);
+    if(!relevant)return null;
+    const {streakLength,energyModifier,activationTime,inactiveTime}=object;
+    const valid=Number.isSafeInteger(streakLength)&&Number.isSafeInteger(energyModifier)&&energyModifier>=0&&
+        [activationTime,inactiveTime].every(v=>v==null||(Number.isSafeInteger(v)&&v>=0))&&
+        !(activationTime!=null&&inactiveTime!=null);
+    return valid?{valid:true,streakLength,energyModifier,recordedState:activationTime!=null?'active':inactiveTime!=null?'inactive':'unknown'}:{valid:false};
+}
