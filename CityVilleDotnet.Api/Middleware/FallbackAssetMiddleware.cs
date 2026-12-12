@@ -444,6 +444,15 @@ public class FallbackAssetMiddleware(
         ["/assets/honeymoonSailboat/mun_marriage_bureau/mun_marriage_bureau_icon104.png"] = "/assets/honeymoonSailboat/mun_marriage_bureau/mun_marriage_bureau_icon75.png",
         ["/assets/honeymoonSailboat/bus_honeymoon_house/bus_honeymoon_house_icon104.png"] = "/assets/honeymoonSailboat/bus_honeymoon_house/bus_honeymoon_house_icon75.png",
         ["/assets/municipals/mun_fish_hatchery/mun_fish_hatchery_lv3_104.png"] = "/assets/municipals/mun_fish_hatchery/mun_fish_hatchery_lv3_icon.png",
+        ["/assets/neighborhoods/neig_neighborhood22/neig_neighborhood22_lv4_104.png"] = "/assets/neighborhoods/neig_neighborhood22/neig_neighborhood22_lv4_icon.png",
+        ["/assets/area51/mun_area51/mun_area51_lv1_104.png"] = "/assets/area51/mun_area51/mun_area51_lv1_icon.png",
+        ["/assets/area51/mun_area51/mun_area51_lv2_104.png"] = "/assets/area51/mun_area51/mun_area51_lv2_icon.png",
+        ["/assets/area51/mun_area51/mun_area51_lv3_104.png"] = "/assets/area51/mun_area51/mun_area51_lv3_icon.png",
+        ["/assets/area51/mun_area51/mun_area51_lv4_104.png"] = "/assets/area51/mun_area51/mun_area51_lv4_icon.png",
+        ["/assets/area51/mun_area51/mun_area51_lv6_104.png"] = "/assets/area51/mun_area51/mun_area51_lv6_icon.png",
+        ["/assets/wonders/the_louvre/won_museum_104.png"] = "/assets/wonders/the_louvre/won_museum_icon.png",
+        ["/assets/wonders/sydney_opera/won_operahouse_SW_104.png"] = "/assets/wonders/sydney_opera/won_operahouse_SW_icon.png",
+        ["/assets/municipals/mun_gumdrop_factory/mun_gumdrop_factory_104.png"] = "/assets/municipals/mun_gumdrop_factory/mun_gumdrop_factory_icon.png",
     };
 
     private async Task<bool> TryRecoverUiIconAsync(HttpContext context, string requestPath)
