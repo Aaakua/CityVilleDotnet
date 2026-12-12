@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {localPng,atlasGrid,frameRect,previewFit,pngDimensions,staticMapSprite,staticMapRect,originalPngResponse,atlasPlaybackFrame,overlapsViewport,pointBounds} from '../../CityVilleDotnet.Api/wwwroot/native/sprite-preview.mjs';
+import {localPng,atlasGrid,frameRect,previewFit,pngDimensions,staticMapSprite,staticMapRect,originalPngResponse,atlasPlaybackFrame,overlapsViewport,pointBounds,selectSpriteDemand} from '../../CityVilleDotnet.Api/wwwroot/native/sprite-preview.mjs';
 test('local PNG path policy',()=>{assert.equal(localPng('assets/house/SW.PNG'),true);for(const p of ['https://x/a.png','assets/../a.png','assets/%2e%2e/a.png','assets/a.png?x=1','assets//a.png','assets/a\\b.png','assets/a.jpg'])assert.equal(localPng(p),false);});
 test('atlas uses exact cell divisibility and declared capacity',()=>{const layer={frameWidth:'10',frameHeight:'20',numFrames:'5'};assert.deepEqual(atlasGrid(30,40,layer),{fw:10,fh:20,count:5,columns:3});assert.equal(atlasGrid(31,40,layer),null);assert.equal(atlasGrid(30,40,{...layer,numFrames:'7'}),null);assert.equal(atlasGrid(30,40,{...layer,frameWidth:'0'}),null);});
 test('frame coordinate range',()=>{const grid={fw:10,fh:20,count:5,columns:3};assert.deepEqual(frameRect(grid,4),{x:10,y:20,width:10,height:20});assert.equal(frameRect(grid,5),null);assert.equal(frameRect(grid,-1),null);});
@@ -93,4 +93,18 @@ test('bounds reject invalid geometry and support negative projected coordinates'
  assert.equal(pointBounds([]),null);assert.equal(pointBounds([{x:NaN,y:0}]),null);
  assert.equal(overlapsViewport({x:0,y:0,width:-1,height:1},100,100),false);
  assert.equal(overlapsViewport({x:0,y:0,width:1,height:1},0,100),false);
+});
+
+test('sprite demand deduplicates paths and favors nearest visible object',()=>{
+ const a='assets/a.png',b='assets/b.png',c='assets/c.png';
+ assert.deepEqual(selectSpriteDemand([{path:a,distance:30},{path:b,distance:8},{path:a,distance:2},{path:c,distance:10}],2),[a,b]);
+});
+test('sprite demand changes with camera instead of permanently reserving first loaded paths',()=>{
+ const a='assets/a.png',b='assets/b.png',c='assets/c.png';
+ assert.deepEqual(selectSpriteDemand([{path:a,distance:2},{path:b,distance:4}],1),[a]);
+ assert.deepEqual(selectSpriteDemand([{path:c,distance:1},{path:b,distance:10}],1),[c]);
+});
+test('sprite demand deterministic for equal distance and rejects unsafe paths',()=>{
+ assert.deepEqual(selectSpriteDemand([{path:'assets/b.png',distance:1},{path:'assets/a.png',distance:1},{path:'assets/../x.png',distance:0},{path:'assets/c.png',distance:NaN}],48),['assets/a.png','assets/b.png']);
+ assert.deepEqual(selectSpriteDemand([],0),[]);
 });
