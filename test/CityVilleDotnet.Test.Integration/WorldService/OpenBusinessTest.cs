@@ -89,4 +89,28 @@ public class OpenBusinessTest(DatabaseFixture fixture) : IntegrationTest(fixture
         Assert.Equal(100,stored.Goods);
         Assert.Equal(state,stored.GetWorld().GetBuildingById(business.WorldFlatId)!.State);
     }
+
+    [Fact]
+    public void VisitsRejectNegativeWithoutChangingState()
+    {
+        var business=Faker.WorldObject(itemName:"test_bus_goods",className:BuildingClassType.Business,state:WorldObjectState.Open);
+        var before=business.Visits;
+        Assert.False(business.UpdateVisits(-1));
+        Assert.Equal(before,business.Visits);
+        Assert.Equal(WorldObjectState.Open,business.State);
+    }
+
+    [Fact]
+    public void VisitsRejectOverflowAgainstExistingCustomerCount()
+    {
+        var business=Faker.WorldObject(itemName:"test_bus_goods",className:BuildingClassType.Business,state:WorldObjectState.Open);
+        Assert.True(business.UpdateVisits(1));
+        var before=business.Visits;
+        Assert.False(business.UpdateVisits(int.MaxValue));
+        Assert.Equal(before,business.Visits);
+        Assert.Equal(WorldObjectState.Open,business.State);
+        Assert.True(business.UpdateVisits(14));
+        Assert.Equal(15,business.Visits);
+        Assert.Equal(WorldObjectState.ClosedHarvestable,business.State);
+    }
 }
