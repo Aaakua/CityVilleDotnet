@@ -1262,6 +1262,26 @@
             </randomModifiers>
             <gates/>
         </item>
+    
+        <!-- Synthetic whale rescue contract fixture, not shipped game metadata. -->
+        <item name="deco_whale_rescue_mama_1" type="rainbowDecoration" className="RainbowDecoration">
+            <sizeX>2</sizeX><sizeY>2</sizeY>
+            <gates><gate name="build" type="multigate"><key name="material_whalerescue_spyglass" amount="12" viral="feed" removeAllOnComplete="true"/></gate></gates>
+            <upgrade item="deco_whale_rescue_mama_2" cashcost="50"/>
+        </item>
+        <item name="deco_whale_rescue_mama_2" type="rainbowDecoration" className="RainbowDecoration">
+            <sizeX>2</sizeX><sizeY>2</sizeY><gates/>
+        </item>
+        <item name="deco_whale_rescue_mama_7" type="rainbowDecoration" className="RainbowDecoration">
+            <sizeX>2</sizeX><sizeY>2</sizeY>
+            <gates><gate name="build" type="multigate"><key name="Theme_Whale_Rescue_Baby" amount="4"/></gate></gates>
+            <upgrade item="deco_whale_rescue_mama_8" cashcost="50"/>
+        </item>
+        <item name="deco_whale_rescue_mama_8" type="rainbowDecoration" className="RainbowDecoration">
+            <sizeX>2</sizeX><sizeY>2</sizeY><gates/>
+        </item>
+        <item name="deco_whale_rescue_baby" type="decoration"><sizeX>1</sizeX><sizeY>1</sizeY><gates/></item>
+        <item name="material_whalerescue_spyglass" type="quest_item"><gates/></item>
     </items>
 
     <validators>
