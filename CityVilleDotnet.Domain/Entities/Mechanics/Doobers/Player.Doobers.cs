@@ -10,7 +10,7 @@ namespace CityVilleDotnet.Domain.Entities;
 public partial class Player
 {
     // From Player::processRandomModifiers → processRandomModifiersWithTable → processRandomModifiersFromConfig
-    public List<int> CollectDoobersRewards(string itemName, string modifierGroupName = "default", double coinMultiplier = 1, bool construction = false, double premiumGoodsMultiplier = 1, string? modifiersName = null, double goodsMultiplier = 1)
+    public List<int> CollectDoobersRewards(string itemName, string modifierGroupName = "default", double coinMultiplier = 1, bool construction = false, double premiumGoodsMultiplier = 1, string? modifiersName = null, double goodsMultiplier = 1, bool energyActionPack = true)
     {
         var gameItem = GameSettingsManager.Instance.GetItem(itemName);
         if (gameItem is null) return [];
@@ -28,7 +28,7 @@ public partial class Player
         var modifiers = new List<RandomModifier>(selectedModifiers);
 
         // From Player::processRandomModifiersWithTable with (defaultenergyactionpack)
-        var packModifiers = GameSettingsManager.Instance.GetRandomModifierPackModifiers("defaultenergyactionpack");
+        var packModifiers = energyActionPack ? GameSettingsManager.Instance.GetRandomModifierPackModifiers("defaultenergyactionpack") : null;
 
         if (packModifiers is not null && packModifiers.Count > 0)
             modifiers.AddRange(packModifiers);
