@@ -10,9 +10,9 @@ export function unproject(x,y,z=0) {
 export function depthOrder(objects) {
     return [...objects].sort((a,b)=>(a.x+a.y)-(b.x+b.y)||a.z-b.z||a.id-b.id);
 }
-export function clampZoom(value) {return Math.max(0.35,Math.min(2.5,value));}
+export function clampZoom(value, minimum=.01) {return Math.max(minimum,Math.min(2.5,value));}
 export function zoomAt(view, factor, x,y) {
-    const zoom=clampZoom(view.zoom*factor), ratio=zoom/view.zoom;
+    const zoom=clampZoom(view.zoom*factor,Math.min(.01,view.zoom)), ratio=zoom/view.zoom;
     return {zoom,x:x-(x-view.x)*ratio,y:y-(y-view.y)*ratio};
 }
 export function hitDiamond(px,py,x,y,zoom) {
@@ -43,12 +43,24 @@ export function hitFootprint(o,view,px,py){
 // Bounds are based on the current schematic projection, not original sprite bounds.
 export function fitCity(points,width,height,padding=32){
     if(!points.length||width<=0||height<=0)return {x:width/2,y:height/2,zoom:.65};
-    const minX=Math.min(...points.map(p=>p.x)),maxX=Math.max(...points.map(p=>p.x));
-    const minY=Math.min(...points.map(p=>p.y)),maxY=Math.max(...points.map(p=>p.y));
-    const zoom=clampZoom(Math.min(.95,Math.max(1,width-2*padding)/Math.max(1,maxX-minX),Math.max(1,height-2*padding)/Math.max(1,maxY-minY)));
+    let minX=Infinity,maxX=-Infinity,minY=Infinity,maxY=-Infinity;
+    for(const p of points){minX=Math.min(minX,p.x);maxX=Math.max(maxX,p.x);minY=Math.min(minY,p.y);maxY=Math.max(maxY,p.y);}
+    const pad=Math.max(0,Math.min(padding,(width-1)/2,(height-1)/2));
+    // Fitting must not impose a minimum zoom: distant infrastructure can exceed the viewport.
+    const zoom=Math.min(.95,Math.max(1,width-2*pad)/Math.max(1,maxX-minX),Math.max(1,height-2*pad)/Math.max(1,maxY-minY));
     return {x:width/2-(minX+maxX)*zoom/2,y:height/2-(minY+maxY)*zoom/2,zoom};
 }
 export function cityBounds(city){
     return [...city.rects.flatMap(r=>[project(r.x,r.y),project(r.x+r.width,r.y),project(r.x+r.width,r.y+r.height),project(r.x,r.y+r.height)]),
         ...city.objects.flatMap(o=>footprintCorners(o)??[project(o.x,o.y,o.z)])];
+}
+
+// Focus purchased/map rectangles independently from distant infrastructure.
+export function focusBounds(city){
+    const rects=city.rects.filter(r=>r.width>0&&r.height>0);
+    return rects.length?cityBounds({rects,objects:[]}):cityBounds(city);
+}
+// Preserve the world point under the viewport center across a resize.
+export function resizeView(view,oldWidth,oldHeight,width,height){
+    return {...view,x:view.x+(width-oldWidth)/2,y:view.y+(height-oldHeight)/2};
 }
