@@ -24,6 +24,7 @@ on:
       - validation-2012-glass-dance-overlays
       - validation-2012-area51-wedding-overlays
       - validation-2012-storage-static-recovery
+      - validation-2012-lab-probe-diagnostics
   pull_request:
     branches:
       - main

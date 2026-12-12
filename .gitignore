@@ -15,3 +15,8 @@ pictures/
 /private-assets/
 /*.zip
 /.env
+
+/backups/
+*.bak
+*.mdf
+*.ldf
