@@ -45,3 +45,8 @@ I added a read-only PowerShell health check for the existing classic containers 
 ### Classic batch 01 — read-only diagnostics hardening
 
 I grouped five operational improvements: (1) explicit no-redirect HTTP client, (2) only the local Account/Login redirect counts as a valid Game response, (3) validate CSS/JS MIME to reject HTML fallback pages, (4) check the generated compatible XML response, and (5) verify six essential original resource files inside the running API container. The Windows self-test covers these conditions and stopped services. This batch changes no gameplay, data, assets or runtime server code. I use AI-assisted implementation and require local Docker validation; a green CI is not proof of saved-game integrity. Batches target five to ten related changes per environment, with one CI gate before integration.
+
+
+### Classic batch 02 — CV-045 missing 104px portraits
+
+I audited the original archive and XML and found nine missing portrait paths across five item families (neighborhood 22 level 4, Area 51 visual levels 1/2/3/4/6, Louvre, Sydney Opera House, gumdrop factory). Their exact same-item and same-level 75×75 icons survive. I use explicit mappings, preserve original responses, exclude map art and resize to 104px with no-store provenance. Eleven regression cases. No gameplay, prices or level changes. I used AI assistance for analysis and implementation; actual appearance remains to be checked. Bridges remain in Lab. Expected 1009 tests plus Windows self-test.

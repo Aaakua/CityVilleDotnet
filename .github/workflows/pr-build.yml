@@ -28,6 +28,7 @@ on:
       - validation-2012-ski-overlays
       - validation-2012-classic-health
       - validation-2012-classic-batch-01
+      - validation-2012-classic-batch-02
   pull_request:
     branches:
       - main

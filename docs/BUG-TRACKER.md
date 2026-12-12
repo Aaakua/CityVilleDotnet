@@ -54,3 +54,8 @@ I distinguish automated CI, integration, real-client validation and complete acc
 Latest public CI: [Classic 998](https://github.com/Aaakua/CityVilleDotnet/actions/runs/49000837938), [Lab bridge candidate 1033](https://github.com/Aaakua/CityVilleDotnet/actions/runs/49003073404), [HTML5 phase 0 1031](https://github.com/Aaakua/CityVilleDotnet/actions/runs/49002975412). Windows PowerShell diagnostics passed on Lab and native branches. Known 14 compilation warnings, no failed/skipped tests in those runs. I need real-client validation for new sensitive changes before promotion.
 
 [Full earlier engineering record](https://github.com/Aaakua/CityVilleDotnet/blob/1f8af04a7e103082fc631a0f971f96ec248e22d6/docs/BUG-TRACKER.md) (historical Spanish notes, preserved in Git; not the current status).
+
+
+### Classic batch 02 — CV-045 missing 104px portraits
+
+I audited the original archive and XML and found nine missing portrait paths across five item families (neighborhood 22 level 4, Area 51 visual levels 1/2/3/4/6, Louvre, Sydney Opera House, gumdrop factory). Their exact same-item and same-level 75×75 icons survive. I use explicit mappings, preserve original responses, exclude map art and resize to 104px with no-store provenance. Eleven regression cases. No gameplay, prices or level changes. I used AI assistance for analysis and implementation; actual appearance remains to be checked. Bridges remain in Lab. Expected 1009 tests plus Windows self-test.
