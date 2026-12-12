@@ -76,3 +76,8 @@ I responded to a real local screenshot where the city was clipped by distant inf
 ## Remaster batch 04 — opt-in static PNG map overlay (candidate)
 
 I added an optional original PNG overlay, disabled by default, for simple roads, sidewalks, residences, businesses and decorations. Ten implementation increments: class/state eligibility; direct effective-item metadata; ordinary rotation matching; unambiguous single-layer selection; exclusion of atlas/portrait paths; original PNG provenance and MIME checks; bounded streamed download and dimensions; deduplicated cache with three concurrent loads and a decoded pixel budget; approximate aspect-preserving bottom-center placement; reset/cancel/dispose lifecycle with schematic fallback. Six new Node regression cases cover the pure selection, placement and provenance rules. SW/SE and anchoring are provisional, not established Flash parity. Browser runtime and actual available sprite coverage still require local verification. I used AI-assisted implementation; no saved data, economy or gameplay writes.
+
+
+## Remaster batch 05 — atlas inspector playback (candidate)
+
+I added ten inspector increments: a bounded elapsed-time clock; loop from the selected frame; play/pause; manual seek; a visible frame counter; selectable 6/12/24 FPS; pause in hidden tabs or collapsed details; single active bitmap ownership with cleanup on selection and page exit; a 4096-frame playback ceiling; and streamed PNG download limits with strict original-response MIME/provenance. Five Node regression cases cover the clock and its bounds. Frame order and preview FPS are provisional, not verified Flash timing or map animation. I used AI assistance. Real-browser validation is deferred; full CI required. No gameplay or saved data writes.
