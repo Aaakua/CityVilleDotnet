@@ -1,5 +1,5 @@
 import {localPng,atlasGrid,frameRect,previewFit,pngDimensions,staticMapSprite,staticMapRect,originalPngResponse,atlasPlaybackFrame,overlapsViewport,pointBounds,selectSpriteDemand,animatedMapSprite,mapSpriteFrame} from './sprite-preview.mjs';
-import {project,depthOrder,zoomAt,hitDiamond,validateSnapshot,TILE_WIDTH,TILE_HEIGHT,footprintCorners,hitFootprint,fitCity,cityBounds,focusBounds,resizeView} from './iso-core.mjs';
+import {project,depthOrder,zoomAt,hitDiamond,validateSnapshot,TILE_WIDTH,TILE_HEIGHT,footprintCorners,hitFootprint,fitCity,cityBounds,focusBounds,resizeView,dragResult,pickObject} from './iso-core.mjs';
 const canvas=document.querySelector('#city'), ctx=canvas.getContext('2d');
 const status=document.querySelector('#status'), selection=document.querySelector('#selection');
 let visualItems=new Map(), previewSequence=0, atlasPlayer=null;
@@ -255,9 +255,26 @@ function inspectVisuals(object){
 }
 const pos=e=>{const r=canvas.getBoundingClientRect();return {x:e.clientX-r.left,y:e.clientY-r.top};};
 canvas.addEventListener('pointerdown',e=>{if(drag||e.button!==0)return;const p=pos(e);drag={id:e.pointerId,start:p,view:{...view},moved:false};canvas.setPointerCapture(e.pointerId);});
-canvas.addEventListener('pointermove',e=>{if(!drag||drag.id!==e.pointerId)return;const p=pos(e),dx=p.x-drag.start.x,dy=p.y-drag.start.y;if(Math.hypot(dx,dy)>4)drag.moved=true;if(drag.moved){view={...drag.view,x:drag.view.x+dx,y:drag.view.y+dy};scheduleDraw();}});
-canvas.addEventListener('pointerup',e=>{if(!drag||drag.id!==e.pointerId)return;const p=pos(e);if(!drag.moved){const obj=[...objects].reverse().find(o=>{const q=point(o.x,o.y,o.z);return hitFootprint(o,view,p.x,p.y)??hitDiamond(p.x,p.y,q.x,q.y,view.zoom);});selected=obj?.id??null;selection.textContent=obj?obj.itemName+' · '+obj.state+' · ('+obj.x+', '+obj.y+', '+obj.z+') · Dirección '+obj.direction:'Sin objeto seleccionado';inspectVisuals(obj);}drag=null;scheduleDraw();});
-canvas.addEventListener('pointercancel',()=>{drag=null;});
+canvas.addEventListener('pointermove',e=>{
+    if(!drag||drag.id!==e.pointerId)return;
+    const result=dragResult(drag,pos(e));drag.moved=result.moved;
+    if(result.moved){view=result.view;scheduleDraw();}
+});
+canvas.addEventListener('pointerup',e=>{
+    if(!drag||drag.id!==e.pointerId)return;
+    const p=pos(e),result=dragResult(drag,p);drag=null;
+    if(result.moved)view=result.view;
+    else{
+        const obj=pickObject(objects,view,p.x,p.y);
+        selected=obj?.id??null;
+        selection.textContent=obj?obj.itemName+' · '+obj.state+' · ('+obj.x+', '+obj.y+', '+obj.z+') · Dirección '+obj.direction:'Sin objeto seleccionado';
+        inspectVisuals(obj);
+    }
+    scheduleDraw();
+});
+function cancelDrag(e){if(drag?.id===e.pointerId)drag=null;}
+canvas.addEventListener('pointercancel',cancelDrag);
+canvas.addEventListener('lostpointercapture',cancelDrag);
 canvas.addEventListener('wheel',e=>{e.preventDefault();const p=pos(e);view=zoomAt(view,e.deltaY<0?1.1:1/1.1,p.x,p.y);scheduleDraw();},{passive:false});
 canvas.addEventListener('keydown',e=>{const shifts={ArrowLeft:[24,0],ArrowRight:[-24,0],ArrowUp:[0,24],ArrowDown:[0,-24]};if(shifts[e.key]){e.preventDefault();view.x+=shifts[e.key][0];view.y+=shifts[e.key][1];scheduleDraw();}});
 document.querySelector('#plus').onclick=()=>{view=zoomAt(view,1.2,width/2,height/2);scheduleDraw();};
@@ -270,5 +287,6 @@ document.querySelector('#static-sprites').onchange=e=>{
 };
 document.querySelector('#animated-sprites').onchange=e=>{animateSprites=e.target.checked;rebuildSpritePlans();syncAnimationClock();scheduleDraw();};
 document.addEventListener('visibilitychange',()=>{if(document.hidden)atlasPlayer?.pause();syncAnimationClock();});
-window.addEventListener('pagehide',()=>{spriteEnabled=false;syncAnimationClock();resetSprites();++previewSequence;previewController?.abort();clearAtlasPlayer();});
+window.addEventListener('pagehide',()=>{spriteEnabled=false;syncAnimationClock();resetSprites();++requestId;snapshotController?.abort();++previewSequence;previewController?.abort();clearAtlasPlayer();drag=null;});
+window.addEventListener('pageshow',e=>{if(!e.persisted)return;spriteEnabled=document.querySelector('#static-sprites').checked;animateSprites=document.querySelector('#animated-sprites').checked;rebuildSpritePlans();syncAnimationClock();if(!city)void load();else scheduleDraw();});
 resize();load();
