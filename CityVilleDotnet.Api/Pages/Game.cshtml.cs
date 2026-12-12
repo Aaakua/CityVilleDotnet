@@ -39,8 +39,13 @@ public class GameModel(UserManager<ApplicationUser> userManager, CityVilleDbCont
     public string AssetLocale => System.IO.File.Exists(Path.Combine(environment.WebRootPath, "lang", $"locale_{GameLocale}.swf"))
         ? GameLocale : "en_US";
 
-    // Never load executable emulator code from a third-party CDN at play time.
-    public string Swf2EsModule => Url.Content("~/emulators/swf2es/dist/swf2es.js");
+    // Explicit, per-request contingency only. Never choose a remote engine just
+    // because an installed file is missing. Game assets and APIs remain local.
+    public bool UseEngineCdn => Request.Query["engine"] == "cdn";
+    public const string Swf2EsCdn = "https://unpkg.com/swf2es@0.1.51";
+    public const string RuffleCdn = "https://unpkg.com/@ruffle-rs/ruffle@0.7.1/ruffle.js";
+    public string Swf2EsModule => UseEngineCdn ? Swf2EsCdn : Url.Content("~/emulators/swf2es/dist/swf2es.js");
+    public string RuffleModule => UseEngineCdn ? RuffleCdn : Url.Content("~/ruffle/ruffle.js?v=3");
     public bool HasLocalSwf2Es => System.IO.File.Exists(Path.Combine(environment.WebRootPath, "emulators", "swf2es", "dist", "swf2es.js"));
 
     public bool UseSwf2Es => Request.Query.TryGetValue("player", out var player)
