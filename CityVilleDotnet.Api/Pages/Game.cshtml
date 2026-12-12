@@ -52,6 +52,8 @@
 	{
 		<script type="module">
 			const moduleUrl = @Json.Serialize(Model.Swf2EsModule);
+            try {
+            if (!@Json.Serialize(Model.HasLocalSwf2Es)) throw new Error('Local SWF2ES module missing');
             const { configure, replaceFlash } = await import(moduleUrl);
             // The archived SWFs may name retired Facebook/Zynga/CDN URLs.
             // The host never sends gameplay requests, cookies or payloads to those origins.
@@ -113,6 +115,11 @@
                     capPlayerRate(movie.player, fpsLimit);
                 }
             }
+            } catch (error) {
+                console.error("CityVille local emulator initialization failed", error);
+                const notice = document.getElementById("cvLocalEngineError");
+                if (notice) notice.hidden = false;
+            }
 		</script>
 	}
 	else
@@ -165,6 +172,9 @@
     <div id="cvSocialBody" style="max-height:50vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere" aria-live="polite"></div>
     <div id="cvSocialActions" class="d-flex flex-wrap mt-3"></div>
 </dialog>
+<div id="cvLocalEngineError" class="alert alert-warning" role="alert" hidden>
+    No se pudo iniciar el motor local SWF2ES. Comprueba los archivos de instalación o prueba el <a href="?player=ruffle">motor local Ruffle</a> si está instalado. No se descargará un motor externo.
+</div>
 <div id="cvGame" class="mx-auto">
 	<div id="flashOuterContainer">
 		<div id="flashContent">
