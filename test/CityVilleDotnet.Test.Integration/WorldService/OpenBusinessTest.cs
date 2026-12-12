@@ -66,4 +66,27 @@ public class OpenBusinessTest(DatabaseFixture fixture) : IntegrationTest(fixture
 
         (await act.Should().ThrowAsync<DomainException>()).Which.Reason.Should().Be(GameErrorType.NotEnoughMoney);
     }
+
+    [Theory]
+    [InlineData(WorldObjectState.Open)]
+    [InlineData(WorldObjectState.ClosedHarvestable)]
+    public async Task OpenBusiness_StaleRequestDoesNotDebitGoods(WorldObjectState state)
+    {
+        var business=Faker.WorldObject(itemName:"test_bus_goods",className:BuildingClassType.Business,state:state);
+        var player=Faker.Player(world:Faker.World(objects:[business]));
+        player.SetGoods(100);
+        await Context.AddAsync(player,TestContext.Current.CancellationToken);
+        await Context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var energy=player.Energy;
+        var response=await new OpenBusiness(Context).HandlePacket(CreateOpenBusinessRequest(business.WorldFlatId),player.Id,TestContext.Current.CancellationToken);
+        Assert.Equal((int)GameErrorType.InvalidState,Convert.ToInt32(response["errorType"]));
+        Assert.Equal(100,player.Goods);
+        Assert.Equal(energy,player.Energy);
+        Assert.Equal(state,business.State);
+        await Context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        Context.ChangeTracker.Clear();
+        var stored=await Context.Set<Player>().Include(x=>x.Worlds).ThenInclude(x=>x.Objects).FirstAsync(x=>x.Id==player.Id,TestContext.Current.CancellationToken);
+        Assert.Equal(100,stored.Goods);
+        Assert.Equal(state,stored.GetWorld().GetBuildingById(business.WorldFlatId)!.State);
+    }
 }
