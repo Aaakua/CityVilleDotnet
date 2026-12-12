@@ -32,6 +32,7 @@ on:
       - validation-2012-classic-batch-06
       - validation-2012-classic-batch-07
       - validation-2012-classic-batch-08
+      - validation-2012-classic-batch-09
   pull_request:
     branches:
       - main
