@@ -336,4 +336,43 @@ public sealed class AssetRecoveryTests : IDisposable
         Assert.Equal(200, response.StatusCode);
         Assert.False(response.Headers.ContainsKey("X-CityVille-Asset"));
     }
+
+    [Theory]
+    [InlineData("assets/neighborhoods/neig_neighborhood22/neig_neighborhood22_lv4_104.png", "assets/neighborhoods/neig_neighborhood22/neig_neighborhood22_lv4_icon.png")]
+    [InlineData("assets/area51/mun_area51/mun_area51_lv1_104.png", "assets/area51/mun_area51/mun_area51_lv1_icon.png")]
+    [InlineData("assets/area51/mun_area51/mun_area51_lv2_104.png", "assets/area51/mun_area51/mun_area51_lv2_icon.png")]
+    [InlineData("assets/area51/mun_area51/mun_area51_lv3_104.png", "assets/area51/mun_area51/mun_area51_lv3_icon.png")]
+    [InlineData("assets/area51/mun_area51/mun_area51_lv4_104.png", "assets/area51/mun_area51/mun_area51_lv4_icon.png")]
+    [InlineData("assets/area51/mun_area51/mun_area51_lv6_104.png", "assets/area51/mun_area51/mun_area51_lv6_icon.png")]
+    [InlineData("assets/wonders/the_louvre/won_museum_104.png", "assets/wonders/the_louvre/won_museum_icon.png")]
+    [InlineData("assets/wonders/sydney_opera/won_operahouse_SW_104.png", "assets/wonders/sydney_opera/won_operahouse_SW_icon.png")]
+    [InlineData("assets/municipals/mun_gumdrop_factory/mun_gumdrop_factory_104.png", "assets/municipals/mun_gumdrop_factory/mun_gumdrop_factory_icon.png")]
+    public async Task Audited104Portrait_UsesSameObjectArt(string target, string donor)
+    {
+        WriteIcon(donor, 75);
+        var response = await Request("/" + target);
+        Assert.Equal(200, response.StatusCode);
+        Assert.Equal("same-item-thumbnail", response.Headers["X-CityVille-Asset"].ToString());
+        AssertIcon(response, 104);
+        Assert.Equal("no-store", response.Headers.CacheControl.ToString());
+    }
+
+    [Fact]
+    public async Task AuditedPortrait_DoesNotOverrideMapArt()
+    {
+        const string target = "assets/area51/mun_area51/mun_area51_lv1_104.png";
+        WriteIcon("assets/area51/mun_area51/mun_area51_lv1_icon.png", 75);
+        File.WriteAllText(Path.Combine(_root, "gameSettings.xml"),
+            $"<gameSettings><items><item name='test'><image name='static'><image url='{target}' /></image></item></items></gameSettings>");
+        var response = await Request("/" + target);
+        Assert.Equal(404, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task AuditedPortrait_OriginalHasPriority()
+    {
+        var response = await Request("/assets/wonders/the_louvre/won_museum_104.png", 200);
+        Assert.Equal(200, response.StatusCode);
+        Assert.False(response.Headers.ContainsKey("X-CityVille-Asset"));
+    }
 }
