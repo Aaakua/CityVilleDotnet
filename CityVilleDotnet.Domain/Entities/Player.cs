@@ -213,22 +213,27 @@ public partial class Player
         }
     }
 
-    public List<InventoryItem> ConsumeInventoryGate(GameItem buildingItem, string gateName)
+    // Preflight the exact ordered consumption, without changing saved inventory.
+    public bool CanConsumeInventoryGate(GameItem buildingItem, string gateName)
     {
-        var removed = new List<InventoryItem>();
-        var keys = buildingItem.GetInventoryGateKeys(gateName);
-        // Simulate the original ordered consumption before mutating tracked
-        // inventory. A later missing key must not leave earlier items debited.
         var remaining = new Dictionary<string,int>(StringComparer.Ordinal);
-        foreach (var key in keys)
+        foreach (var key in buildingItem.GetInventoryGateKeys(gateName))
         {
             if (key.KeepOnComplete || key.Amount <= 0) continue;
             if (!remaining.TryGetValue(key.Name,out var owned))
                 owned = CountInventoryItem(key.Name);
-            if (owned < key.Amount)
-                throw new Exception($"Not enough item {key.Name} to upgrade building");
+            if (owned < key.Amount) return false;
             remaining[key.Name] = key.RemoveAllOnComplete ? 0 : owned-key.Amount;
         }
+        return true;
+    }
+
+    public List<InventoryItem> ConsumeInventoryGate(GameItem buildingItem, string gateName)
+    {
+        var removed = new List<InventoryItem>();
+        var keys = buildingItem.GetInventoryGateKeys(gateName);
+        if (!CanConsumeInventoryGate(buildingItem,gateName))
+            throw new Exception("Not enough items to complete the inventory gate");
 
         foreach (var key in keys)
         {
