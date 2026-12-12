@@ -74,3 +74,8 @@ CI caught two xUnit theory argument type mismatches: Int32 literals could not bi
 ### validation-2012-classic-batch-07 — partial candidate
 
 I found recursive composite gate traversal could hang or overflow on malformed circular references. I replaced it with iterative active-path cycle detection, preserving leaf order, repeated shared children and existing gate type rules. Six synthetic cases test self/multi-node cycles, recipe override cycles, missing and shared children. No confirmed cycle in an actual building; candidate only. I used AI assistance.
+
+
+### validation-2012-classic-batch-08 — local runtime candidate
+
+I removed the SWF2ES CDN fallback, including the former engine=cdn override. The game now resolves only the local emulator file and exposes a visible error with an explicit local Ruffle option when initialization fails. Two static regression checks verify resolver and error markup. This is a candidate; it does not yet remove the shared portal CDN dependencies or certify Ruffle/archived SWF networking. I used AI assistance.
