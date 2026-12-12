@@ -1,9 +1,9 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {project,unproject,depthOrder,zoomAt,hitDiamond,validateSnapshot,footprintCorners,hitFootprint,fitCity,cityBounds} from '../../CityVilleDotnet.Api/wwwroot/native/iso-core.mjs';
+import {project,unproject,depthOrder,zoomAt,hitDiamond,validateSnapshot,footprintCorners,hitFootprint,fitCity,cityBounds,focusBounds,resizeView} from '../../CityVilleDotnet.Api/wwwroot/native/iso-core.mjs';
 test('projection origin and axes',()=>{assert.deepEqual(project(0,0),{x:0,y:0});assert.deepEqual(project(1,0),{x:32,y:16});assert.deepEqual(project(0,1),{x:-32,y:16});});
 test('inverse supports negative coordinates and elevation',()=>{for(const p of [[2,8,0],[-9,4,3],[0,-1,4]]){const q=project(...p);assert.deepEqual(unproject(q.x,q.y,p[2]),{x:p[0],y:p[1]});}});
 test('depth ordering deterministic and nonmutating',()=>{const a=[{id:2,x:3,y:1,z:0},{id:3,x:1,y:1,z:0},{id:1,x:3,y:1,z:0}];assert.deepEqual(depthOrder(a).map(o=>o.id),[3,1,2]);assert.equal(a[0].id,2);});
-test('zoom anchors pointer and clamps',()=>{const v=zoomAt({x:10,y:20,zoom:1},2,100,100);assert.deepEqual(v,{zoom:2,x:-80,y:-60});assert.equal(zoomAt(v,100,0,0).zoom,2.5);assert.equal(zoomAt(v,.001,0,0).zoom,.35);});
+test('zoom anchors pointer and clamps',()=>{const v=zoomAt({x:10,y:20,zoom:1},2,100,100);assert.deepEqual(v,{zoom:2,x:-80,y:-60});assert.equal(zoomAt(v,100,0,0).zoom,2.5);assert.equal(zoomAt(v,.001,0,0).zoom,.01);});
 test('diamond hit testing',()=>{assert.equal(hitDiamond(0,0,0,0,1),true);assert.equal(hitDiamond(32,0,0,0,1),true);assert.equal(hitDiamond(20,12,0,0,1),false);});
 test('version and geometry contract',()=>{const valid={version:1,sizeX:36,sizeY:36,rects:[],objects:[{id:1,x:0,y:0,z:0,direction:0,itemName:'road'}]};assert.equal(validateSnapshot(valid),valid);assert.throws(()=>validateSnapshot({...valid,version:2}));assert.throws(()=>validateSnapshot({...valid,objects:[{id:1,x:'0'}]}));});
 
@@ -26,4 +26,30 @@ test('fit includes remote footprints, map edges and centered camera',()=>{
  const points=cityBounds(city);assert.equal(points.length,8);
  const view=fitCity(points,1000,600);for(const p of points){assert.ok(view.x+p.x*view.zoom>=32&&view.x+p.x*view.zoom<=968);assert.ok(view.y+p.y*view.zoom>=32&&view.y+p.y*view.zoom<=568);}
  assert.deepEqual(fitCity([],100,100),{x:50,y:50,zoom:.65});
+});
+
+test('large infrastructure fits inside the viewport without a forced minimum zoom',()=>{
+ const points=[{x:-200000,y:-10000},{x:200000,y:10000}];
+ const v=fitCity(points,1000,600);
+ assert.ok(v.zoom<.01);
+ for(const p of points){assert.ok(v.x+p.x*v.zoom>=31.999&&v.x+p.x*v.zoom<=968.001);assert.ok(v.y+p.y*v.zoom>=32&&v.y+p.y*v.zoom<=568);}
+ assert.ok(zoomAt(v,1.2,500,300).zoom>v.zoom);
+});
+test('terrain focus excludes distant infrastructure and falls back without positive rectangles',()=>{
+ const rect={x:0,y:0,width:10,height:10},o={x:1000,y:1000,z:0,footprintWidth:100,footprintHeight:1};
+ const city={rects:[rect],objects:[o]};
+ assert.deepEqual(focusBounds(city),cityBounds({rects:[rect],objects:[]}));
+ assert.deepEqual(focusBounds({rects:[],objects:[o]}),cityBounds({rects:[],objects:[o]}));
+ assert.deepEqual(focusBounds({rects:[{x:0,y:0,width:0,height:0}],objects:[o]}),cityBounds({rects:[{x:0,y:0,width:0,height:0}],objects:[o]}));
+});
+test('small viewport reduces padding and keeps fit positive',()=>{
+ const v=fitCity([{x:-100,y:-100},{x:100,y:100}],20,12);
+ assert.ok(v.zoom>0);assert.ok(v.x-100*v.zoom>=0&&v.y-100*v.zoom>=0);
+});
+test('large point sets avoid spreading arguments into Math.min/max',()=>{
+ const points=Array.from({length:150000},(_,i)=>({x:i,y:0}));
+ const v=fitCity(points,1000,600);assert.ok(Number.isFinite(v.zoom)&&v.zoom>0);
+});
+test('viewport resize retains the world point under the center',()=>{
+ const v={x:100,y:200,zoom:.5};assert.deepEqual(resizeView(v,800,400,1000,600),{x:200,y:300,zoom:.5});assert.deepEqual(v,{x:100,y:200,zoom:.5});
 });
