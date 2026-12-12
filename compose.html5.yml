@@ -1,0 +1,70 @@
+# Standalone laboratory: NEVER combine with docker-compose.yml or compose.fast-assets.yml.
+name: cityville2012-html5
+services:
+  sqlserver-init:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    user: "0:0"
+    entrypoint: ["/bin/sh", "-ec", "chown -R 10001:0 /var/opt/mssql/data && chmod -R u+rwX /var/opt/mssql/data"]
+    volumes:
+      - html5-db:/var/opt/mssql/data
+    restart: "no"
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    depends_on:
+      sqlserver-init:
+        condition: service_completed_successfully
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: ${CV_HTML5_SQL_PASSWORD:?Run tools/start-local-html5.ps1 first}
+      MSSQL_PID: Express
+    volumes:
+      - html5-db:/var/opt/mssql/data
+    networks:
+      - html5-network
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -C -Q 'SELECT 1'"]
+      interval: 10s
+      timeout: 10s
+      retries: 25
+      start_period: 60s
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      URLS: http://0.0.0.0:5221
+      AllowedHosts: localhost;127.0.0.1
+      Authentication__CookieName: CityVille2012.Html5.Identity
+      Authentication__AntiforgeryCookieName: CityVille2012.Html5.Antiforgery
+      NativeClient__Enabled: "true"
+      LabDiagnostics__Enabled: "true"
+      LabDiagnostics__AutoIntroWilderness: "true"
+      DataProtection__KeyPath: /app/keys
+      DefaultFlashPlayer: swf2es
+      DisableDatabaseAutoClose: "true"
+      RateLimitPerMinute: "150"
+      ConnectionStrings__Database: "Server=sqlserver,1433;Database=CityVilleHtml5;User Id=sa;Password=${CV_HTML5_SQL_PASSWORD:?Run tools/start-local-html5.ps1 first};TrustServerCertificate=True;"
+    ports:
+      - "127.0.0.1:5223:5221"
+    volumes:
+      - ./wwwroot:/app/wwwroot
+      # The parent asset bind hides the published webroot. Use the tracked
+      # portal files directly rather than relying on an old external asset pack.
+      - ./CityVilleDotnet.Api/wwwroot/css/portal-theme.css:/app/wwwroot/css/portal-theme.css:ro
+      - ./CityVilleDotnet.Api/wwwroot/js/portal-theme.js:/app/wwwroot/js/portal-theme.js:ro
+      - ./CityVilleDotnet.Api/wwwroot/native:/app/wwwroot/native:ro
+      - ./logs:/app/logs
+      - html5-keys:/app/keys
+    networks:
+      - html5-network
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+    restart: "no"
+networks:
+  html5-network:
+    driver: bridge
+volumes:
+  html5-db:
+  html5-keys:

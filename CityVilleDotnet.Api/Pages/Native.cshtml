@@ -1,0 +1,27 @@
+@page
+@model CityVilleDotnet.Api.Pages.NativeModel
+@{
+    Layout = null;
+}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>CityVille 2012 · Motor nativo</title>
+<link rel="stylesheet" href="@Url.Content("~/native/native-city.css")"/>
+</head>
+<body>
+<header><div><strong>CityVille</strong> <span>2012 · HTML5</span></div><a href="@Url.Page("/Game")">Cliente clásico</a></header>
+<main>
+<h1 id="city-name">Ciudad</h1>
+<p class="notice">Prototipo de motor isométrico · Solo lectura · Representación esquemática, no arte final.</p>
+<div id="resources" aria-live="polite"></div>
+<div class="toolbar"><button id="reload" type="button">Actualizar ciudad</button><button id="reset" type="button">Centrar vista</button><button id="minus" type="button">−</button><button id="plus" type="button">+</button></div>
+<p id="status" role="status">Cargando…</p>
+<div class="viewport"><canvas id="city" tabindex="0" aria-label="Vista isométrica de la ciudad; arrastra para mover y usa los botones para ampliar" data-snapshot-url="@Url.Page("/Native", "Snapshot")"></canvas></div>
+<p id="selection" aria-live="polite">Selecciona un objeto para consultar su estado.</p>
+</main>
+<script type="module" src="@Url.Content("~/native/native-city.mjs")"></script>
+</body>
+</html>

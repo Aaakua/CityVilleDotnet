@@ -27,6 +27,7 @@ on:
       - validation-2012-lab-probe-diagnostics
       - validation-2012-lab-intro-compatibility
       - validation-2012-lab-market-panels
+      - remaster-2012-html5
   pull_request:
     branches:
       - main
@@ -55,7 +56,7 @@ jobs:
           dotnet-version: '11.0.x'
 
       - name: Frontend theme tests
-        run: node --test test/frontend/portal-theme.test.mjs
+        run: node --test test/frontend/portal-theme.test.mjs test/frontend/native-city.test.mjs
 
       - name: Restore dependencies
         run: dotnet restore

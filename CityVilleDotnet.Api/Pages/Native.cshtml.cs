@@ -1,0 +1,56 @@
+using CityVilleDotnet.Domain.Entities;
+using CityVilleDotnet.Domain.Enums;
+using CityVilleDotnet.Persistence;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.RazorPages;
+using Microsoft.EntityFrameworkCore;
+using System.Text.Json;
+
+namespace CityVilleDotnet.Api.Pages;
+
+[Authorize]
+public sealed class NativeModel(UserManager<ApplicationUser> users, CityVilleDbContext db, IConfiguration configuration) : PageModel
+{
+    public IActionResult OnGet()
+    {
+        Response.Headers.CacheControl = "no-store";
+        return configuration.GetValue<bool>("NativeClient:Enabled") ? Page() : NotFound();
+    }
+
+    public async Task<IActionResult> OnGetSnapshotAsync(CancellationToken ct)
+    {
+        Response.Headers.CacheControl = "no-store";
+        if (!configuration.GetValue<bool>("NativeClient:Enabled")) return NotFound();
+        var user = await users.GetUserAsync(User);
+        if (user is null) return Unauthorized();
+
+        // The authenticated identity is the only selector. No other player's id
+        // or world can be supplied; do not call the mutating legacy DTO mapper.
+        var player = await db.Set<Player>().AsNoTracking().AsSplitQuery()
+            .Include(p => p.Worlds.Where(w => w.Type == WorldType.Main)).ThenInclude(w => w.MapRects)
+            .Include(p => p.Worlds.Where(w => w.Type == WorldType.Main)).ThenInclude(w => w.Objects)
+            .SingleOrDefaultAsync(p => p.AppUser!.Id == user.Id, ct);
+        var world = player?.Worlds.SingleOrDefault(w => w.Type == WorldType.Main);
+        if (player is null || world is null) return NotFound();
+        return new JsonResult(NativeCitySnapshot.From(player, world), new JsonSerializerOptions(JsonSerializerDefaults.Web));
+    }
+}
+
+public sealed record NativeCitySnapshot(int Version, string CityName, int Level, int Gold, int Cash, int Energy,
+    int Goods, int Population, int PopulationCap, int SizeX, int SizeY,
+    NativeRect[] Rects, NativeObject[] Objects)
+{
+    public static NativeCitySnapshot From(Player player, World world) => new(1, world.WorldName, player.Level,
+        player.Gold, player.Cash, player.Energy, player.Goods, world.Population, world.PopulationCap,
+        world.SizeX, world.SizeY,
+        world.MapRects.OrderBy(r => r.X).ThenBy(r => r.Y).Select(r => new NativeRect(r.X,r.Y,r.Width,r.Height)).ToArray(),
+        world.Objects.Where(o => !o.Deleted && o.StoredInId is null)
+            .OrderBy(o => o.WorldFlatId)
+            .Select(o => new NativeObject(o.WorldFlatId,o.ItemName,o.ClassName.ToString(),o.State.ToString(),
+                o.X,o.Y,o.Z ?? 0,o.Direction)).ToArray());
+}
+
+public sealed record NativeRect(int X,int Y,int Width,int Height);
+public sealed record NativeObject(int Id,string ItemName,string ClassName,string State,int X,int Y,int Z,int Direction);
