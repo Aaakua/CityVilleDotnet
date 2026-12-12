@@ -109,3 +109,31 @@ export function selectSpriteDemand(candidates,limit){
     }
     return [...nearest].sort((a,b)=>a[1]-b[1]||(a[0]<b[0]?-1:a[0]>b[0]?1:0)).slice(0,limit).map(x=>x[0]);
 }
+
+
+// Opt-in map atlas playback: only single-layer static groups with an explicit
+// frame grid. Do not infer SWF layers, construction states or original clocks.
+export function animatedMapSprite(object,item){
+    if(!object||!item||object.targetBuildingName||object.constructionState!=null||
+        !['decoration','rainbowdecoration'].includes(String(object.className).toLowerCase())||
+        object.state!=='static'||![0,1].includes(object.direction)||!Array.isArray(item.groups))return null;
+    const groups=item.groups.filter(g=>g.name==='static'), label=object.direction===0?'SW':'SE';
+    const exact=groups.filter(g=>g.direction===String(object.direction)||g.direction===label);
+    const matches=exact.length?exact:groups.filter(g=>g.direction==null||g.direction===''||g.direction==='ALL');
+    if(matches.length!==1||matches[0].layers?.length!==1)return null;
+    const layer=matches[0].layers[0];
+    if(layer.className!=='AnimatedBitmap'||layer.assets?.length!==1||!localPng(layer.assets[0])||
+       /(?:\/missions\/|\/feed_virals\/|\/toaster\/|icon)/i.test(layer.assets[0]))return null;
+    const fields=[layer.frameWidth,layer.frameHeight,layer.numFrames];
+    if(!fields.every(v=>typeof v==='string'&&/^[1-9]\d*$/.test(v)&&Number.isSafeInteger(Number(v))))return null;
+    if(Number(layer.frameWidth)>2048||Number(layer.frameHeight)>2048||Number(layer.numFrames)>256)return null;
+    return {path:layer.assets[0],atlas:{frameWidth:layer.frameWidth,frameHeight:layer.frameHeight,numFrames:layer.numFrames}};
+}
+export function mapSpriteFrame(plan,bitmap,elapsedMs){
+    if(!plan||!bitmap)return null;
+    if(!plan.atlas)return {x:0,y:0,width:bitmap.width,height:bitmap.height};
+    const grid=atlasGrid(bitmap.width,bitmap.height,plan.atlas);
+    if(!grid)return null;
+    const index=atlasPlaybackFrame(0,elapsedMs,6,grid.count);
+    return frameRect(grid,index);
+}
