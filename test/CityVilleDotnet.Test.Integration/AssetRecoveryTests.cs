@@ -375,4 +375,61 @@ public sealed class AssetRecoveryTests : IDisposable
         Assert.Equal(200, response.StatusCode);
         Assert.False(response.Headers.ContainsKey("X-CityVille-Asset"));
     }
+
+    [Theory]
+    [InlineData("assets/feed_virals/whale_rescue/viral_whalerescue_spyglass_75x75.png", "assets/feed_virals/whale_rescue/viral_whalerescue_spyglass_64x64.png", 75, "same-item-thumbnail")]
+    [InlineData("assets/feed_virals/whale_rescue/viral_whalerescue_clippers_75x75.png", "assets/feed_virals/whale_rescue/viral_whalerescue_clippers_64x64.png", 75, "same-item-thumbnail")]
+    [InlineData("assets/feed_virals/whale_rescue/viral_whalerescue_algae_75x75.png", "assets/feed_virals/whale_rescue/viral_whalerescue_algae_64x64.png", 75, "same-item-thumbnail")]
+    [InlineData("assets/feed_virals/whale_rescue/viral_whalerescue_salve_75x75.png", "assets/feed_virals/whale_rescue/viral_whalerescue_salve_64x64.png", 75, "same-item-thumbnail")]
+    [InlineData("assets/missions/mama_whale1_icon.png", "assets/missions/mama_whale0_icon.png", 64, "same-event-thumbnail")]
+    [InlineData("assets/missions/mama_whale2_icon.png", "assets/missions/mama_whale4_icon.png", 64, "same-event-thumbnail")]
+    [InlineData("assets/missions/mama_whale3_icon.png", "assets/missions/mama_whale6_icon.png", 64, "same-event-thumbnail")]
+    [InlineData("assets/toaster/whaleRescue_toasters_baby01.png", "assets/missions/mama_baby_whale0_icon.png", 75, "same-event-thumbnail")]
+    [InlineData("assets/toaster/whaleRescue_toasters_motherSad.png", "assets/missions/mama_whale6_icon.png", 75, "same-event-thumbnail")]
+    [InlineData("assets/toaster/whaleRescue_toasters_babyALL.png", "assets/feed_virals/whale_rescue/viral_mama_baby_whale_90x90_burst.png", 75, "same-event-thumbnail")]
+    public async Task WhaleRescueUi_UsesAuditedDonorAndMarksProvenance(string target, string donor, int size, string header)
+    {
+        WriteIcon(donor, 64);
+        var response = await Request("/" + target);
+        Assert.Equal(200, response.StatusCode);
+        Assert.Equal(header, response.Headers["X-CityVille-Asset"].ToString());
+        Assert.Equal("no-store", response.Headers.CacheControl.ToString());
+        AssertIcon(response, size);
+    }
+
+    [Fact]
+    public async Task WhaleRescueUi_OriginalWins()
+    {
+        var response = await Request("/assets/missions/mama_whale1_icon.png", 200);
+        Assert.Equal(200, response.StatusCode);
+        Assert.False(response.Headers.ContainsKey("X-CityVille-Asset"));
+    }
+
+    [Fact]
+    public async Task WhaleRescueUi_MissingDonorIsNeutral()
+    {
+        var response = await Request("/assets/toaster/whaleRescue_toasters_babyALL.png");
+        Assert.Equal("missing-ui-icon", response.Headers["X-CityVille-Asset"].ToString());
+        AssertIcon(response, 75);
+    }
+
+    [Fact]
+    public async Task WhaleRescueUi_NeverSubstitutesMapAtlas()
+    {
+        WriteIcon("assets/missions/mama_whale0_icon.png", 64);
+        WriteIcon("assets/decorations/deco_whale_rescue_mama/deco_bluewhales_icon.png", 75);
+        var response = await Request("/assets/decorations/deco_whale_rescue_mama/deco_whale_rescue_mama_trapped_anim_SW_24_130x104.png");
+        Assert.Equal(404, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task WhaleRescueUi_ExcludesMapArtEvenWhenTargetIsKnown()
+    {
+        const string target = "assets/missions/mama_whale1_icon.png";
+        WriteIcon("assets/missions/mama_whale0_icon.png", 64);
+        File.WriteAllText(Path.Combine(_root, "gameSettings.xml"),
+            $"<gameSettings><items><item name='test'><image name='static'><image url='{target}' /></image></item></items></gameSettings>");
+        var response = await Request("/" + target);
+        Assert.Equal(404, response.StatusCode);
+    }
 }
