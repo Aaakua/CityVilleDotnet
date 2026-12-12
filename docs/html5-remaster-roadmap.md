@@ -91,3 +91,8 @@ I added support for a unique shared ALL-direction static group with exact orient
 ### validation-2012-html5-batch-07 — partial candidate
 
 I fixed an identified cache lifetime defect: the first 48 unique sprite paths could permanently occupy all slots until a full reset. Demand now follows the viewport, deduplicates paths, selects nearest candidates deterministically, evicts out-of-demand bitmaps, aborts requests and discards late results. The original 48-path, 8-million-pixel and three-request limits remain. Three pure Node regressions cover demand selection; real browser lifecycle and memory tests remain pending. A failed pixel-budget load can remain schematic until demand changes or reload. I used AI assistance. No gameplay writes.
+
+
+### validation-2012-html5-batch-08 — partial candidate
+
+I implemented optional on-map playback of simple original single-layer AnimatedBitmap atlases for static decorations and rainbow decorations with matching orientation. The frame grid and source are validated, each frame is cropped, and the shared sprite cache retains its existing bounds. The 6 FPS diagnostic clock pauses in hidden tabs and skips cache-demand recomputation on animation-only redraws. Four new Node regressions cover eligible metadata, exclusions, malformed grids and frame cropping/wrapping. This is not original Flash timing/anchoring; complex layers, reconstructed atlas provenance and real-browser performance still need validation. No gameplay writes. I used AI assistance.
