@@ -53,4 +53,20 @@ public sealed class NativeCitySnapshotTests
         Assert.Null(snapshot.Objects[1].FootprintHeight);
         Assert.Equal(1,known.Direction);
     }
+
+    [Fact]
+    public void SnapshotRetainsContractEffectiveNameAndWireStateWithoutMutatingObject()
+    {
+        var player = new Player();
+        var plot = new WorldObject("plot", default, "crop_wheat", false, -1, WorldObjectState.OpenHarvestable, 1, null, null, 4, 8, 0, 9);
+        var world = new World("test",36,36,30,0,30,100,30,[],[plot]);
+        var snapshot = NativeCitySnapshot.From(player, world);
+        var item=Assert.Single(snapshot.Objects);
+        Assert.Equal("plot",item.ItemName);
+        Assert.Equal("crop_wheat",item.EffectiveItemName);
+        Assert.Equal("crop_wheat",item.ContractName);
+        Assert.Equal("openHarvestable",item.State);
+        Assert.Null(item.TargetBuildingName);
+        Assert.Equal(WorldObjectState.OpenHarvestable,plot.State);
+    }
 }

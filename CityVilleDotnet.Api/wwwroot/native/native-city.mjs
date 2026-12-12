@@ -1,5 +1,5 @@
-import {localPng,atlasGrid,frameRect,previewFit} from './sprite-preview.mjs';
-import {project,depthOrder,zoomAt,hitDiamond,validateSnapshot,TILE_WIDTH,TILE_HEIGHT,footprintCorners,hitFootprint} from './iso-core.mjs';
+import {localPng,atlasGrid,frameRect,previewFit,pngDimensions} from './sprite-preview.mjs';
+import {project,depthOrder,zoomAt,hitDiamond,validateSnapshot,TILE_WIDTH,TILE_HEIGHT,footprintCorners,hitFootprint,fitCity,cityBounds} from './iso-core.mjs';
 const canvas=document.querySelector('#city'), ctx=canvas.getContext('2d');
 const status=document.querySelector('#status'), selection=document.querySelector('#selection');
 let visualItems=new Map(), previewSequence=0;
@@ -7,9 +7,7 @@ let city=null, view={x:0,y:0,zoom:1}, selected=null, drag=null, objects=[], requ
 const money=n=>new Intl.NumberFormat('es-CO').format(n);
 function center(){
     if(!city)return;
-    const points=city.rects.length?city.rects.map(r=>project(r.x+r.width/2,r.y+r.height/2)):objects.map(o=>project(o.x,o.y,o.z));
-    const p=points.length?points.reduce((a,b)=>({x:a.x+b.x/points.length,y:a.y+b.y/points.length}),{x:0,y:0}):{x:0,y:0};
-    view={x:width/2-p.x*.65,y:height/2-p.y*.65,zoom:.65};draw();
+    view=fitCity(cityBounds(city),width,height);draw();
 }
 function point(x,y,z=0){const p=project(x,y,z);return {x:view.x+p.x*view.zoom,y:view.y+p.y*view.zoom};}
 function polygon(points,fill,stroke){ctx.beginPath();points.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.closePath();ctx.fillStyle=fill;ctx.fill();if(stroke){ctx.strokeStyle=stroke;ctx.stroke();}}
@@ -44,6 +42,7 @@ async function load(){
         const r=await fetch(canvas.dataset.snapshotUrl,{credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json'}});
         if(!r.ok||!r.headers.get('content-type')?.includes('application/json'))throw new Error('Sesión o datos no disponibles');
         const next=validateSnapshot(await r.json());if(id!==requestId)return;
+        const firstLoad=city===null;
         city=next;objects=depthOrder(city.objects);selected=null;
         visualItems=new Map((Array.isArray(city.visualItems)?city.visualItems:[]).map(item=>[item.name,item]));
         inspectVisuals(null);
@@ -51,7 +50,7 @@ async function load(){
         document.querySelector('#resources').textContent='Nivel '+city.level+'  ·  Monedas '+money(city.gold)+'  ·  CV Cash '+money(city.cash)+'  ·  Energía '+money(city.energy)+'  ·  Productos '+money(city.goods)+'  ·  Población '+money(city.population)+' / '+money(city.populationCap);
         selection.textContent='Selecciona un objeto para consultar su estado.';
         status.textContent=objects.length+' objetos guardados · Solo lectura';
-        center();
+        if(firstLoad)center();else draw();
     } catch(e){if(id===requestId)status.textContent='Error: '+e.message;}
 }
 async function previewLayer(path,layer,output){
@@ -70,7 +69,10 @@ async function previewLayer(path,layer,output){
         if(Number(response.headers.get('content-length'))>maxBytes)throw new Error('Recurso demasiado grande');
         const blob=await response.blob();
         if(blob.size>maxBytes)throw new Error('Recurso demasiado grande');
+        const dimensions=pngDimensions(new Uint8Array(await blob.slice(0,33).arrayBuffer()));
+        if(!dimensions)throw new Error('Cabecera PNG inválida o dimensiones excesivas');
         bitmap=await createImageBitmap(blob);
+        if(bitmap.width!==dimensions.width||bitmap.height!==dimensions.height)throw new Error('Dimensiones inconsistentes');
         if(id!==previewSequence||!output.isConnected)return;
         const fit=previewFit(bitmap.width,bitmap.height);
         if(!fit)throw new Error('Dimensiones inválidas');
@@ -96,10 +98,10 @@ function inspectVisuals(object){
     ++previewSequence;
     const panel=document.querySelector('#visual-inspector'), target=document.querySelector('#visual-groups');
     target.replaceChildren();panel.hidden=!object;if(!object)return;
-    const item=visualItems.get(object.itemName);
+    const item=visualItems.get(object.effectiveItemName??object.itemName)??visualItems.get(object.itemName);
     if(!item){target.textContent='No hay metadatos directos para este objeto.';return;}
     const summary=document.createElement('p');
-    summary.textContent='Huella orientada: '+(object.footprintWidth??'?')+' × '+(object.footprintHeight??'?')+' · Huella XML: '+(item.sizeX??'?')+' × '+(item.sizeY??'?')+(item.extends?' · Hereda de '+item.extends:'');
+    summary.textContent='Objeto visual: '+(object.effectiveItemName??object.itemName)+' · Estado: '+object.state+(object.contractName?' · Contrato: '+object.contractName:'')+(object.targetBuildingName?' · Construcción: '+object.targetBuildingName+' · Etapa '+(object.constructionStage??'?'):'')+' · Huella orientada: '+(object.footprintWidth??'?')+' × '+(object.footprintHeight??'?')+' · Huella XML: '+(item.sizeX??'?')+' × '+(item.sizeY??'?')+(item.extends?' · Hereda de '+item.extends:'');
     target.append(summary);
     for(const group of item.groups){
         const details=document.createElement('details'), title=document.createElement('summary');

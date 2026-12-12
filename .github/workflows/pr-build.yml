@@ -30,6 +30,7 @@ on:
       - remaster-2012-html5
       - validation-2012-html5-sprite-preview
       - validation-2012-html5-footprints
+      - validation-2012-html5-batch-01
   pull_request:
     branches:
       - main

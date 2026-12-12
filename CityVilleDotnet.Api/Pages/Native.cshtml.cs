@@ -2,6 +2,7 @@ using CityVilleDotnet.Api.Data;
 using CityVilleDotnet.Common.Settings;
 using CityVilleDotnet.Domain.Entities;
 using CityVilleDotnet.Domain.Enums;
+using CityVilleDotnet.Domain.EnumExtensions;
 using CityVilleDotnet.Persistence;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
@@ -38,10 +39,10 @@ public sealed class NativeModel(UserManager<ApplicationUser> users, CityVilleDbC
         if (player is null || world is null) return NotFound();
         var snapshot = NativeCitySnapshot.From(player, world, o =>
         {
-            var item = GameSettingsManager.Instance.GetItem(o.ItemName);
+            var item = GameSettingsManager.Instance.GetItem(o.GetItemName());
             return item is null ? (0, 0) : o.GetSize(item);
         });
-        return new JsonResult(snapshot with { VisualItems = settings.NativeVisuals.Value.ForItems(snapshot.Objects.Select(o => o.ItemName)) },
+        return new JsonResult(snapshot with { VisualItems = settings.NativeVisuals.Value.ForItems(snapshot.Objects.SelectMany(o => new[] { o.ItemName, o.EffectiveItemName ?? o.ItemName })) },
             new JsonSerializerOptions(JsonSerializerDefaults.Web));
     }
 }
@@ -61,12 +62,16 @@ public sealed record NativeCitySnapshot(int Version, string CityName, int Level,
             .Select(o =>
             {
                 var size = footprint?.Invoke(o) ?? (0, 0);
-                return new NativeObject(o.WorldFlatId,o.ItemName,o.ClassName.ToString(),o.State.ToString(),
+                return new NativeObject(o.WorldFlatId,o.ItemName,o.ClassName.ToString(),o.State.ToDescriptionString(),
                     o.X,o.Y,o.Z ?? 0,o.Direction,
                     size.Item1 > 0 && size.Item2 > 0 ? size.Item1 : null,
-                    size.Item1 > 0 && size.Item2 > 0 ? size.Item2 : null);
+                    size.Item1 > 0 && size.Item2 > 0 ? size.Item2 : null,
+                    o.GetItemName(), o.ContractName, o.TargetBuildingName, o.Stage,
+                    o.CurrentState is null ? null : (int)o.CurrentState.Value);
             }).ToArray());
 }
 
 public sealed record NativeRect(int X,int Y,int Width,int Height);
-public sealed record NativeObject(int Id,string ItemName,string ClassName,string State,int X,int Y,int Z,int Direction,int? FootprintWidth = null,int? FootprintHeight = null);
+public sealed record NativeObject(int Id,string ItemName,string ClassName,string State,int X,int Y,int Z,int Direction,int? FootprintWidth = null,int? FootprintHeight = null, string? EffectiveItemName = null,
+    string? ContractName = null, string? TargetBuildingName = null, int? ConstructionStage = null,
+    int? ConstructionState = null);

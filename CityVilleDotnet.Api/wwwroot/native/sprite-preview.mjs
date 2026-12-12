@@ -19,3 +19,12 @@ export function previewFit(width,height,limit=240){
     const scale=Math.min(1,limit/Math.max(width,height));
     return {width:Math.max(1,Math.round(width*scale)),height:Math.max(1,Math.round(height*scale))};
 }
+
+// PNG signature + IHDR size preflight before browser allocation. Not a full PNG decoder.
+export function pngDimensions(bytes){
+    if(bytes.length<33||![137,80,78,71,13,10,26,10].every((v,i)=>bytes[i]===v))return null;
+    const d=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+    if(d.getUint32(8)!==13||d.getUint32(12)!==0x49484452)return null;
+    const width=d.getUint32(16),height=d.getUint32(20);
+    return width>0&&height>0&&width<=8192&&height<=8192&&width*height<=16777216?{width,height}:null;
+}

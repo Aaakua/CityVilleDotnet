@@ -39,3 +39,16 @@ export function hitFootprint(o,view,px,py){
     const p=unproject((px-view.x)/view.zoom,(py-view.y)/view.zoom,o.z);
     return p.x>=o.x&&p.y>=o.y&&p.x<=o.x+o.footprintWidth&&p.y<=o.y+o.footprintHeight;
 }
+
+// Bounds are based on the current schematic projection, not original sprite bounds.
+export function fitCity(points,width,height,padding=32){
+    if(!points.length||width<=0||height<=0)return {x:width/2,y:height/2,zoom:.65};
+    const minX=Math.min(...points.map(p=>p.x)),maxX=Math.max(...points.map(p=>p.x));
+    const minY=Math.min(...points.map(p=>p.y)),maxY=Math.max(...points.map(p=>p.y));
+    const zoom=clampZoom(Math.min(.95,Math.max(1,width-2*padding)/Math.max(1,maxX-minX),Math.max(1,height-2*padding)/Math.max(1,maxY-minY)));
+    return {x:width/2-(minX+maxX)*zoom/2,y:height/2-(minY+maxY)*zoom/2,zoom};
+}
+export function cityBounds(city){
+    return [...city.rects.flatMap(r=>[project(r.x,r.y),project(r.x+r.width,r.y),project(r.x+r.width,r.y+r.height),project(r.x,r.y+r.height)]),
+        ...city.objects.flatMap(o=>footprintCorners(o)??[project(o.x,o.y,o.z)])];
+}
