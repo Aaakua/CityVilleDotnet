@@ -239,4 +239,19 @@ public class PlaceTest(DatabaseFixture fixture) : IntegrationTest(fixture)
             .SelectMany(x => x.GlobalTableOverrides)
             .ToListAsync(TestContext.Current.CancellationToken);
     }
+
+    [Fact]
+    public async Task Place_DeletedRequestDoesNotPlaceOrCharge()
+    {
+        var user=Faker.Player(world:Faker.World());
+        user.SetGold(1000);
+        await Context.AddAsync(user,TestContext.Current.CancellationToken);
+        await Context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var request=CreatePlaceRequest("deco_tree",BuildingClassType.Decoration,10,20);
+        request.Building.Deleted=true;
+        var response=await new Place(Context,NullLogger<Place>.Instance).HandlePacket(request,user.Id,TestContext.Current.CancellationToken);
+        Assert.Equal((int)GameErrorType.InvalidData,Convert.ToInt32(response["errorType"]));
+        Assert.Equal(1000,user.Gold);
+        Assert.Empty(await Context.Set<WorldObject>().Where(x=>x.X==10&&x.Y==20).ToListAsync(TestContext.Current.CancellationToken));
+    }
 }
