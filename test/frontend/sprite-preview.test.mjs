@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {localPng,atlasGrid,frameRect,previewFit,pngDimensions,staticMapSprite,staticMapRect,originalPngResponse,atlasPlaybackFrame} from '../../CityVilleDotnet.Api/wwwroot/native/sprite-preview.mjs';
+import {localPng,atlasGrid,frameRect,previewFit,pngDimensions,staticMapSprite,staticMapRect,originalPngResponse,atlasPlaybackFrame,overlapsViewport,pointBounds} from '../../CityVilleDotnet.Api/wwwroot/native/sprite-preview.mjs';
 test('local PNG path policy',()=>{assert.equal(localPng('assets/house/SW.PNG'),true);for(const p of ['https://x/a.png','assets/../a.png','assets/%2e%2e/a.png','assets/a.png?x=1','assets//a.png','assets/a\\b.png','assets/a.jpg'])assert.equal(localPng(p),false);});
 test('atlas uses exact cell divisibility and declared capacity',()=>{const layer={frameWidth:'10',frameHeight:'20',numFrames:'5'};assert.deepEqual(atlasGrid(30,40,layer),{fw:10,fh:20,count:5,columns:3});assert.equal(atlasGrid(31,40,layer),null);assert.equal(atlasGrid(30,40,{...layer,numFrames:'7'}),null);assert.equal(atlasGrid(30,40,{...layer,frameWidth:'0'}),null);});
 test('frame coordinate range',()=>{const grid={fw:10,fh:20,count:5,columns:3};assert.deepEqual(frameRect(grid,4),{x:10,y:20,width:10,height:20});assert.equal(frameRect(grid,5),null);assert.equal(frameRect(grid,-1),null);});
@@ -67,4 +67,30 @@ test('atlas clock rejects invalid frames, elapsed values and excessive counts',(
 });
 test('single-frame atlas is stable',()=>{
  assert.equal(atlasPlaybackFrame(0,123456,24,1),0);
+});
+
+test('shared ALL render group works for both rotations, with exact orientation preferred',()=>{
+ const shared={...group,direction:'ALL'};
+ assert.deepEqual(staticMapSprite(object,{groups:[shared]}),{path:layer.assets[0]});
+ assert.deepEqual(staticMapSprite({...object,direction:1},{groups:[shared]}),{path:layer.assets[0]});
+ const specific={...group,layers:[{assets:['assets/house/specific_SW.png']}]};
+ assert.deepEqual(staticMapSprite(object,{groups:[shared,specific]}),{path:'assets/house/specific_SW.png'});
+ assert.equal(staticMapSprite(object,{groups:[shared,shared]}),null);
+});
+test('tall decoded sprite can be visible with footprint below viewport',()=>{
+ const footprint=pointBounds([{x:50,y:240},{x:100,y:260}]);
+ assert.equal(overlapsViewport(footprint,200,200),false);
+ const sprite=staticMapRect([{x:50,y:240},{x:100,y:260}],100,160,1);
+ assert.equal(overlapsViewport(sprite,200,200),true);
+});
+test('visibility includes edges and near viewport margin',()=>{
+ assert.equal(overlapsViewport({x:-20,y:0,width:20,height:10},100,100),true);
+ assert.equal(overlapsViewport({x:120,y:20,width:10,height:10},100,100),false);
+ assert.equal(overlapsViewport({x:120,y:20,width:10,height:10},100,100,20),true);
+});
+test('bounds reject invalid geometry and support negative projected coordinates',()=>{
+ assert.deepEqual(pointBounds([{x:-10,y:8},{x:4,y:-2}]),{x:-10,y:-2,width:14,height:10});
+ assert.equal(pointBounds([]),null);assert.equal(pointBounds([{x:NaN,y:0}]),null);
+ assert.equal(overlapsViewport({x:0,y:0,width:-1,height:1},100,100),false);
+ assert.equal(overlapsViewport({x:0,y:0,width:1,height:1},0,100),false);
 });
