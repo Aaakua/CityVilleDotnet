@@ -73,11 +73,11 @@ public sealed record NativeCitySnapshot(int Version, string CityName, int Level,
                     size.Item1 > 0 && size.Item2 > 0 ? size.Item1 : null,
                     size.Item1 > 0 && size.Item2 > 0 ? size.Item2 : null,
                     o.GetItemName(), o.ContractName, o.TargetBuildingName, o.Stage,
-                    o.CurrentState is null ? null : (int)o.CurrentState.Value, o.FinishedBuilds, o.RequiredStages);
+                    o.CurrentState is null ? null : (int)o.CurrentState.Value, o.FinishedBuilds, o.RequiredStages, o.StreakLength, o.EnergyModifier, o.ActivationTime, o.InactiveTime);
             }).ToArray());
 }
 
 public sealed record NativeRect(int X,int Y,int Width,int Height);
 public sealed record NativeObject(int Id,string ItemName,string ClassName,string State,int X,int Y,int Z,int Direction,int? FootprintWidth = null,int? FootprintHeight = null, string? EffectiveItemName = null,
     string? ContractName = null, string? TargetBuildingName = null, int? ConstructionStage = null,
-    int? ConstructionState = null, int? FinishedBuilds = null, int? RequiredStages = null);
+    int? ConstructionState = null, int? FinishedBuilds = null, int? RequiredStages = null, int StreakLength = 0, int EnergyModifier = 0, long? ActivationTime = null, long? InactiveTime = null);
