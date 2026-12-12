@@ -1288,6 +1288,8 @@
         <item name="test_mun_short_cycle" type="municipal" className="Municipal">
             <sizeX>2</sizeX><sizeY>2</sizeY><coinYield>20</coinYield><growTime>0.0001</growTime><gates/>
         </item>
+        <!-- Synthetic power station for construction regression, not original asset metadata. -->
+        <item name="test_power_station" type="powerstation" className="PowerStation"><sizeX>2</sizeX><sizeY>2</sizeY><construction>construction_3x3_2stage</construction><gates/></item>
     </items>
 
     <validators>
