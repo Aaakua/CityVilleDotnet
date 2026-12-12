@@ -52,6 +52,8 @@ services:
       # portal files directly rather than relying on an old external asset pack.
       - ./CityVilleDotnet.Api/wwwroot/css/portal-theme.css:/app/wwwroot/css/portal-theme.css:ro
       - ./CityVilleDotnet.Api/wwwroot/js/portal-theme.js:/app/wwwroot/js/portal-theme.js:ro
+      - ./CityVilleDotnet.Api/wwwroot/lib/bootstrap:/app/wwwroot/lib/bootstrap:ro
+      - ./CityVilleDotnet.Api/wwwroot/lib/bootstrap-icons:/app/wwwroot/lib/bootstrap-icons:ro
       - ./logs:/app/logs
       - lab-keys:/app/keys
     networks:
