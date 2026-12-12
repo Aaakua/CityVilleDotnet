@@ -96,3 +96,8 @@ I fixed an identified cache lifetime defect: the first 48 unique sprite paths co
 ### validation-2012-html5-batch-08 — partial candidate
 
 I implemented optional on-map playback of simple original single-layer AnimatedBitmap atlases for static decorations and rainbow decorations with matching orientation. The frame grid and source are validated, each frame is cropped, and the shared sprite cache retains its existing bounds. The 6 FPS diagnostic clock pauses in hidden tabs and skips cache-demand recomputation on animation-only redraws. Four new Node regressions cover eligible metadata, exclusions, malformed grids and frame cropping/wrapping. This is not original Flash timing/anchoring; complex layers, reconstructed atlas provenance and real-browser performance still need validation. No gameplay writes. I used AI assistance.
+
+
+### validation-2012-html5-batch-09 — validation update
+
+I corrected pointer release handling to use the final displacement even without a final move event, retain the drag threshold after crossing it, avoid unnecessary reverse-array allocation for object picking, and handle capture loss/cancel for the matching pointer. I also abort stale snapshot requests on pagehide and restore the optional sprite/animation controls after back-forward cache restoration. Four Node regressions exercise drag and picking geometry. Browser event lifecycle still requires local testing; no gameplay writes. I used AI assistance.
