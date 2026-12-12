@@ -132,3 +132,8 @@ ZIP/XML: 24 referencias de animación ausentes en Área 51 nivel 5, 28 en recepc
 ### CV-038 — integrado, 2026-12-11
 
 CI de candidatos confirmado: 976 .NET + 6 Node = 982/982 en cada repositorio, cero fallidas/omitidas, cero errores; 14 advertencias conocidas. [Privado](https://github.com/Aaakua/CVPRIV/actions/runs/48829187505) / [Público](https://github.com/Aaakua/CityVilleDotnet/actions/runs/48829232749). Integración fast-forward de commits aprobados. CI de ramas finales y render real pendientes. CV-037 aprobó CI de ambas ramas finales, incluidas sus actualizaciones documentales. No se reconstruyeron las animaciones perdidas.
+
+
+### CV-040 — cine nocturno, museo flotante y parque Halloween (2026-12-12)
+
+Auditoría directa del ZIP original: 18 referencias AnimatedBitmap ausentes en bus_night_movie_theater (SW10/SE8), 22 en deco_floating_museum y mun_floating_museum (SE11 cada uno; SW conserva sus atlas), 20 en hall_mun_ghoulish_amusement_park (10 por orientación). Bases originales presentes. Se preservan originales y atlas recuperados por el algoritmo previo; únicamente se omiten referencias permitidas todavía ausentes cuando la base exacta está presente. No se modifican economía, SWF, lógica ni XML fuente. Ocho regresiones, esperado 990 pruebas. Candidato separado de CV-023/CV-039; no integrar hasta CI. Estadio europeo CV-036 confirmado por usuario en 5221; estas nuevas visuales aún requieren cliente real.

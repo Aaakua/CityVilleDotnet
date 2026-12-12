@@ -655,6 +655,54 @@ public static class CompatibleGameSettings
         }
     }
 
+    // The original archive preserves these bases. Remove only explicitly listed
+    // missing animation layers, after the general atlas recovery has run.
+    private static void RepairCinemaMuseumParkOverlays(XDocument doc, HashSet<string> exact, ILogger logger)
+    {
+        foreach (var item in doc.Descendants("items").Elements("item"))
+        {
+            var name = (string?)item.Attribute("name");
+            var spec = name switch
+            {
+                "bus_night_movie_theater" => ("assets/businesses/bus_night_movie_theater/", "bus_night_movie_theater_", new[] {
+                    "FX_pink_01_7_144x106.png", "FX_yellow_10_38x72.png", "FX_blue_7_38x34.png", "FX_pink_7_42x82.png",
+                    "FX_pink_03_4_144x60.png", "FX_yellow_02_6_46x28.png", "people_24_58x32.png",
+                    "FX_yellow_03_6_18x18.png", "FX_screen_2_48x44.png", "FX_roof_8_64x50.png" }),
+                "deco_floating_museum" or "mun_floating_museum" => ("assets/municipals/mun_floating_museum/", "mun_floating_museum_", new[] {
+                    "mun_floating_museum_propeller1_12_50x30.png", "mun_floating_museum_propeller2_12_28x34.png",
+                    "mun_floating_museum_flag1_24_24x34.png", "mun_floating_museum_flag2_24_32x22.png",
+                    "mun_floating_museum_propeller3_12_36x48.png", "mun_floating_museum_propeller4_12_38x48.png",
+                    "mun_floating_museum_globe_12_32x84.png", "mun_floating_museum_smoke_24_36x48.png" }),
+                "hall_mun_ghoulish_amusement_park" => ("assets/municipals/hall_mun_ghoulish_amusement_park/", "bus_ghoulish_amusement_park_", new[] {
+                    "bus_ghoulish_amusement_park_pumpkin_40_18x32.png", "bus_ghoulish_amusement_park_coaster_40_146x50.png",
+                    "bus_ghoulish_amusement_park_flagA_20_14x30.png", "bus_ghoulish_amusement_park_flagB_20_14x30.png",
+                    "bus_ghoulish_amusement_park_Frankie_24_34x42.png", "bus_ghoulish_amusement_park_witch_30_36x54.png",
+                    "bus_ghoulish_amusement_park_mummy_20_40x48.png", "bus_ghoulish_amusement_park_zombie_15_26x36.png" }),
+                _ => default
+            };
+            var (folder, prefix, files) = spec;
+            if (files is null) continue;
+            foreach (var group in item.Elements("image").Where(g => (string?)g.Attribute("name") == "static"))
+            {
+                var angle = (string?)group.Attribute("direction");
+                if (angle is not ("SW" or "SE")) continue;
+                if (name is "deco_floating_museum" or "mun_floating_museum" && angle != "SE") continue;
+                var basePath = folder + prefix + angle + ".png";
+                if (!exact.Contains(basePath) || !group.Elements("image").Any(i =>
+                        i.Attribute("className") is null && string.Equals((string?)i.Attribute("url"), basePath, StringComparison.OrdinalIgnoreCase)))
+                    continue;
+                var allowed = files.Select(f => folder + angle + "_" + f).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                foreach (var layer in group.Elements("image").Where(i => (string?)i.Attribute("className") == "AnimatedBitmap").ToArray())
+                {
+                    var urls = layer.DescendantsAndSelf().Attributes("url").Select(a => a.Value).ToArray();
+                    if (urls.Length != 1 || exact.Contains(urls[0]) || !allowed.Contains(urls[0])) continue;
+                    layer.Remove();
+                    logger.LogInformation("Omitted missing optional overlay for {Item}: {Asset}", name, urls[0]);
+                }
+            }
+        }
+    }
+
     public static byte[] Build(string root, ILogger logger)
     {
         var doc = XDocument.Load(Path.Combine(root, "gameSettings.xml"), LoadOptions.PreserveWhitespace);
@@ -713,6 +761,7 @@ public static class CompatibleGameSettings
         RepairEuroStadiumOverlays(doc, exact, logger);
         RepairGlassDanceClubOverlays(doc, exact, logger);
         RepairArea51AndWeddingOverlays(doc, exact, logger);
+        RepairCinemaMuseumParkOverlays(doc, exact, logger);
         logger.LogInformation("Visual compatibility XML: repaired {Count} animation references ({Angles} alternate orientations)", changed, otherAngles);
         using var stream = new MemoryStream();
         doc.Save(stream, SaveOptions.DisableFormatting);

@@ -359,4 +359,54 @@ public sealed class ReportedVisualRegressionTests : IDisposable
         var doc = Build($"<items><item name='mun_wedding_reception_cosmo_2'>{SpecialGroup("SW", WeddingCosmo + "mun_wedding_cosmopolitan_SW.png", layer)}</item></items>");
         Assert.Single(doc.Descendants("asset"));
     }
+
+    [Theory]
+    [InlineData("bus_night_movie_theater", "SW", "assets/businesses/bus_night_movie_theater/", "bus_night_movie_theater_", "FX_pink_01_7_144x106.png")]
+    [InlineData("bus_night_movie_theater", "SE", "assets/businesses/bus_night_movie_theater/", "bus_night_movie_theater_", "FX_roof_8_64x50.png")]
+    [InlineData("mun_floating_museum", "SE", "assets/municipals/mun_floating_museum/", "mun_floating_museum_", "mun_floating_museum_propeller1_12_50x30.png")]
+    [InlineData("deco_floating_museum", "SE", "assets/municipals/mun_floating_museum/", "mun_floating_museum_", "mun_floating_museum_flag1_24_24x34.png")]
+    [InlineData("hall_mun_ghoulish_amusement_park", "SW", "assets/municipals/hall_mun_ghoulish_amusement_park/", "bus_ghoulish_amusement_park_", "bus_ghoulish_amusement_park_flagB_20_14x30.png")]
+    [InlineData("hall_mun_ghoulish_amusement_park", "SE", "assets/municipals/hall_mun_ghoulish_amusement_park/", "bus_ghoulish_amusement_park_", "bus_ghoulish_amusement_park_coaster_40_146x50.png")]
+    public void CinemaMuseumPark_OmitsKnownMissingLayersOnly(string id, string angle, string folder, string prefix, string file)
+    {
+        var basePath = folder + prefix + angle + ".png";
+        Png(basePath, 200, 283);
+        var layer = SpecialOverlay(folder + angle + "_" + file);
+        var unknown = SpecialOverlay(folder + "unknown.png");
+        var doc = Build($"<items><item name='{id}'><cost>100</cost>{SpecialGroup(angle, basePath, layer + layer + unknown)}</item></items>");
+        var item = doc.Descendants("item").Single();
+        Assert.Equal(folder + "unknown.png", (string?)item.Descendants("asset").Single().Attribute("url"));
+        Assert.Equal(basePath, (string?)item.Element("image")!.Element("image")!.Attribute("url"));
+        Assert.Equal("100", item.Element("cost")!.Value);
+        Assert.Equal("-1", (string?)item.Element("image")!.Element("image")!.Attribute("offsetX"));
+    }
+
+    [Fact]
+    public void FloatingMuseum_PreservesOriginalAndRecoveredAtlasAndShadow()
+    {
+        const string folder = "assets/municipals/mun_floating_museum/";
+        const string basePath = folder + "mun_floating_museum_SE.png";
+        const string original = folder + "SE_mun_floating_museum_flag1_24_24x34.png";
+        const string recovered = folder + "SW_mun_floating_museum_propeller1_12_50x30.png";
+        Png(basePath, 178, 192);
+        Png(original, 144, 136);
+        Png(recovered, 200, 90);
+        var layer = $"<image className='AnimatedBitmap' numFrames='12' frameWidth='50' frameHeight='30'><asset url='{folder}SE_mun_floating_museum_propeller1_12_50x30.png'/></image>";
+        var doc = Build($"<items><item name='mun_floating_museum'>{SpecialGroup("SE", basePath, SpecialOverlay(original) + layer + $"<image url='{folder}mun_floating_museum_shadow.png'/>")}</item></items>");
+        Assert.Equal(new[] { original, recovered }, doc.Descendants("asset").Select(a => (string?)a.Attribute("url")).ToArray());
+        Assert.Contains(doc.Descendants("image"), i => (string?)i.Attribute("url") == folder + "mun_floating_museum_shadow.png");
+    }
+
+    [Fact]
+    public void CinemaMuseumPark_WithoutMatchingBaseOrWithOtherIdDoesNotHideMissingArt()
+    {
+        const string folder = "assets/businesses/bus_night_movie_theater/";
+        var path = folder + "bus_night_movie_theater_SW.png";
+        var layer = SpecialOverlay(folder + "SW_FX_roof_8_64x50.png");
+        var doc = Build($"<items><item name='bus_night_movie_theater'>{SpecialGroup("SW", path, layer)}</item></items>");
+        Assert.Single(doc.Descendants("asset"));
+        Png(path, 182, 158);
+        doc = Build($"<items><item name='other_theater'>{SpecialGroup("SW", path, layer)}</item></items>");
+        Assert.Single(doc.Descendants("asset"));
+    }
 }
