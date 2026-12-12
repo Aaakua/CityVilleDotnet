@@ -27,6 +27,7 @@ on:
       - validation-2012-portal-backup-safety
       - validation-2012-ski-overlays
       - validation-2012-classic-health
+      - validation-2012-classic-batch-01
   pull_request:
     branches:
       - main

@@ -40,3 +40,8 @@ I separate integrated code from lab-only candidates and real-client confirmation
 ### CV-044 — Classic smoke check (candidate)
 
 I added a read-only PowerShell health check for the existing classic containers and port 5221. It reports only container status and HTTP status codes for the game and tracked portal assets; no credentials, SQL queries, writes, restart or backup operations. It requires SQL healthy, API running and expected HTTP responses. A Windows self-test checks positive and negative classifications. This is not evidence of save integrity or real gameplay. The remaster remains isolated and will be the final migration, never an intermediate dependency of Classic. AI-assisted implementation; actual Docker smoke test pending.
+
+
+### Classic batch 01 — read-only diagnostics hardening
+
+I grouped five operational improvements: (1) explicit no-redirect HTTP client, (2) only the local Account/Login redirect counts as a valid Game response, (3) validate CSS/JS MIME to reject HTML fallback pages, (4) check the generated compatible XML response, and (5) verify six essential original resource files inside the running API container. The Windows self-test covers these conditions and stopped services. This batch changes no gameplay, data, assets or runtime server code. I use AI-assisted implementation and require local Docker validation; a green CI is not proof of saved-game integrity. Batches target five to ten related changes per environment, with one CI gate before integration.
