@@ -111,3 +111,13 @@ export function restoreSelection(objects,id){
     }
     return match;
 }
+
+
+// Never infer completion or grant rewards from an inconsistent saved counter.
+export function constructionProgress(object){
+    if(!object||typeof object.targetBuildingName!=='string'||!object.targetBuildingName)return null;
+    const completed=object.finishedBuilds,required=object.requiredStages;
+    if(!Number.isSafeInteger(completed)||!Number.isSafeInteger(required)||required<=0||completed<0||completed>required)
+        return {target:object.targetBuildingName,valid:false};
+    return {target:object.targetBuildingName,valid:true,completed,required,atGate:completed===required};
+}
