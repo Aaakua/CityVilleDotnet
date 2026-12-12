@@ -90,9 +90,11 @@ export function indexVisualItems(items){
     if(!Array.isArray(items))return result;
     for(const item of items){
         if(!item||typeof item.name!=='string'||!item.name||result.has(item.name))continue;
-        const groups=Array.isArray(item.groups)?item.groups.filter(group=>group&&typeof group==='object'&&Array.isArray(group.layers))
-            .map(group=>({...group,layers:group.layers.filter(layer=>layer&&typeof layer==='object'&&Array.isArray(layer.assets))
-                .map(layer=>({...layer,assets:layer.assets.filter(path=>typeof path==='string')}))})):[];
+        // Never turn an incomplete multi-layer image into an apparently valid
+        // single-layer sprite by dropping malformed layers or orientations.
+        const valid=Array.isArray(item.groups)&&item.groups.every(group=>group&&typeof group==='object'&&Array.isArray(group.layers)&&
+            group.layers.every(layer=>layer&&typeof layer==='object'&&Array.isArray(layer.assets)&&layer.assets.every(path=>typeof path==='string')));
+        const groups=valid?item.groups:[];
         result.set(item.name,{...item,groups});
     }
     return result;
