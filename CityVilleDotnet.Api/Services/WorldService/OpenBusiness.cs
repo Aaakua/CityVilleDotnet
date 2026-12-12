@@ -1,5 +1,6 @@
 ﻿using CityVilleDotnet.Api.Common.Amf;
 using CityVilleDotnet.Common.Settings;
+using CityVilleDotnet.Common.Enums;
 using CityVilleDotnet.Domain.Entities;
 using CityVilleDotnet.Domain.Enums;
 using CityVilleDotnet.Persistence;
@@ -33,6 +34,10 @@ internal sealed class OpenBusiness(CityVilleDbContext context) : AmfService<Open
 
         if (gameItem is null)
             throw new Exception($"Can't find game item with name {obj.ItemName}");
+
+        // Stale queued requests must not debit goods before state validation.
+        if (obj.State is WorldObjectState.Open or WorldObjectState.ClosedHarvestable)
+            return new CityVilleResponse().Error(GameErrorType.InvalidState);
 
         player.ProcessGoods(gameItem);
 
