@@ -14,7 +14,7 @@ public partial class Player
     // Only called after a validated, successful supply. Reload/timer/rejected requests do not count.
     public void RecordStreakSupply(WorldObject obj)
     {
-        if (obj.StreakLength <= 0) return;
+        if (obj.Deleted || obj.StoredInId is not null || obj.StreakLength <= 0) return;
         foreach (var quest in Quests.Where(q => q.QuestType == QuestType.Active))
         {
             var definition = QuestSettingsManager.Instance.GetItem(quest.Name);
