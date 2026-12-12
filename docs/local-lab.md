@@ -30,3 +30,8 @@ docker compose -p cityville2012-lab -f compose.lab.yml stop
 ```
 
 Conserva datos de prueba. No usar down -v. El laboratorio no está desplegado en una URL pública y no se ha ejecutado en Docker Desktop del propietario desde este chat. Validar configuración y arranque en la máquina real. No declarar CV-023 integrado aunque CI esté verde.
+
+
+### CV-039 — FTUE/tienda del laboratorio, 2026-12-12
+
+Reporte manual: estadio europeo confirmado visualmente en 5221; en 5222 (20d7b76) ciudad nueva nivel 1 carga, tutorial ausente en SWF2ES y Ruffle; tienda con categorías sin traducir y deformación de banner. Log: aplicación y Samantha inicializadas; registro HTTP 302, initUser/onInteractive/preloadWorld en ambos, sin completeTutorial ni excepción AMF visible; antiforgery key mismatch previo al registro; SQL 18456 state 38 inicial seguido de creación CityVilleLab. Configuración de experimentos igual a rama base y referencia besuper; cv_disable_startup_popups=1, cv_suppress_idle_dialogs=1, cv_market_3=3. No se atribuye causalidad todavía. Candidato añade controles A/B opt-in por configuración de laboratorio, log de IsNew/FirstDay/Level/QuestCount, cookie antiforgery propia, 6 pruebas. Sin cambiar SWF, economía ni completar tutorial. Mantener CV-023 retenido; no modificar principal. Probar por separado /Game?labtest=popups, /Game?labtest=market, /Game?labtest=original (XML original; visuales reparados pueden reaparecer defectuosos temporalmente). Volver a /Game para configuración habitual. Esperadas 1006 pruebas; validación real pendiente.

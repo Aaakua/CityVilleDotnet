@@ -66,7 +66,25 @@ public class GameModel(UserManager<ApplicationUser> userManager, CityVilleDbCont
             return vars;
         }
     }
-    public List<Experiment> Experiments => configuration.GetSection("experiments").Get<List<Experiment>>() ?? new List<Experiment>();
+    // Explicit lab-only A/B controls. No saved state or default configuration changes.
+    private string LabTest => configuration.GetValue<bool>("LabDiagnostics:Enabled")
+        ? Request.Query["labtest"].ToString() : string.Empty;
+
+    public List<Experiment> Experiments
+    {
+        get
+        {
+            var experiments = configuration.GetSection("experiments").Get<List<Experiment>>() ?? [];
+            foreach (var experiment in experiments)
+            {
+                if (LabTest == "popups" && experiment.Name is "cv_disable_startup_popups" or "cv_suppress_idle_dialogs")
+                    experiment.Variant = 0;
+                if (LabTest == "market" && experiment.Name == "cv_market_3")
+                    experiment.Variant = 0;
+            }
+            return experiments;
+        }
+    }
     
     public async Task<IActionResult> OnGetAsync()
     {
@@ -224,7 +242,7 @@ public class GameModel(UserManager<ApplicationUser> userManager, CityVilleDbCont
             ["generateSchema"] = "1",
             ["sn_app_url"] = $"{Request.Scheme}://{Request.Host}{Request.PathBase}/Game",
             ["snapiEnable"] = "1",
-            ["game_config_url"] = compatibilitySettings.Url(Request),
+            ["game_config_url"] = LabTest == "original" ? $"{Request.Scheme}://{Request.Host}{Request.PathBase}/gameSettings.xml?v=lab-original" : compatibilitySettings.Url(Request),
             ["quest_url"] = $"{Request.Scheme}://{Request.Host}{Request.PathBase}/questSettings.xml?v=1",
             ["effects_config_url"] = $"{Request.Scheme}://{Request.Host}{Request.PathBase}/effectsConfig.xml",
             ["font_mapper_url"] = $"{Request.Scheme}://{Request.Host}{Request.PathBase}/FontMapper.swf",

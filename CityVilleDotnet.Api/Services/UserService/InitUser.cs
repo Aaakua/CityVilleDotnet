@@ -12,7 +12,7 @@ using CityVilleDotnet.Domain.Enums;
 
 namespace CityVilleDotnet.Api.Services.UserService;
 
-internal sealed class InitUser(CityVilleDbContext context) : AmfService
+internal sealed class InitUser(CityVilleDbContext context, ILogger<InitUser>? logger = null) : AmfService
 {
     public override async Task<ASObject> HandlePacket(object[] @params, Guid playerId, CancellationToken cancellationToken)
     {
@@ -139,6 +139,8 @@ internal sealed class InitUser(CityVilleDbContext context) : AmfService
             .Where(w => w.Player!.Id == user.Id)
             .ToListAsync(cancellationToken);
 
+        logger?.LogInformation("InitUser state: IsNew={IsNew} FirstDay={FirstDay} Level={Level} Quests={QuestCount}",
+            user.IsNew, user.FirstDay, user.Level, user.Quests.Count);
         var userObj = AmfConverter.Convert(user.ToDto(allWorlds));
 
         var quests = new ASObject();

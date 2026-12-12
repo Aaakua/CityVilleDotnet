@@ -71,6 +71,10 @@ builder.Services.ConfigureApplicationCookie(options =>
     options.ExpireTimeSpan = TimeSpan.FromDays(14);
 });
 
+var antiforgeryCookieName = builder.Configuration["Authentication:AntiforgeryCookieName"];
+if (!string.IsNullOrWhiteSpace(antiforgeryCookieName))
+    builder.Services.AddAntiforgery(options => options.Cookie.Name = antiforgeryCookieName);
+
 var discordClientId = builder.Configuration["Discord:ClientId"];
 
 if (!string.IsNullOrEmpty(discordClientId))

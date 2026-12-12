@@ -36,6 +36,8 @@ services:
       URLS: http://0.0.0.0:5221
       AllowedHosts: localhost;127.0.0.1
       Authentication__CookieName: CityVille2012.Lab.Identity
+      Authentication__AntiforgeryCookieName: CityVille2012.Lab.Antiforgery
+      LabDiagnostics__Enabled: "true"
       DataProtection__KeyPath: /app/keys
       DefaultFlashPlayer: swf2es
       DisableDatabaseAutoClose: "true"

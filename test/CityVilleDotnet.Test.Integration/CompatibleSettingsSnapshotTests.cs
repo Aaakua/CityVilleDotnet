@@ -72,6 +72,50 @@ public sealed class CompatibleSettingsSnapshotTests
         Assert.DoesNotContain("gameSettings.compat.xml", alternate);
     }
 
+
+    [Theory]
+    [InlineData(false, "popups", 1, 1, 3)]
+    [InlineData(true, "popups", 0, 0, 3)]
+    [InlineData(true, "market", 1, 1, 0)]
+    [InlineData(true, "unknown", 1, 1, 3)]
+    public void LabExperimentsOnlyChangeExplicitAllowedVariants(bool enabled, string mode, int popups, int idle, int market)
+    {
+        var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["LabDiagnostics:Enabled"] = enabled.ToString(),
+            ["experiments:0:name"] = "cv_disable_startup_popups", ["experiments:0:variant"] = "1",
+            ["experiments:1:name"] = "cv_suppress_idle_dialogs", ["experiments:1:variant"] = "1",
+            ["experiments:2:name"] = "cv_market_3", ["experiments:2:variant"] = "3",
+            ["experiments:3:name"] = "cv_downtown", ["experiments:3:variant"] = "1"
+        }).Build();
+        var context = Context();
+        context.Request.QueryString = new QueryString("?labtest=" + mode);
+        var page = new GameModel(null!, null!, config, new TestEnvironment(), Snapshot("<settings/>"))
+        {
+            PageContext = new PageContext { HttpContext = context }
+        };
+        Assert.Equal(new[] { popups, idle, market, 1 }, page.Experiments.Select(e => e.Variant).ToArray());
+        context.Request.QueryString = QueryString.Empty;
+        Assert.Equal(new[] { 1, 1, 3, 1 }, page.Experiments.Select(e => e.Variant).ToArray());
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void OriginalXmlProbeRequiresLabConfiguration(bool enabled)
+    {
+        var context = Context();
+        context.Request.QueryString = new QueryString("?labtest=original");
+        var page = new GameModel(null!, null!, new ConfigurationBuilder().AddInMemoryCollection(
+            new Dictionary<string, string?> { ["LabDiagnostics:Enabled"] = enabled.ToString() }).Build(),
+            new TestEnvironment(), Snapshot("<settings/>"))
+        {
+            PageContext = new PageContext { HttpContext = context }
+        };
+        Assert.Contains(enabled ? "/gameSettings.xml?v=lab-original" : "/gameSettings.compat.xml?v=", page.BuildFlashVars());
+        Assert.Contains("swfLocation=Game.2012.swf", page.BuildFlashVars());
+    }
+
     private sealed class TestEnvironment : IWebHostEnvironment
     {
         public string ApplicationName { get; set; } = "Test";
