@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {project,unproject,depthOrder,zoomAt,hitDiamond,validateSnapshot,footprintCorners,hitFootprint,fitCity,cityBounds,focusBounds,resizeView,dragResult,pickObject,indexVisualItems,restoreSelection,constructionProgress} from '../../CityVilleDotnet.Api/wwwroot/native/iso-core.mjs';
+import {project,unproject,depthOrder,zoomAt,hitDiamond,validateSnapshot,footprintCorners,hitFootprint,fitCity,cityBounds,focusBounds,resizeView,dragResult,pickObject,indexVisualItems,restoreSelection,constructionProgress,infrastructureStatus} from '../../CityVilleDotnet.Api/wwwroot/native/iso-core.mjs';
 test('projection origin and axes',()=>{assert.deepEqual(project(0,0),{x:0,y:0});assert.deepEqual(project(1,0),{x:32,y:16});assert.deepEqual(project(0,1),{x:-32,y:16});});
 test('inverse supports negative coordinates and elevation',()=>{for(const p of [[2,8,0],[-9,4,3],[0,-1,4]]){const q=project(...p);assert.deepEqual(unproject(q.x,q.y,p[2]),{x:p[0],y:p[1]});}});
 test('depth ordering deterministic and nonmutating',()=>{const a=[{id:2,x:3,y:1,z:0},{id:3,x:1,y:1,z:0},{id:1,x:3,y:1,z:0}];assert.deepEqual(depthOrder(a).map(o=>o.id),[3,1,2]);assert.equal(a[0].id,2);});
@@ -104,4 +104,14 @@ test('completed construction stages are not a claim that the material gate is sa
 test('missing and inconsistent construction counters are not guessed',()=>{
  for(const pair of [[null,5],[1,null],[-1,5],[6,5],[1,0],[1.5,5]])assert.deepEqual(constructionProgress({targetBuildingName:'airport',finishedBuilds:pair[0],requiredStages:pair[1]}),{target:'airport',valid:false});
  assert.equal(constructionProgress({itemName:'house'}),null);
+});
+
+test('power infrastructure reports saved state, not calculated readiness',()=>{
+ assert.deepEqual(infrastructureStatus({className:'PowerStation',streakLength:3,energyModifier:5,activationTime:123}),{valid:true,streakLength:3,energyModifier:5,recordedState:'active'});
+ assert.deepEqual(infrastructureStatus({className:'PowerStation',streakLength:-2,energyModifier:0,inactiveTime:456}),{valid:true,streakLength:-2,energyModifier:0,recordedState:'inactive'});
+ assert.deepEqual(infrastructureStatus({className:'PowerStation',streakLength:0,energyModifier:0}),{valid:true,streakLength:0,energyModifier:0,recordedState:'unknown'});
+});
+test('invalid saved infrastructure data is explicit',()=>{
+ for(const patch of [{energyModifier:-1},{streakLength:1.5},{activationTime:-1},{activationTime:1,inactiveTime:2}])assert.deepEqual(infrastructureStatus({className:'PowerStation',streakLength:0,energyModifier:0,...patch}),{valid:false});
+ assert.equal(infrastructureStatus({className:'Residence',streakLength:0,energyModifier:0}),null);
 });
