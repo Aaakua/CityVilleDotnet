@@ -237,4 +237,40 @@ public class HarvestTest(DatabaseFixture fixture) : IntegrationTest(fixture)
 
         updatedBusiness.State.Should().Be(WorldObjectState.Closed);
     }
+
+    [Fact]
+    public async Task Harvest_ShortCycleRejectsRepeatedQueuedTimestampButAllowsNewCycle()
+    {
+        var previous=ServerUtils.TimeProvider;
+        var start=DateTimeOffset.FromUnixTimeSeconds(1700000000L);
+        var clock=new FakeTimeProvider(start);
+        ServerUtils.TimeProvider=clock;
+        try
+        {
+            var building=Faker.WorldObject(itemName:"test_mun_short_cycle",className:BuildingClassType.Municipal,
+                state:WorldObjectState.Planted,plantTime:ServerUtils.GetCurrentTime()-OneHourMs,x:10,y:10);
+            var player=Faker.Player(world:Faker.World(objects:[building]));
+            await Context.AddAsync(player,TestContext.Current.CancellationToken);
+            await Context.SaveChangesAsync(TestContext.Current.CancellationToken);
+            Context.ChangeTracker.Clear();
+            var handler=new Harvest(Context,NullLogger<Harvest>.Instance,new ConfigurationBuilder().Build());
+            var request=CreateHarvestRequest(10,10);
+            request.ClientEnqueueTime=start.AddSeconds(-20).ToUnixTimeSeconds();
+            var first=await handler.HandlePacket(request,player.Id,TestContext.Current.CancellationToken);
+            Assert.Equal(0,Convert.ToInt32(first["errorType"]));
+            Context.ChangeTracker.Clear();
+            var before=await Context.Set<Player>().AsNoTracking().FirstAsync(x=>x.Id==player.Id,TestContext.Current.CancellationToken);
+            var replay=await handler.HandlePacket(request,player.Id,TestContext.Current.CancellationToken);
+            Assert.Equal((int)CityVilleDotnet.Common.Enums.GameErrorType.InvalidState,Convert.ToInt32(replay["errorType"]));
+            Context.ChangeTracker.Clear();
+            var after=await Context.Set<Player>().AsNoTracking().FirstAsync(x=>x.Id==player.Id,TestContext.Current.CancellationToken);
+            Assert.Equal(before.Gold,after.Gold);
+            Assert.Equal(before.Energy,after.Energy);
+            clock.Advance(TimeSpan.FromSeconds(10));
+            request.ClientEnqueueTime=clock.GetUtcNow().ToUnixTimeSeconds();
+            var next=await handler.HandlePacket(request,player.Id,TestContext.Current.CancellationToken);
+            Assert.Equal(0,Convert.ToInt32(next["errorType"]));
+        }
+        finally {ServerUtils.TimeProvider=previous;}
+    }
 }
