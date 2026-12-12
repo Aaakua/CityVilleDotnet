@@ -116,3 +116,8 @@ I enforced a same-origin Content Security Policy on the native page (local scrip
 ### validation-2012-html5-batch-12 — candidate
 
 I exposed saved finishedBuilds and requiredStages in the authenticated read-only snapshot and added construction progress, explicit invalid-counter display and an independent inspector even when visual metadata is missing. A completed progress bar denotes completed work, not material-gate success. Three Node cases and one .NET test cover progress, invalid metadata and nonmutation. Native HTML5 remains same-origin and independent of the Flash CDN contingency; no new write actions. I used AI assistance.
+
+
+### validation-2012-html5-batch-13 — candidate
+
+I exposed persisted streak length, energy modifier, activation and inactivity timestamps in the authenticated read-only native snapshot. The inspector displays recorded infrastructure state even if artwork is missing, and explicitly marks inconsistent data; it does not infer live timer expiry or enable supply actions. Two Node tests and one .NET test cover saved state, invalid values and nonmutation. I used AI assistance.
