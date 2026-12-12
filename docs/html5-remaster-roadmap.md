@@ -106,3 +106,8 @@ I corrected pointer release handling to use the final displacement even without 
 ### validation-2012-html5-batch-10 — partial candidate
 
 I preserved unambiguous selection across snapshot refresh and normalized incomplete optional visual catalog data. Invalid layer/group structures remain schematic rather than silently dropping a layer and pretending the sprite is complete. Three Node regressions cover valid order, malformed structures and missing/duplicate selection IDs. Real-browser refresh still needs verification; no gameplay writes. I used AI assistance.
+
+
+### validation-2012-html5-batch-11 — local runtime candidate
+
+I enforced a same-origin Content Security Policy on the native page (local scripts/styles/fonts/connections, no embedded objects or base override, local form actions), no-referrer and explicit same-origin snapshot routing without redirects. Two source-level tests check the policy, local markup and snapshot path. Browser enforcement and disconnected playback still need real validation. No saves are written. I used AI assistance.
