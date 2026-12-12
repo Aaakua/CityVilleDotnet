@@ -59,3 +59,8 @@ Latest public CI: [Classic 998](https://github.com/Aaakua/CityVilleDotnet/action
 ### Classic batch 02 — CV-045 missing 104px portraits
 
 I audited the original archive and XML and found nine missing portrait paths across five item families (neighborhood 22 level 4, Area 51 visual levels 1/2/3/4/6, Louvre, Sydney Opera House, gumdrop factory). Their exact same-item and same-level 75×75 icons survive. I use explicit mappings, preserve original responses, exclude map art and resize to 104px with no-store provenance. Eleven regression cases. No gameplay, prices or level changes. I used AI assistance for analysis and implementation; actual appearance remains to be checked. Bridges remain in Lab. Expected 1009 tests plus Windows self-test.
+
+
+### Classic batch 02 — tenth increment: bounded startup diagnostic
+
+After my Docker rebuild, the original assets and SQL were present but all HTTP probes returned status 0 until the API completed startup. I added an optional `-StartupWaitSeconds 120` to the read-only Classic health script: retry only connection failures/503 for the Game probe with a bounded budget, then retain all strict redirect/MIME/assets checks. The default remains an immediate probe. 404, 429 and 500 are not silently retried. Added Windows self-test assertions. This completes the ten-change candidate with nine audited UI portraits; no save or economy changes. CI and the Lab visual verification are required before promoting. I used AI assistance.
