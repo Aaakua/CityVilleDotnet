@@ -86,3 +86,8 @@ I added ten inspector increments: a bounded elapsed-time clock; loop from the se
 ### validation-2012-html5-batch-06 — partial candidate
 
 I added support for a unique shared ALL-direction static group with exact orientation priority, actual decoded-sprite viewport overlap (tall buildings may extend beyond their footprints), and bounded nearby prefetch. Four Node cases cover shared groups, tall sprites, bounds and invalid geometry. Very distant uncached tall art can still be missed until approached. Browser comparison remains pending; no gameplay writes. I used AI assistance.
+
+
+### validation-2012-html5-batch-07 — partial candidate
+
+I fixed an identified cache lifetime defect: the first 48 unique sprite paths could permanently occupy all slots until a full reset. Demand now follows the viewport, deduplicates paths, selects nearest candidates deterministically, evicts out-of-demand bitmaps, aborts requests and discards late results. The original 48-path, 8-million-pixel and three-request limits remain. Three pure Node regressions cover demand selection; real browser lifecycle and memory tests remain pending. A failed pixel-budget load can remain schematic until demand changes or reload. I used AI assistance. No gameplay writes.
