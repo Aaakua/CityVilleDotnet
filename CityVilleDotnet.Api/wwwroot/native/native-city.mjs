@@ -1,5 +1,5 @@
 import {localPng,atlasGrid,frameRect,previewFit,pngDimensions,staticMapSprite,staticMapRect,originalPngResponse,atlasPlaybackFrame,overlapsViewport,pointBounds,selectSpriteDemand,animatedMapSprite,mapSpriteFrame} from './sprite-preview.mjs';
-import {project,depthOrder,zoomAt,hitDiamond,validateSnapshot,TILE_WIDTH,TILE_HEIGHT,footprintCorners,hitFootprint,fitCity,cityBounds,focusBounds,resizeView,dragResult,pickObject,indexVisualItems,restoreSelection,constructionProgress} from './iso-core.mjs';
+import {project,depthOrder,zoomAt,hitDiamond,validateSnapshot,TILE_WIDTH,TILE_HEIGHT,footprintCorners,hitFootprint,fitCity,cityBounds,focusBounds,resizeView,dragResult,pickObject,indexVisualItems,restoreSelection,constructionProgress,infrastructureStatus} from './iso-core.mjs';
 const canvas=document.querySelector('#city'), ctx=canvas.getContext('2d');
 const status=document.querySelector('#status'), selection=document.querySelector('#selection');
 let visualItems=new Map(), previewSequence=0, atlasPlayer=null;
@@ -232,6 +232,15 @@ function inspectVisuals(object){
     ++previewSequence;previewController?.abort();clearAtlasPlayer();
     const panel=document.querySelector('#visual-inspector'), target=document.querySelector('#visual-groups');
     target.replaceChildren();panel.hidden=!object;if(!object)return;
+    const infrastructure=infrastructureStatus(object);
+    if(infrastructure){
+        const info=document.createElement('p');
+        info.textContent=infrastructure.valid?'Infraestructura · Racha guardada: '+infrastructure.streakLength+
+            ' · Modificador de energía guardado: '+infrastructure.energyModifier+
+            ' · Estado registrado: '+({active:'activado',inactive:'inactivo',unknown:'sin registro'})[infrastructure.recordedState]+
+            ' (no calcula vencimientos)':'Infraestructura · Datos de racha o energía inconsistentes';
+        target.append(info);
+    }
     const progress=constructionProgress(object);
     if(progress){
         const info=document.createElement('p');
