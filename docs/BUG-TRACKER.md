@@ -110,3 +110,8 @@ I found that OpenBusiness debited goods before checking whether the business was
 
 
 I also restored the upstream-reference umbrella-help RPC WeatherService.ConsumeWeatherItem, adapting it to this branch's reward pipeline. It validates the named original NPC reward tables before mutation, requires an umbrella, consumes one, skips the default energy action pack and advances only matching giveWeatherItem tasks. Three SQL integration cases use synthetic definitions (no production rewards hard-coded). This is the rain-helper transaction, not proof of the weather station click/dialog contract. Forecast scheduling, other weather types, exact client validation and real asset availability remain unresolved. Reference: besuper/CityVilleDotnet commit 6232d94e537f5868e95b21fb33303b787f247099. I used AI assistance.
+
+
+### validation-2012-lab-batch-09 — partial candidate
+
+I hardened WorldObject.UpdateVisits against negative input, stored objects and overflow when adding a valid batch to persisted customer totals. Valid visit accumulation and the original readiness threshold remain unchanged; no new reward cap or harvest shortcut. Two regression cases verify rejected negative/overflow requests leave state unchanged and normal customer counts still close the business for harvest. The stored-object guard needs a dedicated regression and local reproduction. This does not establish the cause of the park office's infinite harvest. I used AI assistance.
