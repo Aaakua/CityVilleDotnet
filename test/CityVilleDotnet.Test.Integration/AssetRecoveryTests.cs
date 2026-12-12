@@ -249,4 +249,27 @@ public sealed class AssetRecoveryTests : IDisposable
         public string WebRootPath { get; set; } = "";
         public IFileProvider WebRootFileProvider { get; set; } = new NullFileProvider();
     }
+
+    [Theory]
+    [InlineData("/assets/rad/WonderCrafting/WonderCrafting.swf")]
+    [InlineData("/assets/RAD/WeatherStation/WeatherStation.swf")]
+    [InlineData("/assets/rad/WhaleRescue/WhaleRescue.swf")]
+    public async Task MissingInteractiveModuleNeverUsesDefaultSwf(string route)
+    {
+        Directory.CreateDirectory(Path.Combine(_root,"assets"));
+        File.WriteAllBytes(Path.Combine(_root,"assets","default.swf"),[70,87,83,9,8,0,0,0]);
+        var response=await Request(route);
+        Assert.Equal(404,response.StatusCode);
+        Assert.Equal("missing-rad-module",response.Headers["X-CityVille-Asset"].ToString());
+        Assert.Equal("no-store",response.Headers.CacheControl.ToString());
+        Assert.Equal(0,response.Body.Length);
+    }
+
+    [Fact]
+    public async Task InteractiveModuleOriginalResponseHasPriority()
+    {
+        var response=await Request("/assets/rad/WonderCrafting/WonderCrafting.swf",200);
+        Assert.Equal(200,response.StatusCode);
+        Assert.False(response.Headers.ContainsKey("X-CityVille-Asset"));
+    }
 }
