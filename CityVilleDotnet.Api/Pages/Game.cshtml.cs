@@ -40,10 +40,9 @@ public class GameModel(UserManager<ApplicationUser> userManager, CityVilleDbCont
     public string AssetLocale => System.IO.File.Exists(Path.Combine(environment.WebRootPath, "lang", $"locale_{GameLocale}.swf"))
         ? GameLocale : "en_US";
 
-    public string Swf2EsModule => Request.Query["engine"] != "cdn" &&
-        System.IO.File.Exists(Path.Combine(environment.WebRootPath, "emulators", "swf2es", "dist", "swf2es.js"))
-        ? Url.Content("~/emulators/swf2es/dist/swf2es.js")
-        : "https://unpkg.com/swf2es@0.1.51";
+    // Never load executable emulator code from a third-party CDN at play time.
+    public string Swf2EsModule => Url.Content("~/emulators/swf2es/dist/swf2es.js");
+    public bool HasLocalSwf2Es => System.IO.File.Exists(Path.Combine(environment.WebRootPath, "emulators", "swf2es", "dist", "swf2es.js"));
 
     public bool UseSwf2Es => Request.Query.TryGetValue("player", out var player)
         ? player == "swf2es"
