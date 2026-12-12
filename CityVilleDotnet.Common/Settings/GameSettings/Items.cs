@@ -388,16 +388,20 @@ public class GameItem
 
     public GameItem GetFirstDeriveItem(GameItem item)
     {
-        if (item.DerivesFrom is not null)
+        return ResolveDerivationRoot(item, GameSettingsManager.Instance.GetItem);
+    }
+
+    public static GameItem ResolveDerivationRoot(GameItem item, Func<string, GameItem?> find)
+    {
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        while (true)
         {
-            var parentItem = GameSettingsManager.Instance.GetItem(item.DerivesFrom);
-
-            if (parentItem is null) return item;
-
-            return GetFirstDeriveItem(parentItem);
+            if (!seen.Add(item.Name))
+                throw new InvalidOperationException($"Cyclic item derivation at {item.Name}");
+            if (item.DerivesFrom is not { } parent || find(parent) is not { } next)
+                return item;
+            item = next;
         }
-
-        return item;
     }
 
     public string? GetDefaultCommodityName()
