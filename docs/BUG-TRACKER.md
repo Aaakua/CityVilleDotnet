@@ -54,3 +54,8 @@ I distinguish automated CI, integration, real-client validation and complete acc
 Latest public CI: [Classic 998](https://github.com/Aaakua/CityVilleDotnet/actions/runs/49000837938), [Lab bridge candidate 1033](https://github.com/Aaakua/CityVilleDotnet/actions/runs/49003073404), [HTML5 phase 0 1031](https://github.com/Aaakua/CityVilleDotnet/actions/runs/49002975412). Windows PowerShell diagnostics passed on Lab and native branches. Known 14 compilation warnings, no failed/skipped tests in those runs. I need real-client validation for new sensitive changes before promotion.
 
 [Full earlier engineering record](https://github.com/Aaakua/CityVilleDotnet/blob/1f8af04a7e103082fc631a0f971f96ec248e22d6/docs/BUG-TRACKER.md) (historical Spanish notes, preserved in Git; not the current status).
+
+
+### Classic batch 03 — Whale atlas recovery audit (partial candidate)
+
+I added a read-only PowerShell audit covering ten exact atlas paths: six mother-whale atlases, two baby orientations and two orca orientations. It checks PNG headers, dimensions, divisible frame grids, a declared minimum frame count, SHA-256, and an explicitly marked alternate spelling for the sad SE image. Optional archive directories can be searched for matching filenames; a match is only a candidate, not proof of original provenance. The orca frame count is unverified and uses only a lower bound. Full decoding, visual parity, frame order and anchors must be checked before using any recovered file. No textures or save data are modified. This is one diagnostic improvement, not ten completed graphical fixes. I used AI assistance; Windows self-test and full CI required.
