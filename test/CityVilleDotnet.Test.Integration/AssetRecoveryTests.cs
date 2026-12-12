@@ -226,10 +226,12 @@ public sealed class AssetRecoveryTests : IDisposable
         Assert.Equal(original, ((MemoryStream)response.Body).ToArray());
     }
 
-    [Fact]
-    public async Task MissingSummerPromo_UsesNeutralJpegAtOriginalPanelDimensions()
+    [Theory]
+    [InlineData("summeradventure")]
+    [InlineData("deco_builder_gold")]
+    public async Task MissingMarketPromo_UsesNeutralJpegAtOriginalPanelDimensions(string promo)
     {
-        var response = await Request("/assets/market/promo/market2_promoPanel.summeradventure.jpg");
+        var response = await Request($"/assets/market/promo/market2_promoPanel.{promo}.jpg");
         Assert.Equal(200, response.StatusCode);
         Assert.Equal("image/jpeg", response.ContentType);
         Assert.Equal("missing-promo-neutral", response.Headers["X-CityVille-Asset"].ToString());
@@ -240,10 +242,12 @@ public sealed class AssetRecoveryTests : IDisposable
         Assert.Equal(331, image.Height);
     }
 
-    [Fact]
-    public async Task OriginalSummerPromoResponseHasPriority()
+    [Theory]
+    [InlineData("summeradventure")]
+    [InlineData("deco_builder_gold")]
+    public async Task OriginalMarketPromoResponseHasPriority(string promo)
     {
-        var response = await Request("/assets/market/promo/market2_promoPanel.summeradventure.jpg", 200);
+        var response = await Request($"/assets/market/promo/market2_promoPanel.{promo}.jpg", 200);
         Assert.Equal(200, response.StatusCode);
         Assert.False(response.Headers.ContainsKey("X-CityVille-Asset"));
         Assert.Equal(0, response.Body.Length);

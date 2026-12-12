@@ -23,6 +23,7 @@ public class FallbackAssetMiddleware(
 
     internal const string WildernessData2 = "/assets/wilderness/WildernessData/WildernessClientData2.txt";
     private const string SummerAdventurePromo = "/assets/market/promo/market2_promoPanel.summeradventure.jpg";
+    private const string BuilderGoldPromo = "/assets/market/promo/market2_promoPanel.deco_builder_gold.jpg";
     private static readonly Lazy<byte[]> NeutralPromo = new(RenderNeutralPromo);
 
     public async Task InvokeAsync(HttpContext context)
@@ -153,8 +154,9 @@ public class FallbackAssetMiddleware(
 
                 // The surviving original market panels are 207x331. A 40x40
                 // generic image is stretched/distorted by the legacy market.
-                // Only this verified missing promotion gets an explicitly neutral panel.
-                if (string.Equals(requestPath, SummerAdventurePromo, StringComparison.OrdinalIgnoreCase))
+                // Only the two verified missing promotions get an explicitly neutral panel.
+                if (string.Equals(requestPath, SummerAdventurePromo, StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(requestPath, BuilderGoldPromo, StringComparison.OrdinalIgnoreCase))
                 {
                     var bytes = NeutralPromo.Value;
                     SetFallbackHeaders(context, "image/jpeg");

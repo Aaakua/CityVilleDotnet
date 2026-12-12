@@ -26,6 +26,7 @@ on:
       - validation-2012-storage-static-recovery
       - validation-2012-lab-probe-diagnostics
       - validation-2012-lab-intro-compatibility
+      - validation-2012-lab-market-panels
   pull_request:
     branches:
       - main
