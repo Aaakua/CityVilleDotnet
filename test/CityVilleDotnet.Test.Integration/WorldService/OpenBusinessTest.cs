@@ -113,4 +113,15 @@ public class OpenBusinessTest(DatabaseFixture fixture) : IntegrationTest(fixture
         Assert.Equal(15,business.Visits);
         Assert.Equal(WorldObjectState.ClosedHarvestable,business.State);
     }
+
+    [Fact]
+    public void StoredBusinessCannotReceiveMapCustomerVisits()
+    {
+        var business=Faker.WorldObject(itemName:"test_bus_goods",className:BuildingClassType.Business,state:WorldObjectState.Open);
+        business.StoreIn(123,0);
+        var before=business.Visits;
+        Assert.False(business.UpdateVisits(15));
+        Assert.Equal(before,business.Visits);
+        Assert.Equal(WorldObjectState.Open,business.State);
+    }
 }
