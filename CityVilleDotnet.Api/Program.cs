@@ -292,6 +292,12 @@ QuestSettingsManager.Instance.Initialize(scope.ServiceProvider.GetRequiredServic
 
 var compatibilitySettings = app.Services.GetRequiredService<CompatibleSettingsSnapshot>();
 app.MapGet("/gameSettings.compat.xml", (HttpContext context) => compatibilitySettings.Response(context));
+if (builder.Configuration.GetValue<bool>("LabDiagnostics:Enabled"))
+{
+    var probe = compatibilitySettings.IntroWildernessProbe;
+    if (probe is not null)
+        app.MapGet("/gameSettings.lab-wilderness.xml", (HttpContext context) => probe.Response(context));
+}
 
 await SamanthaSeeder.SeedAsync(app.Services);
 

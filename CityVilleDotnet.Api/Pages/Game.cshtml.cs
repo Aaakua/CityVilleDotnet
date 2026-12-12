@@ -242,7 +242,12 @@ public class GameModel(UserManager<ApplicationUser> userManager, CityVilleDbCont
             ["generateSchema"] = "1",
             ["sn_app_url"] = $"{Request.Scheme}://{Request.Host}{Request.PathBase}/Game",
             ["snapiEnable"] = "1",
-            ["game_config_url"] = LabTest == "original" ? $"{Request.Scheme}://{Request.Host}{Request.PathBase}/gameSettings.xml?v=lab-original" : compatibilitySettings.Url(Request),
+            ["game_config_url"] = LabTest switch
+            {
+                "original" => $"{Request.Scheme}://{Request.Host}{Request.PathBase}/gameSettings.xml?v=lab-original",
+                "wilderness" => compatibilitySettings.IntroWildernessProbeUrl(Request),
+                _ => compatibilitySettings.Url(Request)
+            },
             ["quest_url"] = $"{Request.Scheme}://{Request.Host}{Request.PathBase}/questSettings.xml?v=1",
             ["effects_config_url"] = $"{Request.Scheme}://{Request.Host}{Request.PathBase}/effectsConfig.xml",
             ["font_mapper_url"] = $"{Request.Scheme}://{Request.Host}{Request.PathBase}/FontMapper.swf",

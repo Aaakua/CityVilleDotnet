@@ -116,6 +116,65 @@ public sealed class CompatibleSettingsSnapshotTests
         Assert.Contains("swfLocation=Game.2012.swf", page.BuildFlashVars());
     }
 
+
+    private const string IntroXml = """
+        <gameSettings><guides>
+          <guide name="Intro" trigger="NewUser">
+            <action name="Function"><function name="trackCounter"/></action>
+            <action name="TutorialStart"/>
+            <action name="DisplayMask"><mask alpha="0.0" level="bottombar"/></action>
+            <action name="WaitForWilderness" percent="50"/>
+            <action name="Notify"><notify name="Welcome"/></action>
+          </guide>
+          <guide name="Other"><action name="WaitForWilderness" percent="50"/></guide>
+        </guides><items><item name="original"><cost>100</cost></item></items></gameSettings>
+        """;
+
+    [Fact]
+    public void WildernessProbeRemovesOnlyExactIntroWait()
+    {
+        var input = Encoding.UTF8.GetBytes(IntroXml);
+        var changed = CompatibleSettingsSnapshot.BuildIntroWildernessProbe(input);
+        Assert.NotNull(changed);
+        var original = System.Xml.Linq.XDocument.Parse(IntroXml);
+        original.Descendants("guide").First().Elements("action")
+            .Single(a => (string?)a.Attribute("name") == "WaitForWilderness").Remove();
+        using var stream = new MemoryStream(changed!);
+        Assert.True(System.Xml.Linq.XNode.DeepEquals(original, System.Xml.Linq.XDocument.Load(stream)));
+        Assert.Equal(IntroXml, Encoding.UTF8.GetString(input));
+        var snapshot = Snapshot(IntroXml);
+        Assert.NotEqual(snapshot.Version, snapshot.IntroWildernessProbe!.Version);
+        Assert.Same(snapshot.IntroWildernessProbe, snapshot.IntroWildernessProbe);
+    }
+
+    [Theory]
+    [InlineData("percent=\"50\"", "percent=\"60\"")]
+    [InlineData("name=\"Welcome\"", "name=\"Other\"")]
+    [InlineData("trigger=\"NewUser\"", "trigger=\"Other\"")]
+    public void WildernessProbeRefusesUnknownIntro(string from, string to)
+    {
+        Assert.Null(Snapshot(IntroXml.Replace(from, to)).IntroWildernessProbe);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void WildernessProbeUrlRequiresLabConfiguration(bool enabled)
+    {
+        var context = Context();
+        context.Request.QueryString = new QueryString("?labtest=wilderness");
+        var snapshot = Snapshot(IntroXml);
+        var page = new GameModel(null!, null!, new ConfigurationBuilder().AddInMemoryCollection(
+            new Dictionary<string, string?> { ["LabDiagnostics:Enabled"] = enabled.ToString() }).Build(),
+            new TestEnvironment(), snapshot)
+        {
+            PageContext = new PageContext { HttpContext = context }
+        };
+        Assert.Contains("game_config_url=" + (enabled ? snapshot.IntroWildernessProbeUrl(context.Request) : snapshot.Url(context.Request)), page.BuildFlashVars());
+        context.Request.QueryString = QueryString.Empty;
+        Assert.Contains("game_config_url=" + snapshot.Url(context.Request), page.BuildFlashVars());
+    }
+
     private sealed class TestEnvironment : IWebHostEnvironment
     {
         public string ApplicationName { get; set; } = "Test";
