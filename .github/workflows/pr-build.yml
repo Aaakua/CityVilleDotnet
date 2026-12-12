@@ -27,6 +27,7 @@ on:
       - validation-2012-lab-probe-diagnostics
       - validation-2012-lab-intro-compatibility
       - validation-2012-lab-market-panels
+      - validation-2012-lab-bridge-visuals
   pull_request:
     branches:
       - main

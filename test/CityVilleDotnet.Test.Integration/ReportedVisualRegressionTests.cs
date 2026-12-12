@@ -359,4 +359,55 @@ public sealed class ReportedVisualRegressionTests : IDisposable
         var doc = Build($"<items><item name='mun_wedding_reception_cosmo_2'>{SpecialGroup("SW", WeddingCosmo + "mun_wedding_cosmopolitan_SW.png", layer)}</item></items>");
         Assert.Single(doc.Descendants("asset"));
     }
+    private static string BridgePairXml(string folder, int level, string angle, bool extra = false)
+    {
+        var suffix = level == 1 ? "" : "_" + level;
+        var rail = level == 1 ? folder + "standard/deco_bridge01" : folder + $"deco_bridge_upgrade_0{level}/deco_bridge0{level}";
+        var height = level == 1 ? 177 : 260;
+        return $"<item name='bridge_right{suffix}'><attached_deco deco='bridge_right_rail{suffix}'/><image name='static' direction='{angle}' width='316' height='{height}'><image url='{folder}standard/deco_bridge02_SW.png' offsetY='{height - 62}'/><image url='{rail}_rail_back_SW.png' offsetX='-191'/></image></item>" +
+               $"<item name='bridge_right_rail{suffix}'><cost>100</cost><image name='static' direction='{angle}' width='316' height='{height}'><image url='{rail}_rail_front_SW.png' offsetX='-291'/>{(extra ? "<image url='assets/unknown.png'/>" : "")}</image></item>";
+    }
+
+    [Theory]
+    [InlineData(2, "SW", false)]
+    [InlineData(3, "SE", false)]
+    [InlineData(4, "NE", false)]
+    [InlineData(2, "NW", true)]
+    [InlineData(3, "SW", true)]
+    [InlineData(4, "SE", true)]
+    public void BridgeVisualPairs_UseMatchedStandardArtAndPreserveIdentity(int level, string angle, bool night)
+    {
+        var folder = night ? "assets/environment/night/roads/bridge/" : "assets/road/bridge/";
+        Png(folder + "standard/deco_bridge02_SW.png", 131, 80);
+        Png(folder + "standard/deco_bridge01_rail_back_SW.png", 316, 167);
+        Png(folder + "standard/deco_bridge01_rail_front_SW.png", 316, 177);
+        var items = "<items>" + BridgePairXml(folder, 1, angle) + BridgePairXml(folder, level, angle) + "</items>";
+        var doc = Build(night ? "<themes><theme>" + items + "</theme></themes>" : items);
+        var target = doc.Descendants("item").Single(i => (string?)i.Attribute("name") == $"bridge_right_{level}");
+        var front = doc.Descendants("item").Single(i => (string?)i.Attribute("name") == $"bridge_right_rail_{level}");
+        Assert.Equal($"bridge_right_rail_{level}", (string?)target.Element("attached_deco")!.Attribute("deco"));
+        Assert.Equal("100", front.Element("cost")!.Value);
+        Assert.Equal("177", (string?)target.Element("image")!.Attribute("height"));
+        Assert.Equal("115", (string?)target.Element("image")!.Element("image")!.Attribute("offsetY"));
+        Assert.Equal(folder + "standard/deco_bridge01_rail_back_SW.png", (string?)target.Descendants("image").Last().Attribute("url"));
+        Assert.Equal(folder + "standard/deco_bridge01_rail_front_SW.png", (string?)front.Descendants("image").Last().Attribute("url"));
+    }
+
+    [Theory]
+    [InlineData(true, false, false)]
+    [InlineData(false, true, false)]
+    [InlineData(false, false, true)]
+    public void BridgeVisualPairs_KeepBothTargetsWhenOneOriginalExistsOrDonorOrShapeInvalid(bool upgradedExists, bool missingDonor, bool extra)
+    {
+        const string folder = "assets/road/bridge/";
+        Png(folder + "standard/deco_bridge02_SW.png", 131, 80);
+        Png(folder + "standard/deco_bridge01_rail_back_SW.png", 316, 167);
+        if (!missingDonor) Png(folder + "standard/deco_bridge01_rail_front_SW.png", 316, 177);
+        if (upgradedExists) Png(folder + "deco_bridge_upgrade_02/deco_bridge02_rail_back_SW.png", 316, 199);
+        var doc = Build("<items>" + BridgePairXml(folder, 1, "SW") + BridgePairXml(folder, 2, "SW", extra) + "</items>");
+        var target = doc.Descendants("item").Single(i => (string?)i.Attribute("name") == "bridge_right_2");
+        var front = doc.Descendants("item").Single(i => (string?)i.Attribute("name") == "bridge_right_rail_2");
+        Assert.Contains(target.Descendants("image"), i => (string?)i.Attribute("url") == folder + "deco_bridge_upgrade_02/deco_bridge02_rail_back_SW.png");
+        Assert.Contains(front.Descendants("image"), i => (string?)i.Attribute("url") == folder + "deco_bridge_upgrade_02/deco_bridge02_rail_front_SW.png");
+    }
 }
