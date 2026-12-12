@@ -1284,6 +1284,10 @@
         <item name="material_whalerescue_spyglass" type="quest_item"><gates/></item>
         <item name="NPC_rainman_1" type="npc"><randomModifiers name="rainHelperTable"><modifier type="item" tableName="test_rain_helper_table"/></randomModifiers><gates/></item>
         <item name="material_weather_umbrellas" type="quest_item"><gates/></item>
+        <!-- Synthetic 8.28-second municipal cycle, not the original park office definition. -->
+        <item name="test_mun_short_cycle" type="municipal" className="Municipal">
+            <sizeX>2</sizeX><sizeY>2</sizeY><coinYield>20</coinYield><growTime>0.0001</growTime><gates/>
+        </item>
     </items>
 
     <validators>
