@@ -81,3 +81,31 @@ export function pickObject(objects,view,x,y){
     }
     return null;
 }
+
+
+// Keep the valid city snapshot usable even when optional visual metadata is
+// incomplete. Only structurally valid groups/layers enter the preview pipeline.
+export function indexVisualItems(items){
+    const result=new Map();
+    if(!Array.isArray(items))return result;
+    for(const item of items){
+        if(!item||typeof item.name!=='string'||!item.name||result.has(item.name))continue;
+        const groups=Array.isArray(item.groups)?item.groups.filter(group=>group&&typeof group==='object'&&Array.isArray(group.layers))
+            .map(group=>({...group,layers:group.layers.filter(layer=>layer&&typeof layer==='object'&&Array.isArray(layer.assets))
+                .map(layer=>({...layer,assets:layer.assets.filter(path=>typeof path==='string')}))})):[];
+        result.set(item.name,{...item,groups});
+    }
+    return result;
+}
+
+export function restoreSelection(objects,id){
+    if(id==null)return null;
+    // An ambiguous ID must not select a potentially different saved object.
+    let match=null;
+    for(const object of objects){
+        if(object.id!==id)continue;
+        if(match!==null)return null;
+        match=object;
+    }
+    return match;
+}
