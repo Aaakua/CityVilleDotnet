@@ -32,7 +32,7 @@ internal sealed class Build(CityVilleDbContext context) : AmfService<BuildReques
         if (obj.Builds is null)
             return new CityVilleResponse().Error(GameErrorType.ForceReload);
 
-        if (obj.IsConstructionComplete())
+        if (obj.Deleted || obj.StoredInId is not null || obj.ClassName != BuildingClassType.ConstructionSite || obj.IsConstructionComplete())
             return new CityVilleResponse().Error(GameErrorType.InvalidState);
 
         var gameItem = GameSettingsManager.Instance.GetItem(obj.ItemName);
@@ -40,8 +40,13 @@ internal sealed class Build(CityVilleDbContext context) : AmfService<BuildReques
         if (gameItem is null)
             throw new Exception($"Can't find game item for {obj.ItemName}");
 
-        if (gameItem.NumberOfStages is null)
-            throw new Exception($"Game item {obj.ItemName} doesn't have number of stages defined");
+        // Validate the saved construction and its final item before spending energy.
+        if (gameItem.NumberOfStages is not > 0 || obj.RequiredStages != gameItem.NumberOfStages ||
+            obj.Stage is null or < 0 || obj.Builds is null or < 0 ||
+            obj.FinishedBuilds != obj.Builds || obj.Stage != obj.Builds ||
+            string.IsNullOrEmpty(obj.TargetBuildingName) ||
+            GameSettingsManager.Instance.GetItem(obj.TargetBuildingName) is null)
+            return new CityVilleResponse().Error(GameErrorType.InvalidData);
 
         if (gameItem.EnergyCost?.Build is not null)
         {
