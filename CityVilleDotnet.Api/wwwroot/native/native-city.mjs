@@ -1,8 +1,9 @@
-import {localPng,atlasGrid,frameRect,previewFit,pngDimensions,staticMapSprite,staticMapRect,originalPngResponse} from './sprite-preview.mjs';
+import {localPng,atlasGrid,frameRect,previewFit,pngDimensions,staticMapSprite,staticMapRect,originalPngResponse,atlasPlaybackFrame} from './sprite-preview.mjs';
 import {project,depthOrder,zoomAt,hitDiamond,validateSnapshot,TILE_WIDTH,TILE_HEIGHT,footprintCorners,hitFootprint,fitCity,cityBounds,focusBounds,resizeView} from './iso-core.mjs';
 const canvas=document.querySelector('#city'), ctx=canvas.getContext('2d');
 const status=document.querySelector('#status'), selection=document.querySelector('#selection');
-let visualItems=new Map(), previewSequence=0;
+let visualItems=new Map(), previewSequence=0, atlasPlayer=null;
+function clearAtlasPlayer(){atlasPlayer?.dispose();atlasPlayer=null;}
 let city=null, view={x:0,y:0,zoom:1}, selected=null, drag=null, objects=[], requestId=0, width=0,height=0;
 let dpr=1, frame=0, snapshotController=null, previewController=null;
 const geometry=new Map(), spritePlans=new Map(), sprites=new Map();
@@ -107,8 +108,51 @@ async function load(){
     } catch(e){if(id===requestId)status.textContent='Error: '+(e.name==='AbortError'?'Tiempo de espera agotado al cargar la ciudad':e.message);}
     finally{clearTimeout(timeout);if(snapshotController===controller)snapshotController=null;}
 }
+function attachAtlasPlayer(bitmap,grid,output){
+    const first=frameRect(grid,0), fit=previewFit(first.width,first.height);
+    const thumb=document.createElement('canvas');thumb.width=fit.width;thumb.height=fit.height;thumb.className='sprite-preview';
+    const context=thumb.getContext('2d');
+    const controls=document.createElement('div');
+    const play=document.createElement('button');play.type='button';play.textContent='Reproducir';play.disabled=grid.count===1;
+    const seek=document.createElement('input');seek.type='range';seek.min='0';seek.max=String(grid.count-1);seek.step='1';seek.value='0';seek.setAttribute('aria-label','Fotograma del atlas');
+    const fps=document.createElement('select');fps.setAttribute('aria-label','Velocidad provisional del atlas');
+    for(const rate of [6,12,24]){const option=document.createElement('option');option.value=String(rate);option.textContent=rate+' FPS';fps.append(option);}
+    fps.value='12';
+    const counter=document.createElement('span');counter.textContent='1 / '+grid.count;
+    controls.append(play,seek,counter,fps);output.append(controls,thumb);
+    let current=0, frameHandle=0, start=0, startedAt=0, disposed=false, playing=false;
+    function render(index){
+        if(disposed)return;
+        const cell=frameRect(grid,index);if(!cell)return;
+        context.clearRect(0,0,fit.width,fit.height);
+        context.drawImage(bitmap,cell.x,cell.y,cell.width,cell.height,0,0,fit.width,fit.height);
+        current=index;seek.value=String(index);counter.textContent=(index+1)+' / '+grid.count;
+    }
+    function pause(){
+        playing=false;if(frameHandle)cancelAnimationFrame(frameHandle);frameHandle=0;play.textContent='Reproducir';
+    }
+    function tick(now){
+        frameHandle=0;
+        if(!playing||disposed)return;
+        if(!output.isConnected||document.hidden||output.closest('details')?.open===false){pause();return;}
+        const next=atlasPlaybackFrame(start,Math.max(0,now-startedAt),Number(fps.value),grid.count);
+        if(next===null){pause();return;}
+        if(next!==current)render(next);
+        frameHandle=requestAnimationFrame(tick);
+    }
+    function resume(){
+        if(disposed||grid.count<=1||document.hidden)return;
+        pause();start=current;startedAt=performance.now();playing=true;play.textContent='Pausar';frameHandle=requestAnimationFrame(tick);
+    }
+    play.onclick=()=>playing?pause():resume();
+    seek.oninput=()=>{pause();render(Number(seek.value));};
+    fps.onchange=()=>{if(playing)resume();};
+    render(0);
+    return {pause,dispose(){if(disposed)return;pause();disposed=true;bitmap.close();play.disabled=true;seek.disabled=true;fps.disabled=true;}};
+}
 async function previewLayer(path,layer,output){
     if(!localPng(path))return;
+    clearAtlasPlayer();
     const id=++previewSequence;previewController?.abort();const controller=new AbortController();previewController=controller;
     const timeout=setTimeout(()=>controller.abort(),15000);output.replaceChildren();output.textContent='Cargando recurso…';
     let bitmap;
@@ -117,13 +161,14 @@ async function previewLayer(path,layer,output){
         const url=new URL(path,new URL('.',base));
         if(url.origin!==location.origin)throw new Error('Ruta no local');
         const response=await fetch(url,{credentials:'same-origin',cache:'no-store',redirect:'error',signal:controller.signal});
-        if(!response.ok||!response.headers.get('content-type')?.toLowerCase().startsWith('image/png'))throw new Error('PNG no disponible');
         const provenance=response.headers.get('X-CityVille-Asset');
-        if(provenance && provenance!=='case-recovered')throw new Error('Respuesta adaptada: '+provenance);
+        if(!response.ok||!originalPngResponse(response.headers.get('content-type'),provenance))throw new Error('PNG original no disponible'+(provenance?': '+provenance:''));
         const maxBytes=16*1024*1024;
-        if(Number(response.headers.get('content-length'))>maxBytes)throw new Error('Recurso demasiado grande');
-        const blob=await response.blob();
-        if(blob.size>maxBytes)throw new Error('Recurso demasiado grande');
+        if(Number(response.headers.get('content-length'))>maxBytes||!response.body)throw new Error('Recurso demasiado grande');
+        const reader=response.body.getReader(),chunks=[];let size=0;
+        try{for(;;){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>maxBytes){await reader.cancel();throw Error('Recurso demasiado grande');}chunks.push(value);}}
+        finally{reader.releaseLock();}
+        const blob=new Blob(chunks,{type:'image/png'});
         const dimensions=pngDimensions(new Uint8Array(await blob.slice(0,33).arrayBuffer()));
         if(!dimensions)throw new Error('Cabecera PNG inválida o dimensiones excesivas');
         bitmap=await createImageBitmap(blob);
@@ -138,19 +183,17 @@ async function previewLayer(path,layer,output){
         if(layer.className==='AnimatedBitmap'){
             const grid=atlasGrid(bitmap.width,bitmap.height,layer);
             const meta=document.createElement('p');
-            meta.textContent=grid?'Atlas compatible: '+grid.count+' fotogramas declarados; primer recorte en orden provisional.':'Atlas incompatible con las dimensiones declaradas.';
+            meta.textContent=grid?'Atlas compatible: '+grid.count+' fotogramas declarados; orden y velocidad provisionales.':'Atlas incompatible con las dimensiones declaradas.';
             output.append(meta);
-            if(grid){
-                const frame=frameRect(grid,0), f=previewFit(frame.width,frame.height);
-                const thumb=document.createElement('canvas');thumb.width=f.width;thumb.height=f.height;thumb.className='sprite-preview';
-                thumb.getContext('2d').drawImage(bitmap,frame.x,frame.y,frame.width,frame.height,0,0,f.width,f.height);output.append(thumb);
-            }
+            if(grid&&grid.count<=4096){
+                atlasPlayer=attachAtlasPlayer(bitmap,grid,output);bitmap=null;
+            }else if(grid){meta.textContent+=' Supera el límite de reproducción de 4096 fotogramas.';}
         }
     }catch(e){if(id===previewSequence&&output.isConnected)output.textContent='No disponible: '+(e.name==='AbortError'?'Tiempo de espera agotado':e.message);}
     finally{clearTimeout(timeout);if(previewController===controller)previewController=null;bitmap?.close();}
 }
 function inspectVisuals(object){
-    ++previewSequence;previewController?.abort();
+    ++previewSequence;previewController?.abort();clearAtlasPlayer();
     const panel=document.querySelector('#visual-inspector'), target=document.querySelector('#visual-groups');
     target.replaceChildren();panel.hidden=!object;if(!object)return;
     const item=visualItems.get(object.effectiveItemName??object.itemName)??visualItems.get(object.itemName);
@@ -193,5 +236,6 @@ document.querySelector('#reload').onclick=load;
 document.querySelector('#static-sprites').onchange=e=>{
     spriteEnabled=e.target.checked;resetSprites();scheduleDraw();
 };
-window.addEventListener('pagehide',()=>{spriteEnabled=false;resetSprites();});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)atlasPlayer?.pause();});
+window.addEventListener('pagehide',()=>{spriteEnabled=false;resetSprites();++previewSequence;previewController?.abort();clearAtlasPlayer();});
 resize();load();
