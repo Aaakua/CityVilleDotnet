@@ -16,9 +16,15 @@ namespace CityVilleDotnet.Api.Pages;
 [Authorize]
 public sealed class NativeModel(UserManager<ApplicationUser> users, CityVilleDbContext db, IConfiguration configuration, CompatibleSettingsSnapshot settings) : PageModel
 {
+    internal const string NativeContentSecurityPolicy = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'self'; form-action 'self'";
+
     public IActionResult OnGet()
     {
         Response.Headers.CacheControl = "no-store";
+        // The native page has no Flash or CDN dependency. Enforce local runtime
+        // requests in the browser rather than trusting archived metadata.
+        Response.Headers["Content-Security-Policy"] = NativeContentSecurityPolicy;
+        Response.Headers["Referrer-Policy"] = "no-referrer";
         return configuration.GetValue<bool>("NativeClient:Enabled") ? Page() : NotFound();
     }
 
