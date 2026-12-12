@@ -101,3 +101,8 @@ I implemented optional on-map playback of simple original single-layer AnimatedB
 ### validation-2012-html5-batch-09 — validation update
 
 I corrected pointer release handling to use the final displacement even without a final move event, retain the drag threshold after crossing it, avoid unnecessary reverse-array allocation for object picking, and handle capture loss/cancel for the matching pointer. I also abort stale snapshot requests on pagehide and restore the optional sprite/animation controls after back-forward cache restoration. Four Node regressions exercise drag and picking geometry. Browser event lifecycle still requires local testing; no gameplay writes. I used AI assistance.
+
+
+### validation-2012-html5-batch-10 — partial candidate
+
+I preserved unambiguous selection across snapshot refresh and normalized incomplete optional visual catalog data. Invalid layer/group structures remain schematic rather than silently dropping a layer and pretending the sprite is complete. Three Node regressions cover valid order, malformed structures and missing/duplicate selection IDs. Real-browser refresh still needs verification; no gameplay writes. I used AI assistance.
