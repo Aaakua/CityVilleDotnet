@@ -323,4 +323,22 @@ public class FinishTest(DatabaseFixture fixture) : IntegrationTest(fixture)
         var user=Faker.Player(world:Faker.World(objects:[active,stored,deleted]));
         Assert.Equal(5,user.GetEnergyModifierTotal());
     }
+
+    [Fact]
+    public async Task Finish_MissingMaterialsKeepsTheConstructionSiteAndEnergy()
+    {
+        var site=Faker.WorldObject(itemName:"test_gated_building",className:BuildingClassType.Municipal,x:10,y:20);
+        site.SetAsConstructionSite("construction_3x3_2stage",2);
+        site.AddConstructionStage();site.AddConstructionStage();
+        var user=Faker.Player(world:Faker.World(objects:[site]));
+        await Context.AddAsync(user,TestContext.Current.CancellationToken);
+        await Context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var energy=user.Energy;var gold=user.Gold;
+        var response=await new Finish(Context).HandlePacket(CreateFinishRequest(10,20),user.Id,TestContext.Current.CancellationToken);
+        Assert.Equal((int)GameErrorType.InvalidState,Convert.ToInt32(response["errorType"]));
+        Assert.Equal(BuildingClassType.ConstructionSite,site.ClassName);
+        Assert.Equal("test_gated_building",site.TargetBuildingName);
+        Assert.Equal(2,site.FinishedBuilds);
+        Assert.Equal(energy,user.Energy);Assert.Equal(gold,user.Gold);
+    }
 }
