@@ -54,3 +54,8 @@ I distinguish automated CI, integration, real-client validation and complete acc
 Latest public CI: [Classic 998](https://github.com/Aaakua/CityVilleDotnet/actions/runs/49000837938), [Lab bridge candidate 1033](https://github.com/Aaakua/CityVilleDotnet/actions/runs/49003073404), [HTML5 phase 0 1031](https://github.com/Aaakua/CityVilleDotnet/actions/runs/49002975412). Windows PowerShell diagnostics passed on Lab and native branches. Known 14 compilation warnings, no failed/skipped tests in those runs. I need real-client validation for new sensitive changes before promotion.
 
 [Full earlier engineering record](https://github.com/Aaakua/CityVilleDotnet/blob/1f8af04a7e103082fc631a0f971f96ec248e22d6/docs/BUG-TRACKER.md) (historical Spanish notes, preserved in Git; not the current status).
+
+
+### validation-2012-classic-batch-05 — partial candidate
+
+I found two unbounded metadata traversals: upgrade chains and item derivation. I replaced recursive derivation with iterative traversal and added cycle rejection to both, preserving valid chains and missing-parent behavior. Seven synthetic regression cases cover normal paths, missing targets, self/multi-node cycles and deep ancestry. These safeguards do not establish that a particular existing building has a cycle; they address a code-level risk of a frozen request or stack overflow. I used AI assistance. Candidate remains outside stable Classic.
