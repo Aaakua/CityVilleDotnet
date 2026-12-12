@@ -1,4 +1,6 @@
 using CityVilleDotnet.Api.Data;
+using CityVilleDotnet.Api.Features.Gateway.Endpoint;
+using CityVilleDotnet.Common.Enums;
 using CityVilleDotnet.Common.Settings.GameSettings;
 using SkiaSharp;
 
@@ -103,5 +105,12 @@ public sealed class WhaleRescueCompatibilityTests
         Assert.Empty(Item(1,"something_else",12).GetInventoryGateKeys("build"));
         Assert.Empty(Item(1,"material_whalerescue_spyglass",12,"decoration").GetInventoryGateKeys("build"));
         Assert.Empty(Item(8,"material_whalerescue_spyglass",12).GetInventoryGateKeys("build"));
+    }
+
+    [Fact]
+    public void MissingWeatherHandlerDoesNotReturnFalseSuccess()
+    {
+        Assert.Equal((int)GameErrorType.InvalidData,Convert.ToInt32(GatewayService.MissingHandlerResponse("WeatherService")["errorType"]));
+        Assert.Equal((int)GameErrorType.NoError,Convert.ToInt32(GatewayService.MissingHandlerResponse("OtherService")["errorType"]));
     }
 }
