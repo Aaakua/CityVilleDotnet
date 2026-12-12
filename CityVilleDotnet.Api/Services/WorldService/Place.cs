@@ -53,6 +53,9 @@ public sealed class Place(CityVilleDbContext context, ILogger<Place> logger) : A
         if (gameItem is null)
             throw new Exception("Can't build building not registered in XML file");
 
+        if (request.Building.Deleted)
+            return new CityVilleResponse().Error(GameErrorType.InvalidData);
+
         var objId = world.GetAvailableBuildingId();
 
         var obj = new WorldObject(
@@ -75,8 +78,8 @@ public sealed class Place(CityVilleDbContext context, ILogger<Place> logger) : A
         {
             var constructionItem = GameSettingsManager.Instance.GetItem(gameItem.Construction);
 
-            if (constructionItem?.NumberOfStages is null)
-                throw new Exception($"Construction item not found with {gameItem.Construction}");
+            if (constructionItem?.NumberOfStages is not > 0)
+                return new CityVilleResponse().Error(GameErrorType.InvalidData);
 
             obj.SetAsConstructionSite(gameItem.Construction, constructionItem.NumberOfStages.Value);
             player.AddObjectTableOverrides(objId, gameItem.GetGateOverrideTables("build"));
