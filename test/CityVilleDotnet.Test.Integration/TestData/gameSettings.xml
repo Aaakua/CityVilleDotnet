@@ -1282,6 +1282,8 @@
         </item>
         <item name="deco_whale_rescue_baby" type="decoration"><sizeX>1</sizeX><sizeY>1</sizeY><gates/></item>
         <item name="material_whalerescue_spyglass" type="quest_item"><gates/></item>
+        <item name="NPC_rainman_1" type="npc"><randomModifiers name="rainHelperTable"><modifier type="item" tableName="test_rain_helper_table"/></randomModifiers><gates/></item>
+        <item name="material_weather_umbrellas" type="quest_item"><gates/></item>
     </items>
 
     <validators>
@@ -1386,6 +1388,7 @@
                 <coin amount="10"/>
             </roll>
         </randomModifierTable>
+        <randomModifierTable type="item" name="test_rain_helper_table"><roll percent="100"><coin amount="25"/></roll></randomModifierTable>
     </randomModifierTables>
 
     <dynamicTunings>
