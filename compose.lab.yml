@@ -51,6 +51,7 @@ services:
       # The parent asset bind hides the published webroot. Use the tracked
       # portal files directly rather than relying on an old external asset pack.
       - ./CityVilleDotnet.Api/wwwroot/css/portal-theme.css:/app/wwwroot/css/portal-theme.css:ro
+      - ./CityVilleDotnet.Api/wwwroot/css/site.css:/app/wwwroot/css/site.css:ro
       - ./CityVilleDotnet.Api/wwwroot/js/portal-theme.js:/app/wwwroot/js/portal-theme.js:ro
       - ./CityVilleDotnet.Api/wwwroot/lib/bootstrap:/app/wwwroot/lib/bootstrap:ro
       - ./CityVilleDotnet.Api/wwwroot/lib/bootstrap-icons:/app/wwwroot/lib/bootstrap-icons:ro
