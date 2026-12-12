@@ -40,7 +40,7 @@ internal sealed class UpgradeBuilding(CityVilleDbContext context) : AmfService<U
             throw new Exception($"Can't find game item for {obj.ItemName}");
 
         var whaleStage = gameItem.GetWhaleRescueStage();
-        if (whaleStage == 8 || (whaleStage > 0 && obj.StoredInId is not null))
+        if (whaleStage == 8 || obj.Deleted || obj.StoredInId is not null)
             return new CityVilleResponse().Error(GameErrorType.InvalidState);
 
         if (gameItem.Upgrade is null)
@@ -79,13 +79,13 @@ internal sealed class UpgradeBuilding(CityVilleDbContext context) : AmfService<U
                 if (player.CountInventoryItem(rescueKey.Name) < rescueKey.Amount)
                     return new CityVilleResponse().Error(GameErrorType.InvalidState);
             }
-            else if (world.Objects.Count(o => o.ItemName == "deco_whale_rescue_baby" && o.StoredInId is null) < rescueKey.Amount)
+            else if (world.Objects.Where(o => o.ItemName == "deco_whale_rescue_baby" && o.StoredInId is null && !o.Deleted).Select(o => o.WorldFlatId).Distinct().Count() < rescueKey.Amount)
                 return new CityVilleResponse().Error(GameErrorType.InvalidState);
         }
 
         var newItemName = gameItem.Upgrade.IsRandom ? player.RollUpgradeItemName(obj) : gameItem.Upgrade.Name;
 
-        if (string.IsNullOrEmpty(newItemName) || GameSettingsManager.Instance.GetItem(newItemName) is null)
+        if (string.IsNullOrEmpty(newItemName) || newItemName == obj.ItemName || GameSettingsManager.Instance.GetItem(newItemName) is null)
             return new CityVilleResponse().Error(GameErrorType.InvalidData);
 
         // By default, upgrade mechanic has a gate linked with a gateName; sometimes not and use pre_upgrade as fallback
