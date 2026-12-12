@@ -65,6 +65,7 @@ public sealed class WhaleRescueCompatibilityTests
         new()
         {
             Name=$"deco_whale_rescue_mama_{stage}",Type=type,
+            Commodity=[],MasteryItems=[],
             Gates=new GatesContainer { Gates=[new GatesItem { Name="build",Type=gateType,
                 Keys=[new GateKey { Name=material,Amount=amount,RemoveAllOnComplete=true }]}]}
         };
