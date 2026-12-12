@@ -7,3 +7,9 @@ logs
 **/bin
 **/obj
 .env
+
+# Database backups and files must never enter the build context.
+backups
+**/*.bak
+**/*.mdf
+**/*.ldf

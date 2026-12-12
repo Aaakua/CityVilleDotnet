@@ -48,6 +48,8 @@ services:
       - "127.0.0.1:5221:5221"
     volumes:
       - ./wwwroot:/app/wwwroot
+      - ./CityVilleDotnet.Api/wwwroot/css/portal-theme.css:/app/wwwroot/css/portal-theme.css:ro
+      - ./CityVilleDotnet.Api/wwwroot/js/portal-theme.js:/app/wwwroot/js/portal-theme.js:ro
       - ./logs:/app/logs
       - cityville2012-keys:/app/keys
     networks:

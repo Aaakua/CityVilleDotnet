@@ -137,3 +137,8 @@ CI de candidatos confirmado: 976 .NET + 6 Node = 982/982 en cada repositorio, ce
 ### CV-040 — cine nocturno, museo flotante y parque Halloween (2026-12-12)
 
 Auditoría directa del ZIP original: 18 referencias AnimatedBitmap ausentes en bus_night_movie_theater (SW10/SE8), 22 en deco_floating_museum y mun_floating_museum (SE11 cada uno; SW conserva sus atlas), 20 en hall_mun_ghoulish_amusement_park (10 por orientación). Bases originales presentes. Se preservan originales y atlas recuperados por el algoritmo previo; únicamente se omiten referencias permitidas todavía ausentes cuando la base exacta está presente. No se modifican economía, SWF, lógica ni XML fuente. Ocho regresiones, esperado 990 pruebas. Candidato separado de CV-023/CV-039; no integrar hasta CI. Estadio europeo CV-036 confirmado por usuario en 5221; estas nuevas visuales aún requieren cliente real.
+
+
+### CV-041 — protección de respaldos y montaje del tema (2026-12-12)
+
+Candidato separado de la base normal CV-040. CI de base 990/990 en ambos repositorios (984 .NET + 6 Node): ejecuciones 48996207240 y 48996211156. Se excluyen backups/ y extensiones .bak/.mdf/.ldf de Git y del contexto Docker, y se montan solo los dos archivos versionados de tema del portal en modo lectura: el bind completo wwwroot puede ocultar los recursos publicados. El laboratorio ya tiene ese montaje; no se mezcla su lógica experimental. No modifica volúmenes, SQL, juego Flash ni partidas. La configuración debe validarse con Docker Compose y la respuesta HTTP real de ambos archivos. Los ignores no eliminan archivos previamente versionados; no añadir ni publicar respaldos.

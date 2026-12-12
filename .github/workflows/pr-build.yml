@@ -24,6 +24,7 @@ on:
       - validation-2012-glass-dance-overlays
       - validation-2012-area51-wedding-overlays
       - validation-2012-cinema-museum-park
+      - validation-2012-portal-backup-safety
   pull_request:
     branches:
       - main

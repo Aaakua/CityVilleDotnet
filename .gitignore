@@ -15,3 +15,9 @@ pictures/
 /private-assets/
 /*.zip
 /.env
+
+# Local database backups must never enter Git.
+/backups/
+*.bak
+*.mdf
+*.ldf
