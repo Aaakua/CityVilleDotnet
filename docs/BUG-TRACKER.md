@@ -145,3 +145,8 @@ I restored the explicit pinned CDN contingency while keeping local UI and game s
 ### validation-2012-lab-batch-15 — candidate
 
 Lab 14 CI failed at compile time on xUnit2031 (Assert.Single after Where); I corrected the assertion in both repositories. Lab 15 includes that correction and a bounded power-streak catch-up: the original strict elapsed boundary and configured cap/tier progression are retained, changing tiers processed individually and the constant tail applied arithmetically. Saturating arithmetic prevents modifier wraparound; malformed negative energy is clamped to zero. Seven new synthetic cases cover exact boundaries, capped reward tiers, ten years of simulated idle time and supply overflow. This does not prove the real dam's click/quest works. Actual local XML and client behavior still require validation. I used AI assistance.
+
+
+### validation-2012-lab-batch-16 — candidate
+
+I found a remaining inconsistency: stored infrastructure was excluded from the energy total but still counted in the quest snapshot helpers. Both snapshot helpers now exclude stored objects, and the direct supply quest recorder rejects stored/deleted objects. Two domain regressions verify mixed active/stored/deleted stations and a stored-only world. No change to reward thresholds or mission definitions; the real dam quest and Flash interaction still require local verification. I used AI assistance.
