@@ -115,3 +115,8 @@ I also restored the upstream-reference umbrella-help RPC WeatherService.ConsumeW
 ### validation-2012-lab-batch-09 — partial candidate
 
 I hardened WorldObject.UpdateVisits against negative input, stored objects and overflow when adding a valid batch to persisted customer totals. Valid visit accumulation and the original readiness threshold remain unchanged; no new reward cap or harvest shortcut. Two regression cases verify rejected negative/overflow requests leave state unchanged and normal customer counts still close the business for harvest. The stored-object guard needs a dedicated regression and local reproduction. This does not establish the cause of the park office's infinite harvest. I used AI assistance.
+
+
+### validation-2012-lab-batch-10 — partial candidate
+
+I found that paid batch upgrades charged the first object's price without validating all selected objects. I now validate the configured nonnegative integer price of each upgrade, reject mixed prices, stored/deleted objects and oversized direct-handler requests before debit, and preserve the existing single charge for valid uniform batches. Mixed-price selections are rejected until the original client contract is verified, rather than inventing a new charging formula. Four new cases cover mixed prices, stored upgrades, oversized batches and stored businesses receiving map visits. I used AI assistance. Park office and station click reproduction are still pending.
