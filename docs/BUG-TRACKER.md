@@ -72,3 +72,8 @@ I added targeted loading of the selected object's crew, contents, slots, workers
 ### Lab batch 01 — CV-023 storage preconditions
 
 I grouped five changes before one CI gate: (1) reject missing, blank or oversized storage keys in both directions before loading data, (2) reject missing/deleted/construction objects before class resolution, (3) reject objects still containing stored children before changing inventory, (4) reject existing inventory aliases before detaching an object, (5) prevent quantity overflow using a long aggregate. Nine SQL regression cases verify rejected requests preserve map and inventory. I do not infer valid storage keys from item names, change capacity, repair historical rows or assert concurrency safety. Expected 1,048 automated tests plus Windows diagnostic. AI-assisted implementation; real-client acceptance remains mandatory.
+
+
+### Lab batch 02 — five upgrade portraits
+
+I matched five missing 104px portraits against surviving original same-level 75px icons: bridge levels 3 and 4, marriage bureau, honeymoon house and fish hatchery level 3. The first three appeared in the local diagnostic; the other two were identified in the original XML and archive. Explicit paths only, original responses first, map art excluded, never borrow a different bridge level. Seven regression cases, expected 1,055 automated tests. I use AI assistance for this implementation. No upgrade or quest behavior changes; real-client acceptance remains pending.

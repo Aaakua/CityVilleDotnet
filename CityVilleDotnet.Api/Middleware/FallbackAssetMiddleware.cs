@@ -432,9 +432,19 @@ public class FallbackAssetMiddleware(
             var stem = $"/assets/municipals/mun_powerstation/dtwn_mun_powerstation{stage:00}";
             result[stem + "_104.png"] = stem + "_icon.png";
         }
+        foreach (var pair in Lab104Portraits) result[pair.Key] = pair.Value;
         foreach (var path in mapArt) result.Remove(path);
         return result;
     }
+
+    private static readonly Dictionary<string, string> Lab104Portraits = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["/assets/road/bridge/deco_bridge_upgrade_03/deco_bridge03_104.png"] = "/assets/road/bridge/deco_bridge_upgrade_03/deco_bridge03_icon.png",
+        ["/assets/road/bridge/deco_bridge_upgrade_04/deco_bridge04_104.png"] = "/assets/road/bridge/deco_bridge_upgrade_04/deco_bridge04_icon.png",
+        ["/assets/honeymoonSailboat/mun_marriage_bureau/mun_marriage_bureau_icon104.png"] = "/assets/honeymoonSailboat/mun_marriage_bureau/mun_marriage_bureau_icon75.png",
+        ["/assets/honeymoonSailboat/bus_honeymoon_house/bus_honeymoon_house_icon104.png"] = "/assets/honeymoonSailboat/bus_honeymoon_house/bus_honeymoon_house_icon75.png",
+        ["/assets/municipals/mun_fish_hatchery/mun_fish_hatchery_lv3_104.png"] = "/assets/municipals/mun_fish_hatchery/mun_fish_hatchery_lv3_icon.png",
+    };
 
     private async Task<bool> TryRecoverUiIconAsync(HttpContext context, string requestPath)
     {
@@ -445,8 +455,9 @@ public class FallbackAssetMiddleware(
         var sizeMatch = Regex.Match(requestPath, @"_(32|40|48|50|64|75|80|90|96|100|120|128|150|160|192|200|256)x\1(?:_icon|_burst)?\.png$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         var defaultSize = requestPath.StartsWith("/assets/missions/", StringComparison.OrdinalIgnoreCase) ? 64 : 75;
         var size = sizeMatch.Success && int.TryParse(sizeMatch.Groups[1].Value, out var parsedSize) ? parsedSize :
-            requestPath.StartsWith("/assets/municipals/mun_powerstation/", StringComparison.OrdinalIgnoreCase) &&
-            requestPath.EndsWith("_104.png", StringComparison.OrdinalIgnoreCase) ? 104 : defaultSize;
+            (Lab104Portraits.ContainsKey(requestPath) ||
+            (requestPath.StartsWith("/assets/municipals/mun_powerstation/", StringComparison.OrdinalIgnoreCase) &&
+            requestPath.EndsWith("_104.png", StringComparison.OrdinalIgnoreCase))) ? 104 : defaultSize;
         byte[]? bytes = null;
         if (donor is not null && FindCaseInsensitiveAsset(env.WebRootPath, donor) is { } source)
         {

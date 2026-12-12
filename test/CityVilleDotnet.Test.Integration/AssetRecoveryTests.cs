@@ -303,4 +303,37 @@ public sealed class AssetRecoveryTests : IDisposable
         public string WebRootPath { get; set; } = "";
         public IFileProvider WebRootFileProvider { get; set; } = new NullFileProvider();
     }
+
+    [Theory]
+    [InlineData("assets/road/bridge/deco_bridge_upgrade_03/deco_bridge03_104.png", "assets/road/bridge/deco_bridge_upgrade_03/deco_bridge03_icon.png")]
+    [InlineData("assets/road/bridge/deco_bridge_upgrade_04/deco_bridge04_104.png", "assets/road/bridge/deco_bridge_upgrade_04/deco_bridge04_icon.png")]
+    [InlineData("assets/honeymoonSailboat/mun_marriage_bureau/mun_marriage_bureau_icon104.png", "assets/honeymoonSailboat/mun_marriage_bureau/mun_marriage_bureau_icon75.png")]
+    [InlineData("assets/honeymoonSailboat/bus_honeymoon_house/bus_honeymoon_house_icon104.png", "assets/honeymoonSailboat/bus_honeymoon_house/bus_honeymoon_house_icon75.png")]
+    [InlineData("assets/municipals/mun_fish_hatchery/mun_fish_hatchery_lv3_104.png", "assets/municipals/mun_fish_hatchery/mun_fish_hatchery_lv3_icon.png")]
+    public async Task LabUpgradePortrait_UsesExactSameObjectDonor(string target, string donor)
+    {
+        WriteIcon(donor, 75);
+        var response = await Request("/" + target);
+        Assert.Equal(200, response.StatusCode);
+        Assert.Equal("same-item-thumbnail", response.Headers["X-CityVille-Asset"].ToString());
+        AssertIcon(response, 104);
+        Assert.Equal("no-store", response.Headers.CacheControl.ToString());
+    }
+
+    [Fact]
+    public async Task LabBridgePortrait_DoesNotBorrowOtherLevel()
+    {
+        WriteIcon("assets/road/bridge/deco_bridge_upgrade_04/deco_bridge04_icon.png", 75);
+        var response = await Request("/assets/road/bridge/deco_bridge_upgrade_03/deco_bridge03_104.png");
+        Assert.Equal("missing-ui-icon", response.Headers["X-CityVille-Asset"].ToString());
+        AssertIcon(response, 104);
+    }
+
+    [Fact]
+    public async Task LabPortrait_OriginalHasPriority()
+    {
+        var response = await Request("/assets/road/bridge/deco_bridge_upgrade_03/deco_bridge03_104.png", 200);
+        Assert.Equal(200, response.StatusCode);
+        Assert.False(response.Headers.ContainsKey("X-CityVille-Asset"));
+    }
 }
