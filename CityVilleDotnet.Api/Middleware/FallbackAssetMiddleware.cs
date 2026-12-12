@@ -79,7 +79,15 @@ public class FallbackAssetMiddleware(
                     return;
                 }
 
-                if (await TryRecoverWhaleAtlasAsync(context, requestPath)) return;
+                if (WhaleAtlasFallback.Find(requestPath) is not null)
+                {
+                    if (await TryRecoverWhaleAtlasAsync(context, requestPath)) return;
+                    // Do not continue to generic image fallbacks for an animated atlas.
+                    context.Response.Headers["X-CityVille-Asset"] = "missing-whale-atlas";
+                    context.Response.Headers.CacheControl = "no-store";
+                    logger.LogWarning("Missing compatible whale animation: {Path}", logPath);
+                    return;
+                }
 
                 if (await TryRecoverOriginalMapIconAsync(context, requestPath)) return;
 
