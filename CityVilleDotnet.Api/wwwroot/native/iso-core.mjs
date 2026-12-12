@@ -135,3 +135,26 @@ export function infrastructureStatus(object){
         !(activationTime!=null&&inactiveTime!=null);
     return valid?{valid:true,streakLength,energyModifier,recordedState:activationTime!=null?'active':inactiveTime!=null?'inactive':'unknown'}:{valid:false};
 }
+
+
+// Read-only navigator for special buildings and construction sites. Duplicate
+// IDs are not selectable, even if only one of the duplicates matches a filter.
+export function findCityObjects(objects,query='',category='all',limit=200){
+    if(!Number.isSafeInteger(limit)||limit<1||limit>500)return {total:0,items:[]};
+    const counts=new Map();
+    for(const o of objects)counts.set(o.id,(counts.get(o.id)??0)+1);
+    const terms=String(query).trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const items=objects.filter(o=>{
+        if(counts.get(o.id)!==1)return false;
+        if(category==='construction'&&!constructionProgress(o))return false;
+        if(category==='infrastructure'&&!infrastructureStatus(o))return false;
+        if(!['all','construction','infrastructure'].includes(category))return false;
+        const text=[o.id,o.itemName,o.effectiveItemName,o.targetBuildingName,o.className].filter(v=>v!=null).join(' ').toLowerCase();
+        return terms.every(term=>text.includes(term));
+    }).sort((a,b)=>a.id-b.id);
+    return {total:items.length,items:items.slice(0,limit)};
+}
+export function focusObject(object,width,height){
+    if(!object)return null;
+    return fitCity(footprintCorners(object)??[project(object.x,object.y,object.z)],width,height,48);
+}
