@@ -52,8 +52,10 @@ public sealed class Finish(CityVilleDbContext context) : AmfService<FinishReques
         if (obj.Deleted || obj.StoredInId is not null || obj.ClassName != BuildingClassType.ConstructionSite || !obj.IsConstructionComplete())
             return new CityVilleResponse().Error(GameErrorType.InvalidState);
 
-        if (string.IsNullOrEmpty(obj.TargetBuildingName) || GameSettingsManager.Instance.GetItem(obj.TargetBuildingName) is null)
+        if (string.IsNullOrEmpty(obj.TargetBuildingName) || GameSettingsManager.Instance.GetItem(obj.TargetBuildingName) is not { } targetItem)
             return new CityVilleResponse().Error(GameErrorType.InvalidData);
+        if (!player.CanConsumeInventoryGate(targetItem, "build"))
+            return new CityVilleResponse().Error(GameErrorType.InvalidState);
 
         var constructionItemName = obj.ItemName;
 
