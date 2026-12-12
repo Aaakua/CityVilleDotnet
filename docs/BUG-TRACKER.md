@@ -130,3 +130,8 @@ I extended pre-debit business validation to stored, deleted and non-business obj
 ### validation-2012-lab-batch-12 — partial candidate
 
 I added a preflight simulation before ConsumeInventoryGate mutates tracked inventory. It retains original ordering, remove-all and keep-on-complete semantics, rejects insufficient later or repeated keys before any debit. Four regression cases exercise failure and success. This does not establish full transaction idempotency or fix the original station/balloon dialog. I used AI assistance.
+
+
+### validation-2012-lab-batch-13 — local runtime candidate
+
+I moved the shared game layout from remote Bootstrap 4, Bootstrap Icons, Google Fonts and jQuery CDN resources to the tracked local Bootstrap 5.3.7 and Icons 1.13.1, adapting known navbar/dropdown/cheat collapse controls and font fallbacks. I added read-only mounts for those UI libraries and site.css to the existing Lab asset bind; SQL volumes, keys and saves are untouched. The emulator resolver also no longer falls back to a CDN. Four source-level regressions cover local references, files, mounts and missing-emulator behavior. Browser/menu/style regression and disconnected operation still need local validation; admin layout, imported avatars, optional external authentication and the Flash runtime's archived requests require separate review. I used AI assistance.
