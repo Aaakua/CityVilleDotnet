@@ -33,6 +33,7 @@ on:
       - validation-2012-lab-batch-01
       - validation-2012-lab-batch-02
       - validation-2012-lab-batch-03
+      - validation-2012-lab-batch-04
   pull_request:
     branches:
       - main
