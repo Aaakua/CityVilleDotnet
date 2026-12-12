@@ -26,22 +26,32 @@ internal sealed class BuyUpgradeBuildings(CityVilleDbContext context) : AmfServi
         if (player is null) throw new Exception("Player not found");
 
         var world = player.GetWorld();
-        if (request.Params.Length == 0 || request.Params[0].Length == 0 || request.Params[0].Distinct().Count() != request.Params[0].Length)
+        if (request.Params.Length == 0 || request.Params[0].Length is 0 or > 50 || request.Params[0].Distinct().Count() != request.Params[0].Length)
             return new CityVilleResponse().Error(GameErrorType.InvalidData);
         var buildings = request.Params[0].Select(world.GetBuildingByClientId).ToList();
         if (buildings.Select(obj => obj.Id).Distinct().Count() != buildings.Count)
             return new CityVilleResponse().Error(GameErrorType.InvalidData);
 
-        var cashCost = GameSettingsManager.Instance.GetItem(buildings[0].ItemName)?.Upgrade?.CashCost;
-
-        if (cashCost is null)
+        if (buildings.Any(obj => obj.StoredInId is not null || obj.Deleted))
             return new CityVilleResponse().Error(GameErrorType.InvalidState);
 
-        if (buildings.Any(obj => GameSettingsManager.Instance.GetItem(obj.ItemName)?.Upgrade is not { IsRandom: false } upgrade ||
-            string.IsNullOrEmpty(upgrade.Name) || GameSettingsManager.Instance.GetItem(upgrade.Name) is null))
-            return new CityVilleResponse().Error(GameErrorType.InvalidData);
+        // The existing RPC charges once per batch. Require a coherent configured
+        // price; never price a heterogeneous batch from its first object alone.
+        int? batchPrice = null;
+        foreach (var obj in buildings)
+        {
+            var upgrade = GameSettingsManager.Instance.GetItem(obj.ItemName)?.Upgrade;
+            if (upgrade is null || upgrade.CashCost is null)
+                return new CityVilleResponse().Error(GameErrorType.InvalidState);
+            if (upgrade.IsRandom || string.IsNullOrEmpty(upgrade.Name) ||
+                GameSettingsManager.Instance.GetItem(upgrade.Name) is null ||
+                !int.TryParse(upgrade.CashCost, out var cost) || cost < 0 ||
+                (batchPrice.HasValue && batchPrice.Value != cost))
+                return new CityVilleResponse().Error(GameErrorType.InvalidData);
+            batchPrice = cost;
+        }
 
-        player.RemoveCash(Convert.ToInt32(cashCost));
+        player.RemoveCash(batchPrice!.Value);
 
         var results = new List<object>();
 
