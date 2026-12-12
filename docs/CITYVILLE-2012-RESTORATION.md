@@ -48,3 +48,10 @@ Specific blockers: Equality District 12x12 macro and 4x4 components; National Pa
 For each bug I record the ID, commit, world, item/quest, stage, action, expected/actual result, AMF trace and asset header. Remove credentials, cookies and identifying information before publication. Run full .NET integration tests against SQL Server plus frontend tests; keep the existing 14 FluorineFX warnings visible until handled separately. Test real-client visuals, new and old accounts, save/reload and cross-world behavior. The current stable code passed 998 automated tests (992 .NET + 6 Node); that number is not a claim of full game coverage.
 
 [Full earlier engineering record](https://github.com/Aaakua/CityVilleDotnet/blob/1f8af04a7e103082fc631a0f971f96ec248e22d6/docs/CITYVILLE-2012-RESTORATION.md) (historical Spanish notes, preserved in Git; not the current status).
+
+
+### CV-044 — Classic smoke check (candidate)
+
+I added a read-only PowerShell health check for the existing classic containers and port 5221. It reports only container status and HTTP status codes for the game and tracked portal assets; no credentials, SQL queries, writes, restart or backup operations. It requires SQL healthy, API running and expected HTTP responses. A Windows self-test checks positive and negative classifications. This is not evidence of save integrity or real gameplay. The remaster remains isolated and will be the final migration, never an intermediate dependency of Classic. AI-assisted implementation; actual Docker smoke test pending.
+
+Run `powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\check-classic-health.ps1` after startup, before opening the client.

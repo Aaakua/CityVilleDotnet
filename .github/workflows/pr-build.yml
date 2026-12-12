@@ -26,6 +26,7 @@ on:
       - validation-2012-cinema-museum-park
       - validation-2012-portal-backup-safety
       - validation-2012-ski-overlays
+      - validation-2012-classic-health
   pull_request:
     branches:
       - main
@@ -64,3 +65,11 @@ jobs:
 
       - name: Test
         run: dotnet test -c Release --no-build
+
+  classic-health-powershell:
+    runs-on: windows-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - shell: powershell
+        run: .\tools\check-classic-health.ps1 -SelfTest

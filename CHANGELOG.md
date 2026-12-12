@@ -35,3 +35,8 @@ I separate integrated code from lab-only candidates and real-client confirmation
 - I retain upstream credits, GPL and the original resource archive; no proprietary assets or private save data published.
 
 [Full earlier engineering record](https://github.com/Aaakua/CityVilleDotnet/blob/1f8af04a7e103082fc631a0f971f96ec248e22d6/CHANGELOG.md) (historical Spanish notes, preserved in Git; not the current status).
+
+
+### CV-044 — Classic smoke check (candidate)
+
+I added a read-only PowerShell health check for the existing classic containers and port 5221. It reports only container status and HTTP status codes for the game and tracked portal assets; no credentials, SQL queries, writes, restart or backup operations. It requires SQL healthy, API running and expected HTTP responses. A Windows self-test checks positive and negative classifications. This is not evidence of save integrity or real gameplay. The remaster remains isolated and will be the final migration, never an intermediate dependency of Classic. AI-assisted implementation; actual Docker smoke test pending.
