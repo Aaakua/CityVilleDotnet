@@ -87,3 +87,8 @@ I am testing nine already-audited Classic candidate portrait mappings (neighborh
 ### Lab batch 04 — Whale Rescue UI (candidate, 2026-12-12)
 
 I audited the local asset inventory: all six mother-whale atlases were absent in each of the three installations (18 missing checks). I added ten narrowly scoped UI recoveries: four 75px material icons using their own surviving 64px art, three mission portraits and three toaster portraits using explicitly marked same-event art. Original responses win; missing donors remain neutral and map atlases are excluded. The event portraits are approximations, not recovered originals. Fourteen regression cases; CI and real-client verification pending. I used AI assistance. I did not alter levels, gates, baby-whale requirements, resources, economy or quest progress. The six original animations remain missing; no unrelated whale replaces them.
+
+
+### Lab batch 05 — 75% stall diagnostic (partial candidate)
+
+I added a read-only local PowerShell diagnostic for the reported 75% stall. It captures container identity, SQL health, OOM/restart state, bounded recent log counters, gateway/login timing, SQL/invalid-building symptoms, resource MIME/provenance, CPU/memory and an optional structured report without raw log contents or query strings. Run after reproducing the stall: `powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\measure-lab-stall.ps1 -OutputDirectory D:\CityVille-Backups\Diagnostics`. This does not fix the stall or count as ten independent gameplay fixes. I used AI assistance; the Windows self-test checks classifications. Full CI and real local reproduction remain required.
