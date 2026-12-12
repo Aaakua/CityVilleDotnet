@@ -81,3 +81,8 @@ I added an optional original PNG overlay, disabled by default, for simple roads,
 ## Remaster batch 05 — atlas inspector playback (candidate)
 
 I added ten inspector increments: a bounded elapsed-time clock; loop from the selected frame; play/pause; manual seek; a visible frame counter; selectable 6/12/24 FPS; pause in hidden tabs or collapsed details; single active bitmap ownership with cleanup on selection and page exit; a 4096-frame playback ceiling; and streamed PNG download limits with strict original-response MIME/provenance. Five Node regression cases cover the clock and its bounds. Frame order and preview FPS are provisional, not verified Flash timing or map animation. I used AI assistance. Real-browser validation is deferred; full CI required. No gameplay or saved data writes.
+
+
+### validation-2012-html5-batch-06 — partial candidate
+
+I added support for a unique shared ALL-direction static group with exact orientation priority, actual decoded-sprite viewport overlap (tall buildings may extend beyond their footprints), and bounded nearby prefetch. Four Node cases cover shared groups, tall sprites, bounds and invalid geometry. Very distant uncached tall art can still be missed until approached. Browser comparison remains pending; no gameplay writes. I used AI assistance.
