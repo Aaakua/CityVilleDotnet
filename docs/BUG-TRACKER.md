@@ -69,3 +69,8 @@ I hardened the conversion of queued AMF timestamps against integer overflow whil
 ### validation-2012-classic-batch-06 — validation update
 
 CI caught two xUnit theory argument type mismatches: Int32 literals could not bind to nullable Int64. I corrected both literals to Int64 and retained the failed run as evidence. No stable promotion; rerun required.
+
+
+### validation-2012-classic-batch-07 — partial candidate
+
+I found recursive composite gate traversal could hang or overflow on malformed circular references. I replaced it with iterative active-path cycle detection, preserving leaf order, repeated shared children and existing gate type rules. Six synthetic cases test self/multi-node cycles, recipe override cycles, missing and shared children. No confirmed cycle in an actual building; candidate only. I used AI assistance.
