@@ -213,11 +213,11 @@ public sealed class AssetRecoveryTests : IDisposable
         File.WriteAllBytes(path, data.ToArray());
     }
 
-    private async Task<HttpResponse> Request(string path, int downstreamStatus = 404)
+    private async Task<HttpResponse> Request(string path, int downstreamStatus = 404, string method = "GET")
     {
         var context = new DefaultHttpContext();
         context.Request.Path = path;
-        context.Request.Method = HttpMethods.Get;
+        context.Request.Method = method;
         context.Response.Body = new MemoryStream();
         var middleware = new FallbackAssetMiddleware(
             ctx => { ctx.Response.StatusCode = downstreamStatus; return Task.CompletedTask; },
@@ -248,5 +248,88 @@ public sealed class AssetRecoveryTests : IDisposable
         public IFileProvider ContentRootFileProvider { get; set; } = new NullFileProvider();
         public string WebRootPath { get; set; } = "";
         public IFileProvider WebRootFileProvider { get; set; } = new NullFileProvider();
+    }
+
+    private const string WhaleAtlasFolder = "assets/decorations/deco_whale_rescue_mama/";
+    private const string WhaleAtlasRequested = WhaleAtlasFolder + "deco_whale_rescue_mama_sad_anim_SE__24_130x94.png";
+    private const string WhaleAtlasAlternate = WhaleAtlasFolder + "deco_whale_rescue_mama_sad_anim_SE_24_130x94.png";
+
+    private byte[] WriteWhaleAtlas(string relativePath, int width, int height)
+    {
+        var path = Path.Combine(_root, relativePath);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        using var bitmap = new SKBitmap(width, height);
+        bitmap.Erase(SKColors.Blue);
+        using var image = SKImage.FromBitmap(bitmap);
+        using var data = image.Encode(SKEncodedImageFormat.Png, 100);
+        var bytes = data.ToArray();
+        File.WriteAllBytes(path, bytes);
+        return bytes;
+    }
+
+    [Fact]
+    public async Task WhaleAtlas_SpellingCandidatePreservesBytes()
+    {
+        var bytes = WriteWhaleAtlas(WhaleAtlasAlternate, 780, 376);
+        var response = await Request("/" + WhaleAtlasRequested);
+        Assert.Equal(200, response.StatusCode);
+        Assert.Equal("same-atlas-spelling-candidate", response.Headers["X-CityVille-Asset"].ToString());
+        Assert.Equal("no-store", response.Headers.CacheControl.ToString());
+        Assert.Equal(bytes, ((MemoryStream)response.Body).ToArray());
+    }
+
+    [Fact]
+    public async Task WhaleAtlas_HeadHasLengthWithoutBody()
+    {
+        var bytes = WriteWhaleAtlas(WhaleAtlasAlternate, 780, 376);
+        var response = await Request("/" + WhaleAtlasRequested, method: HttpMethods.Head);
+        Assert.Equal(200, response.StatusCode);
+        Assert.Equal((long?)bytes.Length, response.ContentLength);
+        Assert.Equal(0, response.Body.Length);
+    }
+
+    [Theory]
+    [InlineData(779, 376)]
+    [InlineData(780, 94)]
+    [InlineData(75, 75)]
+    public async Task WhaleAtlas_RejectsIncompatibleGrid(int width,int height)
+    {
+        WriteWhaleAtlas(WhaleAtlasAlternate, width, height);
+        var response = await Request("/" + WhaleAtlasRequested);
+        Assert.Equal(404, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task WhaleAtlas_RejectsWrongOrientation()
+    {
+        WriteWhaleAtlas(WhaleAtlasFolder + "deco_whale_rescue_mama_sad_anim_SW_24_130x94.png", 780, 376);
+        var response = await Request("/" + WhaleAtlasRequested);
+        Assert.Equal(404, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task WhaleAtlas_RejectsWrongStage()
+    {
+        WriteWhaleAtlas(WhaleAtlasFolder + "deco_whale_rescue_mama_trapped_anim_SE_24_130x104.png", 780, 416);
+        var response = await Request("/" + WhaleAtlasRequested);
+        Assert.Equal(404, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task WhaleAtlas_RejectsTruncatedCandidate()
+    {
+        var bytes = WriteWhaleAtlas(WhaleAtlasAlternate, 780, 376);
+        File.WriteAllBytes(Path.Combine(_root, WhaleAtlasAlternate), bytes[..12]);
+        var response = await Request("/" + WhaleAtlasRequested);
+        Assert.Equal(404, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task WhaleAtlas_OriginalHasPriority()
+    {
+        WriteWhaleAtlas(WhaleAtlasAlternate, 780, 376);
+        var response = await Request("/" + WhaleAtlasRequested, 200);
+        Assert.False(response.Headers.ContainsKey("X-CityVille-Asset"));
+        Assert.Equal(0, response.Body.Length);
     }
 }
