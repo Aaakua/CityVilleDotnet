@@ -92,3 +92,8 @@ I audited the local asset inventory: all six mother-whale atlases were absent in
 ### Lab batch 05 — 75% stall diagnostic (partial candidate)
 
 I added a read-only local PowerShell diagnostic for the reported 75% stall. It captures container identity, SQL health, OOM/restart state, bounded recent log counters, gateway/login timing, SQL/invalid-building symptoms, resource MIME/provenance, CPU/memory and an optional structured report without raw log contents or query strings. Run after reproducing the stall: `powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\measure-lab-stall.ps1 -OutputDirectory D:\CityVille-Backups\Diagnostics`. This does not fix the stall or count as ten independent gameplay fixes. I used AI assistance; the Windows self-test checks classifications. Full CI and real local reproduction remain required.
+
+
+### Lab batch 06 — visit aggregation hardening (partial candidate)
+
+I inspected the actual ProcessVisitsBatch handler after the reported SQL timeouts. I replaced repeated linear identifier searches per object with dictionary lookups, retained flat-id priority and the -1 sentinel, and validate negative counts and checked per-id aggregation before querying or mutating the database. Nine regression cases cover aggregation, numeric aliases, invalid entries, overflow and lookup priority. This does not change customer requirements, harvest rules or the SQL query shape beyond materializing IDs as an array. It does not establish the root cause of SQL timeouts or the 75% stall; real-client verification is deferred. I used AI assistance. Full CI required.
