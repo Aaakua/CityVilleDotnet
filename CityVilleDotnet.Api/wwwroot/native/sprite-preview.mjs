@@ -28,3 +28,41 @@ export function pngDimensions(bytes){
     const width=d.getUint32(16),height=d.getUint32(20);
     return width>0&&height>0&&width<=8192&&height<=8192&&width*height<=16777216?{width,height}:null;
 }
+
+
+// Static diagnostic overlay only. Numeric direction is authoritative when
+// present; SW/SE is a provisional mapping of the two ordinary rotations.
+export function staticMapSprite(object,item){
+    if(!object||!item||object.targetBuildingName||object.constructionState!=null||
+        !['road','sidewalk','residence','business','decoration'].includes(String(object.className).toLowerCase())||
+        !['static','open','closed','openHarvestable','closedHarvestable'].includes(object.state)||
+        ![0,1].includes(object.direction)||!Array.isArray(item.groups))return null;
+    const groups=item.groups.filter(g=>g.name==='static');
+    const label=object.direction===0?'SW':'SE';
+    const exact=groups.filter(g=>g.direction===String(object.direction)||g.direction===label);
+    const candidates=exact.length?exact:groups.filter(g=>g.direction==null||g.direction==='');
+    if(candidates.length!==1)return null;
+    const group=candidates[0];
+    if(!Array.isArray(group.layers)||group.layers.length!==1)return null;
+    const l=group.layers[0];
+    if(l.className||l.numFrames!=null||l.frameWidth!=null||l.frameHeight!=null||
+        !Array.isArray(l.assets)||l.assets.length!==1||!localPng(l.assets[0]))return null;
+    const path=l.assets[0];
+    // Explicitly exclude portraits and atlas-like file names.
+    if(/(?:\/missions\/|\/feed_virals\/|\/toaster\/|icon|_\d+x\d+\.png$)/i.test(path))return null;
+    return {path};
+}
+
+// Approximate bottom-center placement above the projected footprint. This is
+// not the original Flash anchor transform. No image is stretched to its tile.
+export function staticMapRect(points,width,height,zoom){
+    if(!Array.isArray(points)||!points.length||!points.every(p=>Number.isFinite(p.x)&&Number.isFinite(p.y))||
+        ![width,height,zoom].every(n=>Number.isFinite(n)&&n>0))return null;
+    const minX=Math.min(...points.map(p=>p.x)),maxX=Math.max(...points.map(p=>p.x));
+    const bottom=Math.max(...points.map(p=>p.y));
+    return {x:(minX+maxX-width*zoom)/2,y:bottom-height*zoom,width:width*zoom,height:height*zoom};
+}
+export function originalPngResponse(contentType,provenance){
+    return typeof contentType==='string'&&contentType.split(';')[0].trim().toLowerCase()==='image/png'&&
+        (provenance==null||provenance==='case-recovered');
+}
