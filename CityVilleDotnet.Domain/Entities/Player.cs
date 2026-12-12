@@ -288,7 +288,7 @@ public partial class Player
 
     public int GetEnergyModifierTotal()
     {
-        return GetWorld().Objects.Where(o => o.EnergyModifier > 0).Sum(o => o.EnergyModifier);
+        return GetWorld().Objects.Where(o => !o.Deleted && o.StoredInId is null && o.EnergyModifier > 0).Sum(o => o.EnergyModifier);
     }
 
     private Energy CalculateCurrentEnergy()
