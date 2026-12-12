@@ -62,7 +62,7 @@ internal sealed class Harvest(CityVilleDbContext context, ILogger<Harvest> logge
         var isFranchiseHarvest = obj.IsFranchiseSupplied();
 
         if (!isFranchiseHarvest && !obj.CanHarvest())
-            throw new Exception("Building is not harvestable");
+            return new CityVilleResponse().Error(GameErrorType.InvalidState);
 
         if (!isFranchiseHarvest && !obj.IsTaxiReady && gameItem.EnergyCost?.Harvest is not null)
         {
