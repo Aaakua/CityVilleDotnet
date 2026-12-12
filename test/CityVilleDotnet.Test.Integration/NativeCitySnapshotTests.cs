@@ -85,4 +85,18 @@ public sealed class NativeCitySnapshotTests
         Assert.Equal(1,site.Stage);
         Assert.Equal(1,site.Builds);
     }
+
+    [Fact]
+    public void SnapshotPreservesStoredPowerStreakWithoutRecomputingTime()
+    {
+        var station=new WorldObject("test_power_station",BuildingClassType.PowerStation,null,false,-1,WorldObjectState.Static,0,null,null,1,1,0,1);
+        station.Supply(0,[5],0);
+        var world=new World("test",36,36,30,0,30,100,30,[],[station]);
+        var item=Assert.Single(NativeCitySnapshot.From(new Player(),world).Objects);
+        Assert.Equal(1,item.StreakLength);
+        Assert.Equal(5,item.EnergyModifier);
+        Assert.Equal(station.ActivationTime,item.ActivationTime);
+        Assert.Null(item.InactiveTime);
+        Assert.Equal(5,station.EnergyModifier);
+    }
 }
