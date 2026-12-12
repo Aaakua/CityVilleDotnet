@@ -1,11 +1,43 @@
-import {localPng,atlasGrid,frameRect,previewFit,pngDimensions} from './sprite-preview.mjs';
+import {localPng,atlasGrid,frameRect,previewFit,pngDimensions,staticMapSprite,staticMapRect,originalPngResponse} from './sprite-preview.mjs';
 import {project,depthOrder,zoomAt,hitDiamond,validateSnapshot,TILE_WIDTH,TILE_HEIGHT,footprintCorners,hitFootprint,fitCity,cityBounds,focusBounds,resizeView} from './iso-core.mjs';
 const canvas=document.querySelector('#city'), ctx=canvas.getContext('2d');
 const status=document.querySelector('#status'), selection=document.querySelector('#selection');
 let visualItems=new Map(), previewSequence=0;
 let city=null, view={x:0,y:0,zoom:1}, selected=null, drag=null, objects=[], requestId=0, width=0,height=0;
 let dpr=1, frame=0, snapshotController=null, previewController=null;
-const geometry=new Map();
+const geometry=new Map(), spritePlans=new Map(), sprites=new Map();
+let spriteEnabled=false,spriteEpoch=0,spriteActive=0,spritePixels=0;
+const spriteLimit=48,spritePixelLimit=8_000_000;
+function resetSprites(){
+    ++spriteEpoch;
+    for(const entry of sprites.values()){entry.controller?.abort();entry.bitmap?.close();}
+    sprites.clear();spritePixels=0;
+}
+async function loadMapSprite(path){
+    if(!spriteEnabled||sprites.has(path)||spriteActive>=3||sprites.size>=spriteLimit)return;
+    const epoch=spriteEpoch,controller=new AbortController(),entry={controller};sprites.set(path,entry);++spriteActive;
+    const timer=setTimeout(()=>controller.abort(),10000);
+    let bitmap;
+    try{
+        const url=new URL(path,new URL('.',new URL(canvas.dataset.snapshotUrl,location.href)));
+        if(!localPng(path)||url.origin!==location.origin)throw Error('Ruta no local');
+        const response=await fetch(url,{credentials:'same-origin',cache:'no-store',redirect:'error',signal:controller.signal});
+        if(!response.ok||!originalPngResponse(response.headers.get('content-type'),response.headers.get('X-CityVille-Asset')))throw Error('PNG original no disponible');
+        const limit=4*1024*1024;
+        if(Number(response.headers.get('content-length'))>limit||!response.body)throw Error('PNG demasiado grande');
+        const reader=response.body.getReader(),chunks=[];let size=0;
+        try{for(;;){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>limit){await reader.cancel();throw Error('PNG demasiado grande');}chunks.push(value);}}
+        finally{reader.releaseLock();}
+        const blob=new Blob(chunks,{type:'image/png'});
+        const dimensions=pngDimensions(new Uint8Array(await blob.slice(0,33).arrayBuffer()));
+        if(!dimensions||dimensions.width*dimensions.height>2_000_000)throw Error('Dimensiones no admitidas');
+        bitmap=await createImageBitmap(blob);
+        if(epoch!==spriteEpoch||!spriteEnabled)return;
+        if(bitmap.width!==dimensions.width||bitmap.height!==dimensions.height||spritePixels+bitmap.width*bitmap.height>spritePixelLimit)throw Error('Presupuesto de imágenes agotado');
+        spritePixels+=bitmap.width*bitmap.height;entry.bitmap=bitmap;bitmap=null;
+    }catch{ /* keep the schematic fallback; do not retry every frame */ }
+    finally{clearTimeout(timer);bitmap?.close();entry.controller=null;--spriteActive;if(spriteEnabled)scheduleDraw();}
+}
 function scheduleDraw(){if(!frame)frame=requestAnimationFrame(()=>{frame=0;draw();});}
 const money=n=>new Intl.NumberFormat('es-CO').format(n);
 function center(full=false){
@@ -30,6 +62,15 @@ function draw(){
         if(bounds.every(q=>q.x<-64)||bounds.every(q=>q.y<-64)||bounds.every(q=>q.x>width+64)||bounds.every(q=>q.y>height+64))continue;
         const kind=o.className.toLowerCase();
         const fill=kind==='road'||kind==='sidewalk'?'#9ba5a9':kind==='residence'?'#eccb85':kind==='business'?'#75a8d1':kind==='decoration'?'#4c915f':'#b8a0c9';
+        const plan=spriteEnabled?spritePlans.get(o.id):null;
+        const bitmap=plan?sprites.get(plan.path)?.bitmap:null;
+        const rect=bitmap?staticMapRect(bounds,bitmap.width,bitmap.height,view.zoom):null;
+        if(plan&&!sprites.has(plan.path))void loadMapSprite(plan.path);
+        if(rect){
+            ctx.drawImage(bitmap,rect.x,rect.y,rect.width,rect.height);
+            if(o.id===selected){if(corners){ctx.beginPath();corners.forEach((q,i)=>i?ctx.lineTo(q.x,q.y):ctx.moveTo(q.x,q.y));ctx.closePath();ctx.strokeStyle='#fff';ctx.stroke();}else diamond(p,'rgba(255,255,255,.15)','#fff');}
+            continue;
+        }
         if(corners)polygon(corners,fill,o.id===selected?'#fff':'#435e45');
         else diamond(p,fill,o.id===selected?'#fff':'#435e45');
         if(kind!=='road'&&kind!=='sidewalk'){
@@ -52,6 +93,11 @@ async function load(){
         const firstLoad=city===null;
         city=next;objects=depthOrder(city.objects);selected=null;geometry.clear();for(const o of objects)geometry.set(o.id,footprintCorners(o));
         visualItems=new Map((Array.isArray(city.visualItems)?city.visualItems:[]).map(item=>[item.name,item]));
+        resetSprites();spritePlans.clear();
+        for(const o of objects){
+            const item=visualItems.get(o.effectiveItemName??o.itemName);
+            const plan=staticMapSprite(o,item);if(plan)spritePlans.set(o.id,plan);
+        }
         inspectVisuals(null);
         document.querySelector('#city-name').textContent=city.cityName||'Mi ciudad';
         document.querySelector('#resources').textContent='Nivel '+city.level+'  ·  Monedas '+money(city.gold)+'  ·  CV Cash '+money(city.cash)+'  ·  Energía '+money(city.energy)+'  ·  Productos '+money(city.goods)+'  ·  Población '+money(city.population)+' / '+money(city.populationCap);
@@ -144,4 +190,8 @@ document.querySelector('#minus').onclick=()=>{view=zoomAt(view,1/1.2,width/2,hei
 document.querySelector('#reset').onclick=()=>center();
 document.querySelector('#fit-world').onclick=()=>center(true);
 document.querySelector('#reload').onclick=load;
+document.querySelector('#static-sprites').onchange=e=>{
+    spriteEnabled=e.target.checked;resetSprites();scheduleDraw();
+};
+window.addEventListener('pagehide',()=>{spriteEnabled=false;resetSprites();});
 resize();load();
