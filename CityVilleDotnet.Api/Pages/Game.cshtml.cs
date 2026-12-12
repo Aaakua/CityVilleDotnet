@@ -1,4 +1,5 @@
 using CityVilleDotnet.Api.Data;
+using CityVilleDotnet.Api.Middleware;
 using System.Globalization;
 using CityVilleDotnet.Domain.Entities;
 using CityVilleDotnet.Persistence;
@@ -69,6 +70,17 @@ public class GameModel(UserManager<ApplicationUser> userManager, CityVilleDbCont
     // Explicit lab-only A/B controls. No saved state or default configuration changes.
     private string LabTest => configuration.GetValue<bool>("LabDiagnostics:Enabled")
         ? Request.Query["labtest"].ToString() : string.Empty;
+
+    // Default compatibility is explicitly enabled only in the isolated lab.
+    // If the original terrain file returns, preserve the native loading wait.
+    private bool UseWildernessCompatibility =>
+        configuration.GetValue<bool>("LabDiagnostics:Enabled") &&
+        configuration.GetValue<bool>("LabDiagnostics:AutoIntroWilderness") &&
+        LabTest.Length == 0 &&
+        !string.IsNullOrWhiteSpace(environment.WebRootPath) &&
+        Directory.Exists(environment.WebRootPath) &&
+        FallbackAssetMiddleware.FindCaseInsensitiveAsset(environment.WebRootPath,
+            FallbackAssetMiddleware.WildernessData2) is null;
 
     public List<Experiment> Experiments
     {
@@ -246,7 +258,7 @@ public class GameModel(UserManager<ApplicationUser> userManager, CityVilleDbCont
             {
                 "original" => $"{Request.Scheme}://{Request.Host}{Request.PathBase}/gameSettings.xml?v=lab-original",
                 "wilderness" => compatibilitySettings.IntroWildernessProbeUrl(Request),
-                _ => compatibilitySettings.Url(Request)
+                _ => UseWildernessCompatibility ? compatibilitySettings.IntroWildernessProbeUrl(Request) : compatibilitySettings.Url(Request)
             },
             ["quest_url"] = $"{Request.Scheme}://{Request.Host}{Request.PathBase}/questSettings.xml?v=1",
             ["effects_config_url"] = $"{Request.Scheme}://{Request.Host}{Request.PathBase}/effectsConfig.xml",

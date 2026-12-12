@@ -38,6 +38,7 @@ services:
       Authentication__CookieName: CityVille2012.Lab.Identity
       Authentication__AntiforgeryCookieName: CityVille2012.Lab.Antiforgery
       LabDiagnostics__Enabled: "true"
+      LabDiagnostics__AutoIntroWilderness: "true"
       DataProtection__KeyPath: /app/keys
       DefaultFlashPlayer: swf2es
       DisableDatabaseAutoClose: "true"

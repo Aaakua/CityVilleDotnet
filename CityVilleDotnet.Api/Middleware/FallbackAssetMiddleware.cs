@@ -21,7 +21,7 @@ public class FallbackAssetMiddleware(
     private readonly Lazy<Dictionary<string, string?>> _uiIconFallbacks = new(() => BuildUiIconFallbacks(env.WebRootPath));
     private readonly ConcurrentDictionary<int, byte[]> _neutralIcons = new();
 
-    private const string WildernessData2 = "/assets/wilderness/WildernessData/WildernessClientData2.txt";
+    internal const string WildernessData2 = "/assets/wilderness/WildernessData/WildernessClientData2.txt";
     private const string SummerAdventurePromo = "/assets/market/promo/market2_promoPanel.summeradventure.jpg";
     private static readonly Lazy<byte[]> NeutralPromo = new(RenderNeutralPromo);
 

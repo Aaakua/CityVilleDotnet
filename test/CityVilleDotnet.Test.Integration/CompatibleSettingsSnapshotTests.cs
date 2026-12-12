@@ -175,6 +175,46 @@ public sealed class CompatibleSettingsSnapshotTests
         Assert.Contains("game_config_url=" + snapshot.Url(context.Request), page.BuildFlashVars());
     }
 
+
+    [Theory]
+    [InlineData(false, true, false, "", false)]
+    [InlineData(true, false, false, "", false)]
+    [InlineData(true, true, false, "", true)]
+    [InlineData(true, true, true, "", false)]
+    [InlineData(true, true, false, "baseline", false)]
+    [InlineData(true, true, false, "popups", false)]
+    public void AutomaticIntroCompatibilityOnlyWhenEnabledAndTerrainMissing(
+        bool diagnostics, bool automatic, bool terrainExists, string mode, bool expectProbe)
+    {
+        var root = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        try
+        {
+            if (terrainExists)
+            {
+                // Case variants must also preserve the original loading wait.
+                var file = Path.Combine(root, "assets", "Wilderness", "WildernessData", "WildernessClientData2.txt");
+                Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+                File.WriteAllText(file, "original terrain");
+            }
+            var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["LabDiagnostics:Enabled"] = diagnostics.ToString(),
+                ["LabDiagnostics:AutoIntroWilderness"] = automatic.ToString()
+            }).Build();
+            var context = Context();
+            context.Request.QueryString = mode.Length == 0 ? QueryString.Empty : new QueryString("?labtest=" + mode);
+            var snapshot = Snapshot(IntroXml);
+            var page = new GameModel(null!, null!, config, new TestEnvironment { WebRootPath = root }, snapshot)
+            {
+                PageContext = new PageContext { HttpContext = context }
+            };
+            Assert.Contains("game_config_url=" + (expectProbe ? snapshot.IntroWildernessProbeUrl(context.Request)
+                : snapshot.Url(context.Request)), page.BuildFlashVars());
+        }
+        finally { Directory.Delete(root, true); }
+    }
+
     private sealed class TestEnvironment : IWebHostEnvironment
     {
         public string ApplicationName { get; set; } = "Test";
