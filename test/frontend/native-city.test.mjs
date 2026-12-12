@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {project,unproject,depthOrder,zoomAt,hitDiamond,validateSnapshot,footprintCorners,hitFootprint,fitCity,cityBounds,focusBounds,resizeView,dragResult,pickObject,indexVisualItems,restoreSelection,constructionProgress,infrastructureStatus} from '../../CityVilleDotnet.Api/wwwroot/native/iso-core.mjs';
+import {project,unproject,depthOrder,zoomAt,hitDiamond,validateSnapshot,footprintCorners,hitFootprint,fitCity,cityBounds,focusBounds,resizeView,dragResult,pickObject,indexVisualItems,restoreSelection,constructionProgress,infrastructureStatus,findCityObjects,focusObject} from '../../CityVilleDotnet.Api/wwwroot/native/iso-core.mjs';
 test('projection origin and axes',()=>{assert.deepEqual(project(0,0),{x:0,y:0});assert.deepEqual(project(1,0),{x:32,y:16});assert.deepEqual(project(0,1),{x:-32,y:16});});
 test('inverse supports negative coordinates and elevation',()=>{for(const p of [[2,8,0],[-9,4,3],[0,-1,4]]){const q=project(...p);assert.deepEqual(unproject(q.x,q.y,p[2]),{x:p[0],y:p[1]});}});
 test('depth ordering deterministic and nonmutating',()=>{const a=[{id:2,x:3,y:1,z:0},{id:3,x:1,y:1,z:0},{id:1,x:3,y:1,z:0}];assert.deepEqual(depthOrder(a).map(o=>o.id),[3,1,2]);assert.equal(a[0].id,2);});
@@ -114,4 +114,31 @@ test('power infrastructure reports saved state, not calculated readiness',()=>{
 test('invalid saved infrastructure data is explicit',()=>{
  for(const patch of [{energyModifier:-1},{streakLength:1.5},{activationTime:-1},{activationTime:1,inactiveTime:2}])assert.deepEqual(infrastructureStatus({className:'PowerStation',streakLength:0,energyModifier:0,...patch}),{valid:false});
  assert.equal(infrastructureStatus({className:'Residence',streakLength:0,energyModifier:0}),null);
+});
+
+const navigatorObjects=[
+ {id:3,itemName:'pow_dam',className:'PowerStation',x:10,y:12,z:0,streakLength:1,energyModifier:5},
+ {id:1,itemName:'construction_3x3',targetBuildingName:'mun_airport',className:'ConstructionSite',finishedBuilds:2,requiredStages:5},
+ {id:2,itemName:'mun_area51',className:'Municipal'},
+ {id:4,itemName:'pow_windmill',className:'PowerStation',streakLength:0,energyModifier:0}
+];
+test('navigator finds target buildings and multiple case-insensitive search terms',()=>{
+ assert.deepEqual(findCityObjects(navigatorObjects,'AIRPORT construction').items.map(o=>o.id),[1]);
+ assert.deepEqual(findCityObjects(navigatorObjects,'pow_dam powerstation').items.map(o=>o.id),[3]);
+});
+test('navigator filters construction and infrastructure independently',()=>{
+ assert.deepEqual(findCityObjects(navigatorObjects,'','construction').items.map(o=>o.id),[1]);
+ assert.deepEqual(findCityObjects(navigatorObjects,'','infrastructure').items.map(o=>o.id),[3,4]);
+});
+test('navigator reports total, caps results and excludes duplicate IDs globally',()=>{
+ assert.deepEqual(findCityObjects(navigatorObjects,'','all',2),{total:4,items:[navigatorObjects[1],navigatorObjects[2]]});
+ assert.equal(findCityObjects([...navigatorObjects,{id:3,itemName:'other'}],'pow_dam').total,0);
+ assert.equal(findCityObjects(navigatorObjects,'','unknown').total,0);
+});
+test('focusObject centers a distant object without modifying the city',()=>{
+ const obj={id:1,x:1000,y:500,z:0,footprintWidth:3,footprintHeight:3};
+ const v=focusObject(obj,800,400),center=project(1001.5,501.5);
+ assert.ok(Math.abs(v.x+center.x*v.zoom-400)<1e-6);
+ assert.ok(Math.abs(v.y+center.y*v.zoom-200)<1e-6);
+ assert.equal(obj.x,1000);
 });
