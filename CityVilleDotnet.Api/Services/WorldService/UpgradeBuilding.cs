@@ -39,6 +39,10 @@ internal sealed class UpgradeBuilding(CityVilleDbContext context) : AmfService<U
         if (gameItem is null)
             throw new Exception($"Can't find game item for {obj.ItemName}");
 
+        var whaleStage = gameItem.GetWhaleRescueStage();
+        if (whaleStage == 8 || (whaleStage > 0 && obj.StoredInId is not null))
+            return new CityVilleResponse().Error(GameErrorType.InvalidState);
+
         if (gameItem.Upgrade is null)
             throw new Exception("The game item doesn't contains upgrade item");
 
@@ -61,6 +65,24 @@ internal sealed class UpgradeBuilding(CityVilleDbContext context) : AmfService<U
         if (preyGroup is not null && player.GetNumPreysCaptured(preyGroup.Id) < gameItem.Upgrade.GetRequiredSpecialPrey())
             return new CityVilleResponse().Error(GameErrorType.InvalidState);
 
+        // Material rescue uses the sequential gate, never the generic cash-only
+        // fallback. The explicit paid-upgrade RPC is separate.
+        if (whaleStage > 0)
+        {
+            if (gameItem.GetWhaleRescueBuildKey() is not { } rescueKey ||
+                gameItem.Upgrade.IsRandom ||
+                gameItem.Upgrade.Name != $"deco_whale_rescue_mama_{whaleStage+1}")
+                return new CityVilleResponse().Error(GameErrorType.InvalidData);
+
+            if (whaleStage <= 6)
+            {
+                if (player.CountInventoryItem(rescueKey.Name) < rescueKey.Amount)
+                    return new CityVilleResponse().Error(GameErrorType.InvalidState);
+            }
+            else if (world.Objects.Count(o => o.ItemName == "deco_whale_rescue_baby" && o.StoredInId is null) < rescueKey.Amount)
+                return new CityVilleResponse().Error(GameErrorType.InvalidState);
+        }
+
         var newItemName = gameItem.Upgrade.IsRandom ? player.RollUpgradeItemName(obj) : gameItem.Upgrade.Name;
 
         if (string.IsNullOrEmpty(newItemName) || GameSettingsManager.Instance.GetItem(newItemName) is null)
@@ -68,7 +90,7 @@ internal sealed class UpgradeBuilding(CityVilleDbContext context) : AmfService<U
 
         // By default, upgrade mechanic has a gate linked with a gateName; sometimes not and use pre_upgrade as fallback
         var partnerBuild = obj.ClassName == BuildingClassType.PartnerBuild;
-        var upgradeGateName = gameItem.GetGameEventMechanic("upgrade")?.GateName ??
+        var upgradeGateName = whaleStage is >= 1 and <= 6 ? "build" : whaleStage == 7 ? null : gameItem.GetGameEventMechanic("upgrade")?.GateName ??
             (obj.ClassName == BuildingClassType.Municipal ||
              (partnerBuild && gameItem.GetGates().Any(g => g.Name == "pre_upgrade")) ? "pre_upgrade" : null);
         var gateKeyCount = upgradeGateName is null ? 0 : gameItem.GetInventoryGateKeys(upgradeGateName).Count;
@@ -92,7 +114,7 @@ internal sealed class UpgradeBuilding(CityVilleDbContext context) : AmfService<U
         }
 
         // No inventory gate, just remove the cash
-        if (gateKeyCount == 0 && gameItem.Upgrade.CashCost is not null && preyGroup is null)
+        if (whaleStage == 0 && gateKeyCount == 0 && gameItem.Upgrade.CashCost is not null && preyGroup is null)
             player.RemoveCash(Convert.ToInt32(gameItem.Upgrade.CashCost));
 
         // If the item has an inventory gate, we remove the items
