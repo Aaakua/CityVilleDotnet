@@ -561,14 +561,14 @@ public partial class World
 
     public int CountStreakByItemNames(string[] itemNames)
     {
-        return Objects.Where(o => !o.Deleted && o.StreakLength > 0 &&
+        return Objects.Where(o => !o.Deleted && o.StoredInId is null && o.StreakLength > 0 &&
             (itemNames.Contains(o.ItemName) || itemNames.Contains(o.GetDeepItemName())))
             .Select(o => o.StreakLength).DefaultIfEmpty(0).Max();
     }
 
     public int GetStreakEffectByItemNames(string[] itemNames)
     {
-        return Objects.Where(o => !o.Deleted && o.EnergyModifier > 0 &&
+        return Objects.Where(o => !o.Deleted && o.StoredInId is null && o.EnergyModifier > 0 &&
             (itemNames.Contains(o.ItemName) || itemNames.Contains(o.GetDeepItemName())))
             .Select(o => o.EnergyModifier).DefaultIfEmpty(0).Max();
     }
