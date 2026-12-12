@@ -40,7 +40,7 @@ export function staticMapSprite(object,item){
     const groups=item.groups.filter(g=>g.name==='static');
     const label=object.direction===0?'SW':'SE';
     const exact=groups.filter(g=>g.direction===String(object.direction)||g.direction===label);
-    const candidates=exact.length?exact:groups.filter(g=>g.direction==null||g.direction==='');
+    const candidates=exact.length?exact:groups.filter(g=>g.direction==null||g.direction===''||g.direction==='ALL');
     if(candidates.length!==1)return null;
     const group=candidates[0];
     if(!Array.isArray(group.layers)||group.layers.length!==1)return null;
@@ -78,4 +78,20 @@ export function atlasPlaybackFrame(start,elapsedMs,fps,count){
     const period=count*1000/fps;
     const step=Math.floor((elapsedMs%period)*fps/1000+1e-9);
     return (start+step)%count;
+}
+
+
+// Use the actual rendered rectangle for tall sprites; a footprint outside the
+// viewport does not imply that the visible building is outside it.
+export function overlapsViewport(rect,width,height,margin=0){
+    if(!rect||![rect.x,rect.y,rect.width,rect.height,width,height,margin].every(Number.isFinite)||
+       rect.width<0||rect.height<0||width<=0||height<=0||margin<0)return false;
+    return rect.x+rect.width>=-margin&&rect.y+rect.height>=-margin&&
+        rect.x<=width+margin&&rect.y<=height+margin;
+}
+export function pointBounds(points){
+    if(!Array.isArray(points)||!points.length||!points.every(p=>Number.isFinite(p.x)&&Number.isFinite(p.y)))return null;
+    let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
+    for(const p of points){minX=Math.min(minX,p.x);minY=Math.min(minY,p.y);maxX=Math.max(maxX,p.x);maxY=Math.max(maxY,p.y);}
+    return {x:minX,y:minY,width:maxX-minX,height:maxY-minY};
 }
