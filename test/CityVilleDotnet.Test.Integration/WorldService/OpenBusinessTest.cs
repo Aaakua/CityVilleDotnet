@@ -124,4 +124,28 @@ public class OpenBusinessTest(DatabaseFixture fixture) : IntegrationTest(fixture
         Assert.Equal(before,business.Visits);
         Assert.Equal(WorldObjectState.Open,business.State);
     }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task OpenBusiness_IneligibleTargetPreservesGoods(bool stored)
+    {
+        var building=Faker.WorldObject(itemName:stored?"test_bus_goods":"res_cottage3",
+            className:stored?BuildingClassType.Business:BuildingClassType.Residence,
+            state:WorldObjectState.Closed,worldFlatId:5);
+        if(stored)building.StoreIn(123,0);
+        var player=Faker.Player(world:Faker.World(objects:[building]));
+        player.SetGoods(100);
+        await Context.AddAsync(player,TestContext.Current.CancellationToken);
+        await Context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var result=await new OpenBusiness(Context).HandlePacket(CreateOpenBusinessRequest(5),player.Id,TestContext.Current.CancellationToken);
+        Assert.Equal((int)GameErrorType.InvalidState,Convert.ToInt32(result["errorType"]));
+        Assert.Equal(100,player.Goods);
+        Assert.Equal(WorldObjectState.Closed,building.State);
+        await Context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        Context.ChangeTracker.Clear();
+        var saved=await Context.Set<Player>().Include(x=>x.Worlds).ThenInclude(x=>x.Objects).FirstAsync(x=>x.Id==player.Id,TestContext.Current.CancellationToken);
+        Assert.Equal(100,saved.Goods);
+        Assert.Equal(WorldObjectState.Closed,saved.GetWorld().GetBuildingById(5)!.State);
+    }
 }
