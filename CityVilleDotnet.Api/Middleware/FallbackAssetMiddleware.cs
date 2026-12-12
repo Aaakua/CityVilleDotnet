@@ -433,9 +433,26 @@ public class FallbackAssetMiddleware(
             result[stem + "_104.png"] = stem + "_icon.png";
         }
         foreach (var pair in Lab104Portraits) result[pair.Key] = pair.Value;
+        foreach (var pair in WhaleRescueUiDonors) result[pair.Key] = pair.Value;
         foreach (var path in mapArt) result.Remove(path);
         return result;
     }
+
+    // Audited UI-only paths: exact material art, or explicitly marked same-event approximations.
+    // Never use these portraits as missing map atlases or change upgrade/quest logic.
+    private static readonly Dictionary<string, string> WhaleRescueUiDonors = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["/assets/feed_virals/whale_rescue/viral_whalerescue_spyglass_75x75.png"] = "/assets/feed_virals/whale_rescue/viral_whalerescue_spyglass_64x64.png",
+        ["/assets/feed_virals/whale_rescue/viral_whalerescue_clippers_75x75.png"] = "/assets/feed_virals/whale_rescue/viral_whalerescue_clippers_64x64.png",
+        ["/assets/feed_virals/whale_rescue/viral_whalerescue_algae_75x75.png"] = "/assets/feed_virals/whale_rescue/viral_whalerescue_algae_64x64.png",
+        ["/assets/feed_virals/whale_rescue/viral_whalerescue_salve_75x75.png"] = "/assets/feed_virals/whale_rescue/viral_whalerescue_salve_64x64.png",
+        ["/assets/missions/mama_whale1_icon.png"] = "/assets/missions/mama_whale0_icon.png",
+        ["/assets/missions/mama_whale2_icon.png"] = "/assets/missions/mama_whale4_icon.png",
+        ["/assets/missions/mama_whale3_icon.png"] = "/assets/missions/mama_whale6_icon.png",
+        ["/assets/toaster/whaleRescue_toasters_baby01.png"] = "/assets/missions/mama_baby_whale0_icon.png",
+        ["/assets/toaster/whaleRescue_toasters_motherSad.png"] = "/assets/missions/mama_whale6_icon.png",
+        ["/assets/toaster/whaleRescue_toasters_babyALL.png"] = "/assets/feed_virals/whale_rescue/viral_mama_baby_whale_90x90_burst.png",
+    };
 
     private static readonly Dictionary<string, string> Lab104Portraits = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -504,7 +521,10 @@ public class FallbackAssetMiddleware(
                     using var data = output.Encode(SKEncodedImageFormat.Png, 100);
                     bytes = data.ToArray();
                 }
-                context.Response.Headers["X-CityVille-Asset"] = "same-item-thumbnail";
+                context.Response.Headers["X-CityVille-Asset"] = WhaleRescueUiDonors.ContainsKey(requestPath) &&
+                    (requestPath.StartsWith("/assets/missions/", StringComparison.OrdinalIgnoreCase) ||
+                     requestPath.StartsWith("/assets/toaster/", StringComparison.OrdinalIgnoreCase))
+                    ? "same-event-thumbnail" : "same-item-thumbnail";
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException or InvalidOperationException)
             {
