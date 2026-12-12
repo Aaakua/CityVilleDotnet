@@ -388,7 +388,7 @@ public class GameItem
 
     public GameItem GetFirstDeriveItem(GameItem item)
     {
-        return ResolveDerivationRoot(item, GameSettingsManager.Instance.GetItem);
+        return ResolveDerivationRoot(item, name => GameSettingsManager.Instance.GetItem(name));
     }
 
     public static GameItem ResolveDerivationRoot(GameItem item, Func<string, GameItem?> find)
