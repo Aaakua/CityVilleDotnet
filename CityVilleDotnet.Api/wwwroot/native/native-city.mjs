@@ -1,4 +1,4 @@
-import {localPng,atlasGrid,frameRect,previewFit,pngDimensions,staticMapSprite,staticMapRect,originalPngResponse,atlasPlaybackFrame,overlapsViewport,pointBounds} from './sprite-preview.mjs';
+import {localPng,atlasGrid,frameRect,previewFit,pngDimensions,staticMapSprite,staticMapRect,originalPngResponse,atlasPlaybackFrame,overlapsViewport,pointBounds,selectSpriteDemand} from './sprite-preview.mjs';
 import {project,depthOrder,zoomAt,hitDiamond,validateSnapshot,TILE_WIDTH,TILE_HEIGHT,footprintCorners,hitFootprint,fitCity,cityBounds,focusBounds,resizeView} from './iso-core.mjs';
 const canvas=document.querySelector('#city'), ctx=canvas.getContext('2d');
 const status=document.querySelector('#status'), selection=document.querySelector('#selection');
@@ -33,11 +33,32 @@ async function loadMapSprite(path){
         const dimensions=pngDimensions(new Uint8Array(await blob.slice(0,33).arrayBuffer()));
         if(!dimensions||dimensions.width*dimensions.height>2_000_000)throw Error('Dimensiones no admitidas');
         bitmap=await createImageBitmap(blob);
-        if(epoch!==spriteEpoch||!spriteEnabled)return;
+        if(epoch!==spriteEpoch||!spriteEnabled||sprites.get(path)!==entry)return;
         if(bitmap.width!==dimensions.width||bitmap.height!==dimensions.height||spritePixels+bitmap.width*bitmap.height>spritePixelLimit)throw Error('Presupuesto de imágenes agotado');
         spritePixels+=bitmap.width*bitmap.height;entry.bitmap=bitmap;bitmap=null;
     }catch{ /* keep the schematic fallback; do not retry every frame */ }
     finally{clearTimeout(timer);bitmap?.close();entry.controller=null;--spriteActive;if(spriteEnabled)scheduleDraw();}
+}
+function refreshSpriteDemand(){
+    const candidates=[];
+    for(const o of objects){
+        const plan=spritePlans.get(o.id);if(!plan)continue;
+        const p=point(o.x,o.y,o.z);
+        const bounds=geometry.get(o.id)?.map(q=>({x:view.x+q.x*view.zoom,y:view.y+q.y*view.zoom}))??[p];
+        const footprint=pointBounds(bounds);
+        const bitmap=sprites.get(plan.path)?.bitmap;
+        const rect=bitmap?staticMapRect(bounds,bitmap.width,bitmap.height,view.zoom):null;
+        if(!overlapsViewport(footprint,width,height,Math.max(64,256*view.zoom))&&!overlapsViewport(rect,width,height))continue;
+        candidates.push({path:plan.path,distance:Math.hypot(p.x-width/2,p.y-height/2)});
+    }
+    const wanted=selectSpriteDemand(candidates,spriteLimit), keep=new Set(wanted);
+    for(const [path,entry] of sprites){
+        if(keep.has(path))continue;
+        entry.controller?.abort();
+        if(entry.bitmap){spritePixels-=entry.bitmap.width*entry.bitmap.height;entry.bitmap.close();}
+        sprites.delete(path);
+    }
+    for(const path of wanted)if(!sprites.has(path))void loadMapSprite(path);
 }
 function scheduleDraw(){if(!frame)frame=requestAnimationFrame(()=>{frame=0;draw();});}
 const money=n=>new Intl.NumberFormat('es-CO').format(n);
@@ -51,6 +72,7 @@ function diamond(p,fill,stroke){const w=TILE_WIDTH*view.zoom/2,h=TILE_HEIGHT*vie
 function draw(){
     ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,width,height);
     if(!city)return;
+    if(spriteEnabled)refreshSpriteDemand();
     for(const r of city.rects){
         const corners=[point(r.x,r.y),point(r.x+r.width,r.y),point(r.x+r.width,r.y+r.height),point(r.x,r.y+r.height)];
         polygon(corners,'#90bb69','#66954d');
@@ -67,7 +89,6 @@ function draw(){
         const bitmap=plan?sprites.get(plan.path)?.bitmap:null;
         const rect=bitmap?staticMapRect(bounds,bitmap.width,bitmap.height,view.zoom):null;
         // Load only near the viewport. Once decoded, cull using the whole sprite.
-        if(plan&&!sprites.has(plan.path)&&overlapsViewport(footprint,width,height,Math.max(64,256*view.zoom)))void loadMapSprite(plan.path);
         if(rect&&!overlapsViewport(rect,width,height)&&!overlapsViewport(footprint,width,height,64))continue;
         if(!rect&&!overlapsViewport(footprint,width,height,64))continue;
         if(rect){
