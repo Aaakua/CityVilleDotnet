@@ -55,6 +55,17 @@ public class FallbackAssetMiddleware(
                     return;
                 }
 
+                // A missing interactive dialog is not an interchangeable image.
+                // Preserve exact originals (including casing recovery) but never
+                // send a generic SWF for a missing RAD module.
+                if (extension == ".swf" && requestPath.StartsWith("/assets/rad/",StringComparison.OrdinalIgnoreCase))
+                {
+                    context.Response.Headers["X-CityVille-Asset"] = "missing-rad-module";
+                    context.Response.Headers.CacheControl = "no-store";
+                    logger.LogWarning("Missing original RAD module: {Path}",logPath);
+                    return;
+                }
+
                 if (await TryRecoverOriginalMapIconAsync(context, requestPath)) return;
 
                 var fallbackFile = GetConfiguredFallback(requestPath, logPath);
