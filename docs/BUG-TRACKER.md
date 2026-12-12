@@ -79,3 +79,8 @@ I found recursive composite gate traversal could hang or overflow on malformed c
 ### validation-2012-classic-batch-08 — local runtime candidate
 
 I removed the SWF2ES CDN fallback, including the former engine=cdn override. The game now resolves only the local emulator file and exposes a visible error with an explicit local Ruffle option when initialization fails. Two static regression checks verify resolver and error markup. This is a candidate; it does not yet remove the shared portal CDN dependencies or certify Ruffle/archived SWF networking. I used AI assistance.
+
+
+### validation-2012-classic-batch-09 — candidate
+
+I restored an explicit per-request CDN contingency for SWF2ES 0.1.51 and Ruffle 0.7.1 while retaining local execution as the default, visible startup failure, four selectable modes and visible external-code notice. No automatic CDN fallback or changes to saved data. Pinned versions are documented upstream, not verified on the actual CityVille client; remote executable code has the page's privileges and requires trust, and Ruffle archived network requests remain to be audited. I used AI assistance.
