@@ -120,3 +120,8 @@ I hardened WorldObject.UpdateVisits against negative input, stored objects and o
 ### validation-2012-lab-batch-10 — partial candidate
 
 I found that paid batch upgrades charged the first object's price without validating all selected objects. I now validate the configured nonnegative integer price of each upgrade, reject mixed prices, stored/deleted objects and oversized direct-handler requests before debit, and preserve the existing single charge for valid uniform batches. Mixed-price selections are rejected until the original client contract is verified, rather than inventing a new charging formula. Four new cases cover mixed prices, stored upgrades, oversized batches and stored businesses receiving map visits. I used AI assistance. Park office and station click reproduction are still pending.
+
+
+### validation-2012-lab-batch-11 — validation update
+
+I extended pre-debit business validation to stored, deleted and non-business objects without a supply-state mechanic. I also found a timed-harvest replay risk: a stale client enqueue timestamp could replant a short-cycle object in the past and permit a repeated collection. The candidate rejects positive raw enqueue timestamps at or before the current planted cycle for non-business/non-franchise timed harvests, before energy or rewards; no growth durations are changed. Three SQL regression cases cover ineligible openings and an 8.28-second synthetic municipal cycle, with a repeated timestamp rejected and a fresh collection accepted. Same-second enqueue ambiguity and actual park office behavior require local testing; this is not a verified park fix or full concurrent idempotency. I used AI assistance.
