@@ -21,8 +21,31 @@ public class FallbackAssetMiddleware(
     private readonly Lazy<Dictionary<string, string?>> _uiIconFallbacks = new(() => BuildUiIconFallbacks(env.WebRootPath));
     private readonly ConcurrentDictionary<int, byte[]> _neutralIcons = new();
 
+    private const string WildernessData2 = "/assets/wilderness/WildernessData/WildernessClientData2.txt";
+    private const string SummerAdventurePromo = "/assets/market/promo/market2_promoPanel.summeradventure.jpg";
+    private static readonly Lazy<byte[]> NeutralPromo = new(RenderNeutralPromo);
+
     public async Task InvokeAsync(HttpContext context)
     {
+        // Static files have already had priority. Missing simulation data must not
+        // reach a login/error page or be substituted with another terrain's data.
+        if ((HttpMethods.IsGet(context.Request.Method) || HttpMethods.IsHead(context.Request.Method)) &&
+            string.Equals(context.Request.Path.Value, WildernessData2, StringComparison.OrdinalIgnoreCase))
+        {
+            var original = FindCaseInsensitiveAsset(env.WebRootPath, WildernessData2);
+            if (original is not null)
+            {
+                context.Response.Headers["X-CityVille-Asset"] = "case-recovered";
+                await SendFallbackAsync(context, original, "text/plain");
+                return;
+            }
+            context.Response.StatusCode = 404;
+            context.Response.Headers.CacheControl = "no-store";
+            context.Response.Headers["X-CityVille-Asset"] = "missing-world-data";
+            logger.LogWarning("Original wilderness simulation data missing: {Path}", WildernessData2);
+            return;
+        }
+
         await next(context);
 
         if (!context.Response.HasStarted && context.Response.StatusCode == 404 &&
@@ -127,6 +150,21 @@ public class FallbackAssetMiddleware(
                 }
 
                 if (await TryRecoverUiIconAsync(context, requestPath)) return;
+
+                // The surviving original market panels are 207x331. A 40x40
+                // generic image is stretched/distorted by the legacy market.
+                // Only this verified missing promotion gets an explicitly neutral panel.
+                if (string.Equals(requestPath, SummerAdventurePromo, StringComparison.OrdinalIgnoreCase))
+                {
+                    var bytes = NeutralPromo.Value;
+                    SetFallbackHeaders(context, "image/jpeg");
+                    context.Response.Headers["X-CityVille-Asset"] = "missing-promo-neutral";
+                    context.Response.ContentLength = bytes.Length;
+                    if (!HttpMethods.IsHead(context.Request.Method))
+                        await context.Response.Body.WriteAsync(bytes, context.RequestAborted);
+                    logger.LogWarning("Original market promotion missing: {Path}; serving neutral panel", requestPath);
+                    return;
+                }
 
                 var defaultFile = Path.Combine(env.WebRootPath, "assets", $"default{extension}");
 
@@ -461,6 +499,16 @@ public class FallbackAssetMiddleware(
         if (!HttpMethods.IsHead(context.Request.Method))
             await context.Response.Body.WriteAsync(bytes, context.RequestAborted);
         return true;
+    }
+
+    private static byte[] RenderNeutralPromo()
+    {
+        using var bitmap = new SKBitmap(207, 331);
+        using var canvas = new SKCanvas(bitmap);
+        canvas.Clear(new SKColor(232, 242, 249));
+        using var output = SKImage.FromBitmap(bitmap);
+        using var data = output.Encode(SKEncodedImageFormat.Jpeg, 95);
+        return data.ToArray();
     }
 
     private static byte[] RenderNeutralIcon(int size)

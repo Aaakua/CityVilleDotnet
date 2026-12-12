@@ -47,6 +47,10 @@ services:
       - "127.0.0.1:5222:5221"
     volumes:
       - ./wwwroot:/app/wwwroot
+      # The parent asset bind hides the published webroot. Use the tracked
+      # portal files directly rather than relying on an old external asset pack.
+      - ./CityVilleDotnet.Api/wwwroot/css/portal-theme.css:/app/wwwroot/css/portal-theme.css:ro
+      - ./CityVilleDotnet.Api/wwwroot/js/portal-theme.js:/app/wwwroot/js/portal-theme.js:ro
       - ./logs:/app/logs
       - lab-keys:/app/keys
     networks:

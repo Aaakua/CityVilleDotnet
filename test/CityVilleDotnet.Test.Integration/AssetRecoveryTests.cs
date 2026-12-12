@@ -199,6 +199,56 @@ public sealed class AssetRecoveryTests : IDisposable
         Assert.Equal(0,response.Body.Length);
     }
 
+
+    [Fact]
+    public async Task MissingWildernessData_DoesNotRedirectOrUseAnotherTerrain()
+    {
+        var alternate = Path.Combine(_root, "assets/wilderness/WildernessData/WildernessClientData14.txt");
+        Directory.CreateDirectory(Path.GetDirectoryName(alternate)!);
+        File.WriteAllText(alternate, "other terrain");
+        var response = await Request("/assets/wilderness/WildernessData/WildernessClientData2.txt", 302);
+        Assert.Equal(404, response.StatusCode);
+        Assert.Equal("missing-world-data", response.Headers["X-CityVille-Asset"].ToString());
+        Assert.Equal("no-store", response.Headers.CacheControl.ToString());
+        Assert.Equal(0, response.Body.Length);
+    }
+
+    [Fact]
+    public async Task WildernessData_OriginalBytesRecoveredWithoutChangingTerrain()
+    {
+        var file = Path.Combine(_root, "assets/wilderness/WildernessData/WildernessClientData2.txt");
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        var original = new byte[] { 32, 59, 32, 13, 10, 63, 32 };
+        File.WriteAllBytes(file, original);
+        var response = await Request("/assets/wilderness/WildernessData/WildernessClientData2.txt", 302);
+        Assert.Equal(200, response.StatusCode);
+        Assert.Equal("text/plain", response.ContentType);
+        Assert.Equal(original, ((MemoryStream)response.Body).ToArray());
+    }
+
+    [Fact]
+    public async Task MissingSummerPromo_UsesNeutralJpegAtOriginalPanelDimensions()
+    {
+        var response = await Request("/assets/market/promo/market2_promoPanel.summeradventure.jpg");
+        Assert.Equal(200, response.StatusCode);
+        Assert.Equal("image/jpeg", response.ContentType);
+        Assert.Equal("missing-promo-neutral", response.Headers["X-CityVille-Asset"].ToString());
+        Assert.Equal("no-store", response.Headers.CacheControl.ToString());
+        using var image = SKBitmap.Decode(((MemoryStream)response.Body).ToArray());
+        Assert.NotNull(image);
+        Assert.Equal(207, image!.Width);
+        Assert.Equal(331, image.Height);
+    }
+
+    [Fact]
+    public async Task OriginalSummerPromoResponseHasPriority()
+    {
+        var response = await Request("/assets/market/promo/market2_promoPanel.summeradventure.jpg", 200);
+        Assert.Equal(200, response.StatusCode);
+        Assert.False(response.Headers.ContainsKey("X-CityVille-Asset"));
+        Assert.Equal(0, response.Body.Length);
+    }
+
     private void WriteIcon(string relativePath, int size)
     {
         var path = Path.Combine(_root, relativePath);
