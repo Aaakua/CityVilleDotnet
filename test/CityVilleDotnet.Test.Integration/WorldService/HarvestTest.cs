@@ -46,9 +46,12 @@ public class HarvestTest(DatabaseFixture fixture) : IntegrationTest(fixture)
 
         var handler = new Harvest(Context, NullLogger<Harvest>.Instance, new ConfigurationBuilder().Build());
 
-        var act = () => handler.HandlePacket(CreateHarvestRequest(10, 10), player.Id, TestContext.Current.CancellationToken);
-
-        await act.Should().ThrowAsync<Exception>().WithMessage("*not harvestable*");
+        var goldBefore = player.Gold;
+        var energyBefore = player.Energy;
+        var response = await handler.HandlePacket(CreateHarvestRequest(10, 10), player.Id, TestContext.Current.CancellationToken);
+        Assert.Equal((int)CityVilleDotnet.Common.Enums.GameErrorType.InvalidState, Convert.ToInt32(response["errorType"]));
+        Assert.Equal(goldBefore, player.Gold);
+        Assert.Equal(energyBefore, player.Energy);
     }
 
     [Fact]
@@ -171,9 +174,12 @@ public class HarvestTest(DatabaseFixture fixture) : IntegrationTest(fixture)
 
         var handler = new Harvest(Context, NullLogger<Harvest>.Instance, new ConfigurationBuilder().Build());
 
-        var act = () => handler.HandlePacket(CreateHarvestRequest(10, 10), player.Id, TestContext.Current.CancellationToken);
-
-        await act.Should().ThrowAsync<Exception>().WithMessage("*not harvestable*");
+        var goldBefore = player.Gold;
+        var energyBefore = player.Energy;
+        var response = await handler.HandlePacket(CreateHarvestRequest(10, 10), player.Id, TestContext.Current.CancellationToken);
+        Assert.Equal((int)CityVilleDotnet.Common.Enums.GameErrorType.InvalidState, Convert.ToInt32(response["errorType"]));
+        Assert.Equal(goldBefore, player.Gold);
+        Assert.Equal(energyBefore, player.Energy);
     }
 
     [Fact]
