@@ -89,3 +89,8 @@ I restored an explicit per-request CDN contingency for SWF2ES 0.1.51 and Ruffle 
 ### validation-2012-classic-batch-10 — candidate
 
 I consolidated the earlier RAD safeguard into the cumulative Classic candidate: exact/case-recovered originals retain priority, missing interactive modules return a labeled 404 with no-store instead of an unrelated default SWF. Three regression cases include the documented WonderCrafting path, a synthetic weather path and original priority. This does not reconstruct either dialog or verify real client error handling. Local engines remain default; pinned CDN contingency remains available. I used AI assistance.
+
+
+### validation-2012-classic-batch-11 — candidate
+
+I consolidated the nine exact 104px same-object portrait recoveries previously tested in Classic batch 02 into the cumulative candidate (neighborhood level 4, Area 51 levels 1/2/3/4/6, Louvre, Sydney Opera and gumdrop factory). Eleven regression cases cover same-object dimensions, original priority and map-art exclusion. These are previously implemented repairs, not nine newly discovered defects; no missing map sprite or building interaction is claimed fixed. I used AI assistance.
