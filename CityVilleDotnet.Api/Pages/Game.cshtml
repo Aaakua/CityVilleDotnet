@@ -53,7 +53,7 @@
 		<script type="module">
 			const moduleUrl = @Json.Serialize(Model.Swf2EsModule);
             try {
-            if (!@Json.Serialize(Model.HasLocalSwf2Es)) throw new Error('Local SWF2ES module missing');
+            if (!@Json.Serialize(Model.UseEngineCdn) && !@Json.Serialize(Model.HasLocalSwf2Es)) throw new Error('Local SWF2ES module missing');
             const { configure, replaceFlash } = await import(moduleUrl);
             // The archived SWFs may name retired Facebook/Zynga/CDN URLs.
             // The host never sends gameplay requests, cookies or payloads to those origins.
@@ -116,7 +116,7 @@
                 }
             }
             } catch (error) {
-                console.error("CityVille local emulator initialization failed", error);
+                console.error("CityVille emulator initialization failed", error);
                 const notice = document.getElementById("cvLocalEngineError");
                 if (notice) notice.hidden = false;
             }
@@ -124,7 +124,7 @@
 	}
 	else
 	{
-		<script type="text/javascript" src="ruffle/ruffle.js?v=3"></script>
+		<script type="text/javascript" src="@Model.RuffleModule" referrerpolicy="no-referrer" onerror="document.addEventListener('DOMContentLoaded',()=>{document.getElementById('cvLocalEngineError').hidden=false;},{once:true})"></script>
 	}
 
 	<style>
@@ -173,8 +173,16 @@
     <div id="cvSocialActions" class="d-flex flex-wrap mt-3"></div>
 </dialog>
 <div id="cvLocalEngineError" class="alert alert-warning" role="alert" hidden>
-    No se pudo iniciar SWF2ES local. Comprueba los archivos o prueba el <a href="?player=ruffle">motor local Ruffle</a> si está instalado.
+    No se pudo iniciar el emulador seleccionado. Elige otra modalidad:
+    <a href="?player=swf2es">SWF2ES local</a> · <a href="?player=ruffle">Ruffle local</a> ·
+    <a href="?player=swf2es&amp;engine=cdn">SWF2ES CDN</a> · <a href="?player=ruffle&amp;engine=cdn">Ruffle CDN</a>.
 </div>
+@if (Model.UseEngineCdn)
+{
+    <div class="alert alert-warning" role="status">Contingencia CDN activa: se carga código externo del emulador.
+        <a href="@(useSwf2es ? "?player=swf2es" : "?player=ruffle")">Volver al motor local</a>.
+    </div>
+}
 <div id="cvGame" class="mx-auto">
 	<div id="flashOuterContainer">
 		<div id="flashContent">
