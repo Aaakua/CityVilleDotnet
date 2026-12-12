@@ -274,4 +274,46 @@ public class UpgradeBuildingTest(DatabaseFixture fixture) : IntegrationTest(fixt
             .SelectMany(x => x.GlobalTableOverrides)
             .ToListAsync(TestContext.Current.CancellationToken);
     }
+
+    [Theory]
+    [InlineData(11,false)]
+    [InlineData(12,true)]
+    [InlineData(15,true)]
+    public async Task WhaleRescue_MaterialGatePreservesCashAndConsumesOriginalMaterial(int count,bool succeeds)
+    {
+        var mother=Faker.WorldObject(itemName:"deco_whale_rescue_mama_1",className:BuildingClassType.RainbowDecoration,state:WorldObjectState.Static,x:10,y:10);
+        var player=Faker.Player(world:Faker.World(objects:[mother]));
+        player.AddItem("material_whalerescue_spyglass",count);
+        var cash=player.Cash;
+        await Context.AddAsync(player,TestContext.Current.CancellationToken);
+        await Context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        Context.ChangeTracker.Clear();
+        var response=await new UpgradeBuilding(Context).HandlePacket(CreateUpgradeBuildingRequest(10,10),player.Id,TestContext.Current.CancellationToken);
+        Assert.Equal((int)(succeeds?GameErrorType.NoError:GameErrorType.InvalidState),Convert.ToInt32(response["errorType"]));
+        var stored=await LoadPlayerAsync(player.Id);
+        Assert.Equal(cash,stored.Cash);
+        Assert.Equal(succeeds?0:count,stored.CountInventoryItem("material_whalerescue_spyglass"));
+        Assert.Equal(succeeds?"deco_whale_rescue_mama_2":"deco_whale_rescue_mama_1",stored.GetWorld().GetBuildingById(mother.WorldFlatId)!.ItemName);
+    }
+
+    [Theory]
+    [InlineData(3,false)]
+    [InlineData(4,true)]
+    public async Task WhaleRescue_FinalGateRequiresFourPlacedBabiesWithoutConsumingThem(int count,bool succeeds)
+    {
+        var mother=Faker.WorldObject(itemName:"deco_whale_rescue_mama_7",className:BuildingClassType.RainbowDecoration,state:WorldObjectState.Static,x:10,y:10,worldFlatId:1);
+        var objects=new List<WorldObject>{mother};
+        for(var i=0;i<count;i++)objects.Add(Faker.WorldObject(itemName:"deco_whale_rescue_baby",className:BuildingClassType.Decoration,state:WorldObjectState.Static,x:20+i*2,y:20,worldFlatId:i+2));
+        var player=Faker.Player(world:Faker.World(objects:objects));
+        var cash=player.Cash;
+        await Context.AddAsync(player,TestContext.Current.CancellationToken);
+        await Context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        Context.ChangeTracker.Clear();
+        var response=await new UpgradeBuilding(Context).HandlePacket(CreateUpgradeBuildingRequest(10,10),player.Id,TestContext.Current.CancellationToken);
+        Assert.Equal((int)(succeeds?GameErrorType.NoError:GameErrorType.InvalidState),Convert.ToInt32(response["errorType"]));
+        var stored=await LoadPlayerAsync(player.Id);
+        Assert.Equal(cash,stored.Cash);
+        Assert.Equal(count,stored.GetWorld().Objects.Count(o=>o.ItemName=="deco_whale_rescue_baby"));
+        Assert.Equal(succeeds?"deco_whale_rescue_mama_8":"deco_whale_rescue_mama_7",stored.GetWorld().GetBuildingById(mother.WorldFlatId)!.ItemName);
+    }
 }
