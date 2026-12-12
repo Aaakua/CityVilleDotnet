@@ -42,6 +42,7 @@ on:
       - validation-2012-lab-batch-10
       - validation-2012-lab-batch-11
       - validation-2012-lab-batch-12
+      - validation-2012-lab-batch-13
   pull_request:
     branches:
       - main
@@ -70,7 +71,7 @@ jobs:
           dotnet-version: '11.0.x'
 
       - name: Frontend theme tests
-        run: node --test test/frontend/portal-theme.test.mjs
+        run: node --test test/frontend/portal-theme.test.mjs test/frontend/local-runtime.test.mjs
 
       - name: Restore dependencies
         run: dotnet restore
