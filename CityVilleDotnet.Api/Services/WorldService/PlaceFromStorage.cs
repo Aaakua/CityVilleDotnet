@@ -72,6 +72,13 @@ public class PlaceFromStorage(CityVilleDbContext context) : AmfService<PlaceFrom
                 world.Objects.Any(o => o.Id == snapshot.Id))
                 return new CityVilleResponse().Error(GameErrorType.InvalidState);
 
+            // A historical snapshot may also be attached to another world or
+            // referenced by a second inventory row. Do not transfer it by inference.
+            if (await context.Set<World>().AnyAsync(w => w.Objects.Any(o => o.Id == snapshot.Id), cancellationToken) ||
+                await context.Set<InventoryItem>().AnyAsync(i => i.Id != item.Id &&
+                    i.StoredObject != null && i.StoredObject.Id == snapshot.Id, cancellationToken))
+                return new CityVilleResponse().Error(GameErrorType.InvalidState);
+
             newBuilding = snapshot;
             newBuilding.RestoreInventoryPosition(request.Building.Position.X, request.Building.Position.Y,
                 request.Building.Position.Z, request.Building.Direction, world.GetAvailableBuildingId());

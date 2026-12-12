@@ -28,6 +28,7 @@ on:
       - validation-2012-lab-intro-compatibility
       - validation-2012-lab-market-panels
       - validation-2012-lab-bridge-visuals
+      - validation-2012-lab-storage-identity
   pull_request:
     branches:
       - main

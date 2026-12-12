@@ -369,4 +369,35 @@ public sealed class PlaceFromStorageRegressionTest(DatabaseFixture fixture) : In
         saved.InventoryItems.Should().ContainSingle(x => x.Name == "bus_bakery" && x.StorageType == Key)
             .Which.StoredObject.Should().NotBeNull();
     }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SnapshotStillInAnotherWorld_IsNotTransferred(bool anotherPlayer)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var snapshot = Faker.WorldObject(itemName: "bus_bakery", className: BuildingClassType.Business, x: 7, y: 8);
+        var user = Faker.Player(world: Faker.World());
+        var foreignWorld = Faker.World(type: WorldType.Downtown, objects: [snapshot]);
+        var owner = anotherPlayer ? Faker.Player(world: Faker.World()) : user;
+        owner.Worlds.Add(foreignWorld);
+        user.InventoryItems.Add(new InventoryItem("bus_bakery", 1, Key, snapshot));
+        await Context.AddAsync(user, ct);
+        if (anotherPlayer) await Context.AddAsync(owner, ct);
+        await Context.SaveChangesAsync(ct);
+        var id = snapshot.Id;
+        var worldId = foreignWorld.Id;
+        Context.ChangeTracker.Clear();
+
+        var result = await new PlaceFromStorage(Context).HandlePacket(Request("bus_bakery"), user.Id, ct);
+        result["errorType"].Should().Be((int)GameErrorType.InvalidState);
+        Context.ChangeTracker.Clear();
+        var saved = await Context.Set<Player>().Include(p => p.InventoryItems).ThenInclude(i => i.StoredObject)
+            .Include(p => p.Worlds).ThenInclude(w => w.Objects).SingleAsync(p => p.Id == user.Id, ct);
+        saved.InventoryItems.Should().ContainSingle(i => i.Name == "bus_bakery" && i.StorageType == Key)
+            .Which.StoredObject!.Id.Should().Be(id);
+        saved.Worlds.Single(w => w.Type == WorldType.Main).Objects.Should().NotContain(o => o.Id == id);
+        var original = await Context.Set<World>().Include(w => w.Objects).SingleAsync(w => w.Id == worldId, ct);
+        original.Objects.Should().ContainSingle(o => o.Id == id).Which.X.Should().Be(7);
+    }
 }

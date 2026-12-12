@@ -57,3 +57,8 @@ Latest public CI: [Classic 998](https://github.com/Aaakua/CityVilleDotnet/action
 
 
 [Previous detailed branch record](https://github.com/Aaakua/CityVilleDotnet/blob/5fb1734556ed5c8f4560df02946eb4a6122934ac/docs/BUG-TRACKER.md) (archived historical notes).
+
+
+### CV-023 — cross-world snapshot identity (candidate, 2026-12-12)
+
+I found that the restoration guard checked only the active world's objects. A malformed historical row could reference an object still attached to a different world. I added read-only existence checks across all worlds and inventory aliases before reattaching the snapshot. I reject ambiguous ownership without moving or consuming anything; no historical data repair or schema change. Two SQL regression cases cover the same player's other world and another player's world. Concurrency and shared aliases still need further tests; no release until actual-client acceptance. Expected 1,035 tests plus Windows diagnostic. AI-assisted analysis and implementation; I keep the result in Lab.
