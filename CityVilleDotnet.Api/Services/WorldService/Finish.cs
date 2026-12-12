@@ -37,7 +37,7 @@ public sealed class Finish(CityVilleDbContext context) : AmfService<FinishReques
             .ThenInclude(x => x.Items)
             .Include(x => x.GlobalTableOverrides)
             .Include(x => x.Coupons)
-            .Include(x => x.Flags.Where(f => f.Name == "completed_bridge"))
+            .Include(x => x.Flags.Where(f => f.Name == "completed_bridge" || f.Name == "show_energy_modifier"))
             .FirstOrDefaultAsync(x => x.Id == playerId, cancellationToken);
 
         if (player is null) throw new Exception("Player not found");
@@ -49,8 +49,11 @@ public sealed class Finish(CityVilleDbContext context) : AmfService<FinishReques
         if (obj.Builds is null)
             return new CityVilleResponse().Error(GameErrorType.ForceReload);
 
-        if (!obj.IsConstructionComplete())
+        if (obj.Deleted || obj.StoredInId is not null || obj.ClassName != BuildingClassType.ConstructionSite || !obj.IsConstructionComplete())
             return new CityVilleResponse().Error(GameErrorType.InvalidState);
+
+        if (string.IsNullOrEmpty(obj.TargetBuildingName) || GameSettingsManager.Instance.GetItem(obj.TargetBuildingName) is null)
+            return new CityVilleResponse().Error(GameErrorType.InvalidData);
 
         var constructionItemName = obj.ItemName;
 
@@ -79,6 +82,9 @@ public sealed class Finish(CityVilleDbContext context) : AmfService<FinishReques
 
         if (obj.GetClassName() == BuildingClassType.Bridge)
             player.CompleteBridge();
+
+        if (obj.GetClassName() == BuildingClassType.PowerStation)
+            player.SetFlag("show_energy_modifier", 1);
 
         world.CalculatePopulation();
         
