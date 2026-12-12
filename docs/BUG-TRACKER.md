@@ -1,176 +1,56 @@
-# Registro de bugs y validaciones de CityVille 2012
-
-Actualizado 2026-12-10. Estados: investigación, candidato, CI aprobado, integrado, validación visual pendiente, verificado en juego. No cerrar por compilar. Cada cambio debe actualizar este documento, CHANGELOG.md y, cuando cambie arquitectura o reglas, el manual y la especificación de ingeniería inversa.
-
-| ID | Prioridad | Incidencia / evidencia | Estado / siguiente paso |
-| --- | --- | --- | --- |
-| CV-001 | Alta | BuyUpgradeBuildings devolvía InvalidData en lugar de InvalidState si no había cashCost | Integrado, regresión aprobada; conservar cobro de lote hasta evidencia |
-| CV-002 | Alta | Misiones rosa: iconos faltantes; 1.388 referencias sin candidato en auditoría | Parcial, recuperación automática y 19 nuevas pruebas aprobadas; auditar causas funcionales |
-| CV-003 | Alta | Distrito Igualdad: macro y componentes con texturas perdidas | Parcial, iconos integrados; validar geometría y cadena en SWF |
-| CV-004 | Alta | Parque Nacional nivel 4: faltan vistas; cosecha y misión pendientes | Parcial, iconos integrados; comprobar efectos y contadores; no alterar tiempos |
-| CV-005 | Alta | q_roadside_attract_3: mediciones/socios y diálogo | Investigación: PartnerBuildDataService, MeasureDelegate; no fabricar mediciones |
-| CV-006 | Alta | q_factory_municipal_1: Show Me/Place bloquea UI | Investigación: GlassFactoryBuildableDoober.xml y DowntownFactory.xml ausentes; no inventar diálogo |
-| CV-007 | Media | WonderCraft: planos, madera, cabecera y SWF ausente | Parcial: variantes 75/64; revisar rutas y UI, no fabricar SWF |
-| CV-008 | Alta | Geometría al reutilizar orientación | Integrado, 5 regresiones aprobadas; visual pendiente |
-| CV-009 | Alta | Atlas: formato inválido/archivo que desaparece puede interrumpir arranque | Integrado, 7 regresiones aprobadas; cabecera IHDR, IO y múltiples atlas; decodificación completa y SWF pendientes |
-| CV-010 | Alta | Colocación/movimiento no valida todas las colisiones | Investigación: excepciones, agua, macro, puentes, tamaño y rotación |
-| CV-011 | Alta | Mejoras: requisitos crew/población y alias de IDs | Investigación, verificar SWF antes de alterar economía |
-| CV-012 | Alta | Expiración de misiones activas basada en nombres de cliente | Investigación: confirmar semántica original de CheckInvalidQuests y fechas |
-| CV-013 | Media | Tienda de monedas/CV Cash | Pendiente, controles Flash; conservar moneda interna |
-| CV-014 | Media | Clasificación estacional y fechas incoherentes | Investigación histórica, no cambiar fechas automáticamente |
-| CV-015 | Alta | Recolección infinita/ciclos cortos (15 objetos auditados) | Solo investigación, prohibida modificación |
-| CV-016 | Media | FluorineFX: 14 warnings, SYSLIB0054 y CA2022 | Investigación separada con regresiones AMF |
-| CV-017 | Media | Globos, represa, eléctrica, rescate alien, árboles de invierno, tren, rascacielos acuáticos, vecindario 16 | Sustitutos parciales y casos pendientes, ver auditorías originales |
-| CV-018 | Alta | Fábrica de vidrio, alas y objetivos Downtown | Parcial; verificar capas, mundo completo y requisitos |
-| CV-019 | Media | CI privado no ejecutaba pruebas de legacy2012 | Integrado, workflow privado de solo lectura, 902/902 |
-| CV-020 | Media | Assets con case incorrecto y rutas alternativas | Parcial; resolver originales sin ambigüedad, no confundir fallback con original |
-
-| CV-021 | Alta | Build acepta otra etapa tras alcanzar AtGate | Integrado: rechazo antes de gastar energía; 911/911 CI |
-| CV-022 | Alta | IDs temporal y permanente pueden resolver al mismo edificio en mejoras múltiples | Integrado: identidad persistida antes de cobrar; 911/911 CI |
-
-| CV-023 | Alta | PlaceFromStorage puede consumir sin colocar; agrupación de StoredObject y Clone incompleto | 914/914 en candidato, integración retenida: recuperación legítima de apilables pendiente |
-| CV-024 | Alta | Move carga solo objeto movido y motor recalcula objetivos con mundo parcial | Integrado: recuento y moveByName verificados por CI; cliente y rendimiento pendientes |
-
-| CV-025 | Media | Iconos originales de tamaño compatible se reescalan innecesariamente y pierden nitidez | Integrado: conserva bytes originales; 914/914 CI |
-
-| CV-026 | Media | Donante de icono ilegible, truncado o con extensión PNG incorrecta puede causar fallo o respuesta MIME incorrecta | Integrado: 916/916; validación de donante PNG |
-
-| CV-027 | Alta | Popup de misión terminada reaparece al iniciar | Reabierto por propietario: popup sigue apareciendo; investigar qf_electric_company |
-| CV-028 | Alta | Colecciones sin imágenes | Integrado: 27 tokens y 20 variantes; 924/924; comprobar SWF |
-| CV-029 | Alta | Zorro muestra cuadro transparente | Verificado en juego por el propietario: zorro correcto |
-| CV-030 | Alta | Rascacielos marino roto | Investigación: seis iconos originales; sprites de mapa ausentes |
-
-| CV-031 | Alta | Identificador fijo del XML visual puede permitir reutilización de configuración anterior | Integrado: 933/933; verificar cliente |
-
-| CV-032 | Alta | Villa Igualdad (hood_agnostic_level1..3), sprites neig_neighborhood16 ausentes | Integrado, 946/946; prueba visual pendiente |
-
-| CV-033 | Media | Catálogo contiene enlaces y dependencias remotas | Integrado, 956/956; navegador pendiente |
-
-| CV-035 | Mejora | Interruptor de modo oscuro en frontend HTML | Integrado: 962/962; revisión visual pendiente |
-
-## Registro de validación
-
-- 883/883 inicial; 890/890 iconos; 895/895 orientaciones; 902/902 iconos de cadenas.
-- 902/902 después de integración: [CVPRIV](https://github.com/Aaakua/CVPRIV/actions/runs/48604372575) / [CityVilleDotnet](https://github.com/Aaakua/CityVilleDotnet/actions/runs/48604382622).
-- No se ha confirmado aquí el render de la ciudad del propietario. Registrar cada prueba local con ID de bug, objeto/misión, mundo, etapa, commit, pasos, resultado esperado/real, log AMF y cabecera X-CityVille-Asset. No publicar datos privados.
-
-- CV-009: 909/909 en ambos candidatos ([privado](https://github.com/Aaakua/CVPRIV/actions/runs/48606045889), [público](https://github.com/Aaakua/CityVilleDotnet/actions/runs/48606132805)); integrado 2026-12-10.
-
-Validación CV-021/CV-022: 911/911 en ambos candidatos, 0 fallidas/omitidas, 14 warnings conocidos. [CVPRIV](https://github.com/Aaakua/CVPRIV/actions/runs/48607213748) / [CityVilleDotnet](https://github.com/Aaakua/CityVilleDotnet/actions/runs/48607352579). Integrados 2026-12-10; prueba en cliente real pendiente.
-
-- CV-023 candidato: [privado](https://github.com/Aaakua/CVPRIV/actions/runs/48609480424) / [público](https://github.com/Aaakua/CityVilleDotnet/actions/runs/48609603076), 914/914 ambos. No integrado por riesgo de bloquear apilables legítimos. Base integrada 911.
-
-### CV-024 — integrado
-
-Move carga el mundo activo completo, relaciones de objetos y recursos necesarios para recalcular objetivos. Se añade una regresión SQL que mueve un objeto ajeno y conserva el recuento de otros edificios, además de incrementar moveByName. 912/912 pruebas aprobadas en ambos candidatos antes de integrar; revisar coste de consultas y semántica entre mundos antes de ampliarla.
-
-Validación CV-024: 912/912 en ambos candidatos, integrado 2026-12-10. [CVPRIV](https://github.com/Aaakua/CVPRIV/actions/runs/48610967084) / [CityVilleDotnet](https://github.com/Aaakua/CityVilleDotnet/actions/runs/48611186017). CV-023 sigue retenido por compatibilidad histórica.
-
-### CV-025 — integrado
-
-Los iconos PNG donantes que coincidan en ancho y alto con el tamaño solicitado se entregan sin reescalado ni márgenes adicionales, conservando bytes, transparencia y detalle originales. Los donantes de otras dimensiones mantienen la adaptación existente. Se mantiene no-store y la identificación de fallback. Dos pruebas adicionales, 914/914 aprobadas en ambos candidatos; integrado, revisión visual pendiente. No modifica economía, XML ni SWF.
-
-Validación CV-025: 914/914 en ambos candidatos, 0 fallidas y omitidas, integrado 2026-12-10. [CVPRIV](https://github.com/Aaakua/CVPRIV/actions/runs/48613326167) / [CityVilleDotnet](https://github.com/Aaakua/CityVilleDotnet/actions/runs/48613447396). No confundir con las 914 pruebas de la rama de almacenamiento retenida.
-
-### CV-026 — integrado
-
-Validar firma e IHDR PNG y dimensiones del donante antes de decodificar; utilizar los mismos bytes para validar y servir, omitir donantes opcionales ilegibles y conservar el fallback neutral documentado. No alterar archivos originales ni ampliar el conjunto de sustituciones. Dos regresiones para JPEG con nombre PNG y cabecera truncada; 916/916 en ambos candidatos; integrado. Cliente real pendiente.
-
-### Informe de pruebas locales y candidatos, 2026-12-10
-
-CV-026: 916/916 en ambos repositorios, integrado antes de este lote ([privado](https://github.com/Aaakua/CVPRIV/actions/runs/48621395765), [público](https://github.com/Aaakua/CityVilleDotnet/actions/runs/48621523710)). CV-027: el usuario reporta que ¡Al corriente de todo! vuelve a mostrar finalización en cada inicio. Inconsistencia observada: UserDto construía savedQuestSequence con activos que QuestComponent excluía si había fila completada homónima; candidato unifica selección, sin cambiar recompensas, filas ni estados. No se demuestra aún que sea causa única del popup. CV-028: XML original contiene 462 piezas distintas, 435 con icono presente, 415 con initial presente (comparación sin distinguir mayúsculas); 27 tokens sin imágenes tienen icono original de objeto homónimo sin sufijo _token; 20 referencias faltantes cuentan con variante icon/initial del mismo item. Candidato aplica solo al XML visual; conservar originales. CV-029: zorro zoo y parque, atlas SE 51x48 original de 306x288 (36 celdas para 35 frames), textura original 128x128; reparar combinación shader y ambas orientaciones cuando faltan. CV-030: rascacielos marino skyscraper_water_1..6: seis iconos 75x75 originales, ninguna textura SW principal ni animación de nivel 6 en ZIP. Requiere reconstrucción visual proporcional basada en iconos o recuperación auténtica, no usar un edificio ajeno. CV-003 Igualdad y CV-017 Alien Rescue reabiertos por pruebas locales; macro y componentes requieren contraste con XML servido y logs, sprites de los cuatro aliens ausentes, no confundir icono grupal con personaje individual. Ocho regresiones nuevas previstas (924 sobre base 916), sin modificar tiempos, economy, huella o datos. Los candidatos de este lote no están integrados.
-
-### Regresión CV-027: resultado inicial y corrección del fixture
-
-Las ejecuciones iniciales [CVPRIV](https://github.com/Aaakua/CVPRIV/actions/runs/48627916719) y [CityVilleDotnet](https://github.com/Aaakua/CityVilleDotnet/actions/runs/48628263793) terminaron 923/924 (537/538 dominio; 386/386 integración). El constructor de Player crea q_rename_city; la nueva prueba esperaba solo qm_visitor_center aunque ambas misiones legítimas estaban presentes. El duplicado completado estaba correctamente excluido. Se corrige la expectativa del fixture y se refuerza la prueba para conservar ambas misiones, verificar secuencia ordenada, QuestComponent y ausencia del duplicado en otros menús, sin cambiar estados persistidos ni código funcional. Reejecución completa pendiente; no integrar hasta aprobación y mantener validación del popup real abierta.
-
-### CV-027/028/029 — integración aprobada
-
-Las ejecuciones corregidas [CVPRIV](https://github.com/Aaakua/CVPRIV/actions/runs/48628905381) y [CityVilleDotnet](https://github.com/Aaakua/CityVilleDotnet/actions/runs/48628928008) aprobaron 924/924 (538 dominio, 386 integración), sin fallidas ni omitidas. Integradas en legacy2012 y 2012 el 2026-12-10. Validación real de popup, zorro y colecciones pendiente; no alterar registros de jugadores ni recompensas. El caso de almacenamiento CV-023 continúa retenido.
-
-### CV-017 — nave Alien Rescue, integrado
-
-Revisión del ZIP original: los composites mun_ufo_mothership_lv2_SW.png (208x185) y SE.png (204x185) sobreviven, incluyendo sombras y colores; se inspeccionaron visualmente. En las etapas deco_alien_rescue_ship_1..8 las capas de construcción, cúpula y luces faltan. Candidato: reemplazar únicamente grupos static de familia totalmente ausentes con el composite original de la misma orientación y dimensiones verificadas; anclajes aproximados de la sombra original final (-30,-9 SW; -21,-9 SE). No alterar etapas, huella 4x4, misiones, costes ni datos. Cuatro regresiones nuevas aprobadas; 928/928 en ambos candidatos; cliente real y anclaje pendientes. Los cuatro personajes (ocho definiciones) conservan su incidencia abierta, sin atlas confirmado. CV-030: las cuatro vistas por nivel del rascacielos marino usan planted/grown, phase upgrade/wonder; dimensiones visuales varían 137x240 a 178x430, huella lógica 4x4. Los seis iconos originales tienen siluetas distintas; no son atlas ni sprites de mapa. Sin sustitución instalada todavía. CV-003: revisar XML servido y caché (game_config_url usa v=7 fijo), las texturas de componentes siguen ausentes en ZIP; no declarar cerrado. No hay evidencia de que caché sea la causa del fallo reportado.
-
-Validación CV-017 (nave): [CVPRIV](https://github.com/Aaakua/CVPRIV/actions/runs/48630390959) y [CityVilleDotnet](https://github.com/Aaakua/CityVilleDotnet/actions/runs/48630505767), 928/928 (538 dominio, 390 integración), sin fallidas ni omitidas. Integrada el 2026-12-11. Personajes, animaciones y validación visual siguen abiertos.
-
-### CV-031 — versión de configuración visual (integrado)
-
-El game_config_url de la revisión 2012 usaba v=7 constante. La configuración compatible se genera al arrancar, pero el cliente podría reutilizar una versión anterior. Candidato: snapshot inmutable de los bytes generados, hash SHA-256 en la URL, respuesta XML no-store y misma instancia para el arranque y el endpoint. Conservar las rutas explícitas rev y el comportamiento de ZCache; no cambiar XML original ni datos. Cinco regresiones nuevas: hash estable, cambio de URL, copia defensiva, cabecera y flashVars. 933/933 aprobadas en ambos candidatos; integrado. No se ha demostrado que caché sea causa única de Igualdad ni de otros defectos visuales.
-
-### 2026-12-11 — validación local y candidatos CV-030/CV-032
-
-El propietario confirma el zorro correcto; Villa Igualdad y rascacielos marino siguen rotos. El locale_es_ES.swf original confirma hood_agnostic_level1/2 = Villa Igualdad, distinto de macro_equality. Familia neig_neighborhood16: solo icono 75x75; faltan capas static y house1/2/3. Se propone usar un único grupo estático del nivel inferior si existe, o icono original escalado proporcionalmente a un lienzo estimado 320x394; no alterar grupos con capas supervivientes. Los seis iconos originales del rascacielos permiten sprites estáticos del mismo nivel con dimensiones XML originales; se omite solo el atlas opcional del nivel 6 si falta y hay imagen base o icono. Reconstrucciones de baja resolución, no originales recuperados, alineación y aspecto pendientes en cliente. 13 regresiones nuevas, objetivo 946; no integrado. CV-031: 933/933 aprobadas ([privado](https://github.com/Aaakua/CVPRIV/actions/runs/48720287303), [público](https://github.com/Aaakua/CityVilleDotnet/actions/runs/48720428200)), integrado. Sin cambios en estado, huella lógica, datos ni economía.
-
-### 2026-12-11 — CV-030/CV-032 integrados y revisión de CV-027
-
-Las ejecuciones definitivas [privada](https://github.com/Aaakua/CVPRIV/actions/runs/48722894876) y [pública](https://github.com/Aaakua/CityVilleDotnet/actions/runs/48722952550) aprobaron 946/946, sin fallos ni omitidas. Integradas las reconstrucciones estáticas de Villa Igualdad y rascacielos marino; render real pendiente. Zorro confirmado por el propietario. El nuevo log local es anterior a esta integración y confirma pérdidas de atlas de familia alien, plataformas, NPC paraguas, Susie, recompensas gráficas de fábrica y WonderCrafting.swf. No publicar identificadores de jugadores. CV-027 continúa abierto: la captura de la misión con 600 premium_goods y 7000 gold coincide con qf_electric_company del XML original. No se confirma el estado persistido de la misión ni el origen exacto del popup. StreakData registra progreso y PingFeedQuests procesa finalización. QuestRewards no interpretaba premium_goods. Investigación de persistencia y contrato AMF pendiente; no modificar filas históricas ni otorgar premios retroactivos.
-
-### Política de reconstrucción de assets perdidos
-
-Original exacto > variante auténtica > adaptación de geometría > reconstrucción propia documentada. Registrar item, ruta, evidencia, fuente, dimensiones, orientación, anclaje, estado, hashes, licencia y validación. Mantener reconstrucciones separadas y servirlas solo si el original no está presente. Preferir composición estática al perder animaciones; no presentar arte generado como original histórico. No utilizar un SWF genérico como prueba de implementación de un diálogo perdido. Investigar contratos y construir la funcionalidad por separado. Validar transparencia, atlas, silueta, tamaño, offsets, estados, prioridad del original y apariencia dentro del SWF. No publicar assets de terceros sin permiso.
-
-### CV-027 — persistencia y diagnóstico (integrado)
-
-Se incorpora el atributo premium_goods al modelo QuestRewards y se concede mediante AddPremiumGoods exclusivamente en la finalización normal, sin cambiar recompensas definidas ni aplicar premios retroactivos. PingFeedQuests registra estado, progreso y compras de qf_electric_company antes y después de guardar, sin identificadores personales. Dos regresiones SQL con fixture mínimo del premio original (600 premium goods, 7000 gold): finalización persistida, secuela única y premio único tras recargar; una misión ya completada no recibe premio retroactivo. 948/948 aprobadas en ambos candidatos; integrado. Las pruebas no reproducen la animación ni el diálogo Flash, y no demuestran aún que el popup quede resuelto. Mantener CV-027 abierto.
-
-### 2026-12-11 — CV-027 y catálogo local (CV-033)
-
-CV-027: ambas ejecuciones [privada](https://github.com/Aaakua/CVPRIV/actions/runs/48724538691) y [pública](https://github.com/Aaakua/CityVilleDotnet/actions/runs/48724555665) aprobaron 948/948, sin fallidas, omitidas ni errores de compilación. Integrado el soporte de premium_goods y diagnóstico de qf_electric_company. Popup real aún abierto, no se conceden recompensas retroactivas.
-
-CV-033: el propietario prohíbe enlaces de terceros y dependencias externas en el catálogo. Las fuentes se conservan exclusivamente como evidencia en documentación técnica, no como enlaces de la interfaz. El candidato presenta resúmenes históricos propios y fechas locales, resuelve iconos del XML (incluida herencia declarada y diferencias de mayúsculas), rechaza rutas remotas o inseguras y marca imágenes ausentes sin usar arte ajeno. Layout dedicado con Bootstrap e iconos ya presentes en wwwroot, sin CDN, fuentes remotas ni scripts; política de seguridad de contenido local. No cambia disponibilidad ni datos de juego. Se añaden ocho casos de regresión; objetivo 956 sobre 948. Integrado tras 956/956 en ambos repositorios (CV-033). El alcance de la eliminación de dependencias remotas es el catálogo; otros layouts requieren auditoría independiente.
-
-### 2026-12-11 — CV-033 integrado
-
-El catálogo local aprobó 956/956 casos en [CVPRIV](https://github.com/Aaakua/CVPRIV/actions/runs/48725747653) y [CityVilleDotnet](https://github.com/Aaakua/CityVilleDotnet/actions/runs/48725776547); sin fallos ni omitidas. Integrado en legacy2012 y 2012. Verificación real del navegador y ausencia de solicitudes externas pendiente. Las fuentes externas se conservan exclusivamente en documentación, no en la interfaz del catálogo. No cambia la disponibilidad histórica ni el juego.
-
-### 2026-12-11 — CV-035, tema oscuro del portal (integrado)
-
-Interruptor accesible claro/oscuro en los layouts de juego, catálogo, acceso y administración. El tema claro sigue siendo predeterminado; se conserva la elección local por navegador (cityville.portal.theme), se sincronizan pestañas y se admite almacenamiento deshabilitado durante la sesión. CSS y JS locales; catálogo permite scripts exclusivamente del mismo origen. No se modifica Game.2012.swf, su renderizado, assets, mecánicas, datos ni economía. Se añaden seis pruebas Node (estado inicial, persistencia, sincronización, almacenamiento bloqueado y contrato de layouts); se mantienen las 956 pruebas .NET de la base integrada. CI aprobado en ambos repositorios; comprobación visual real pendiente. CV-034 obtuvo 960/960 en ambos candidatos, pero permanece separado hasta verificar el comportamiento de WonderCraft ante el SWF faltante.
-
-Validación CV-035: 956/956 .NET y 6/6 Node (962 pruebas en cada repositorio), 0 fallos, 14 advertencias conocidas. [CVPRIV](https://github.com/Aaakua/CVPRIV/actions/runs/48727763311) / [CityVilleDotnet](https://github.com/Aaakua/CityVilleDotnet/actions/runs/48727991721). Integrado el 2026-12-11. Pruebas visuales en navegador pendientes; no se modifica SWF. CV-034 permanece separado (960/960 en candidato) hasta comprobar WonderCraft.
-
-
-### CV-036 — candidato, estadio europeo
-
-28 capas de animación ausentes (17 SW, 11 SE); default.png morado. Reparación específica tras recuperar atlas, preservando base, capas originales o recuperadas y mecánicas. Seis regresiones; CI y cliente real pendientes. Ver [auditoría](euro-stadium-overlay-audit.md).
-
-
-### CV-036 — integrado, 2026-12-11
-
-CI confirmado en ambos candidatos: 962 .NET + 6 Node = 968/968, cero fallidas/omitidas, cero errores y 14 advertencias conocidas. [Privado](https://github.com/Aaakua/CVPRIV/actions/runs/48825195795) / [Público](https://github.com/Aaakua/CityVilleDotnet/actions/runs/48825237445). Integración fast-forward de los mismos commits aprobados en legacy2012 y 2012. Verificación en el cliente real y ejecución posterior en ramas principales pendientes. No se modifica economía ni recursos originales.
-
-
-### CV-037 — candidato, discoteca de cristal Downtown
-
-Auditoría del ZIP: 64 referencias de capas faltantes en dos variantes y dos orientaciones, incluidas repeticiones; base original presente. Reparación selectiva después de recuperación de atlas, siete regresiones. CI y validación en cliente pendientes. Ver [auditoría](glass-dance-overlays-audit.md).
-
-
-### CV-037 — integrado, 2026-12-11
-
-CI de candidatos confirmado: 969 .NET + 6 Node = 975/975 en cada repositorio, cero fallidas/omitidas y errores; 14 advertencias conocidas. [Privado](https://github.com/Aaakua/CVPRIV/actions/runs/48826301734) / [Público](https://github.com/Aaakua/CityVilleDotnet/actions/runs/48826342630). Integración fast-forward de commits aprobados; comprobación del cliente y CI de ramas finales pendientes. CV-036 ya aprobó CI posterior a integración en ambas ramas. Se mantiene la ausencia de animaciones como limitación documentada.
-
-
-### CV-038 — candidato, Área 51 y recepción cosmopolita
-
-ZIP/XML: 24 referencias de animación ausentes en Área 51 nivel 5, 28 en recepción cosmopolita, con base original presente en ambas orientaciones. Lista exacta de rutas, siete regresiones; sin alterar niveles inferiores ni otros objetos. CI y cliente real pendientes. Ver [auditoría](area51-wedding-overlays-audit.md).
-
-
-### CV-038 — integrado, 2026-12-11
-
-CI de candidatos confirmado: 976 .NET + 6 Node = 982/982 en cada repositorio, cero fallidas/omitidas, cero errores; 14 advertencias conocidas. [Privado](https://github.com/Aaakua/CVPRIV/actions/runs/48829187505) / [Público](https://github.com/Aaakua/CityVilleDotnet/actions/runs/48829232749). Integración fast-forward de commits aprobados. CI de ramas finales y render real pendientes. CV-037 aprobó CI de ambas ramas finales, incluidas sus actualizaciones documentales. No se reconstruyeron las animaciones perdidas.
-
-
-### CV-040 — cine nocturno, museo flotante y parque Halloween (2026-12-12)
-
-Auditoría directa del ZIP original: 18 referencias AnimatedBitmap ausentes en bus_night_movie_theater (SW10/SE8), 22 en deco_floating_museum y mun_floating_museum (SE11 cada uno; SW conserva sus atlas), 20 en hall_mun_ghoulish_amusement_park (10 por orientación). Bases originales presentes. Se preservan originales y atlas recuperados por el algoritmo previo; únicamente se omiten referencias permitidas todavía ausentes cuando la base exacta está presente. No se modifican economía, SWF, lógica ni XML fuente. Ocho regresiones, esperado 990 pruebas. Candidato separado de CV-023/CV-039; no integrar hasta CI. Estadio europeo CV-036 confirmado por usuario en 5221; estas nuevas visuales aún requieren cliente real.
-
-
-### CV-041 — protección de respaldos y montaje del tema (2026-12-12)
-
-Candidato separado de la base normal CV-040. CI de base 990/990 en ambos repositorios (984 .NET + 6 Node): ejecuciones 48996207240 y 48996211156. Se excluyen backups/ y extensiones .bak/.mdf/.ldf de Git y del contexto Docker, y se montan solo los dos archivos versionados de tema del portal en modo lectura: el bind completo wwwroot puede ocultar los recursos publicados. El laboratorio ya tiene ese montaje; no se mezcla su lógica experimental. No modifica volúmenes, SQL, juego Flash ni partidas. La configuración debe validarse con Docker Compose y la respuesta HTTP real de ambos archivos. Los ignores no eliminan archivos previamente versionados; no añadir ni publicar respaldos.
-
-
-### CV-042 — pistas de esquí (2026-12-12)
-
-Auditoría del ZIP original: deco_ski_slope y mun_ski_slope tienen 7 referencias AnimatedBitmap ausentes por orientación cada uno (28 referencias, 4 rutas únicas). bus_advancedskihill tiene 6 por orientación (12 rutas). Las bases originales exactas de los tres objetos sobreviven en SW y SE. Omitir solo esas rutas explícitas si siguen ausentes después de la recuperación ordinaria de atlas y si la base exacta está presente. No modificar XML fuente, economía, jugabilidad ni SWF. Ocho pruebas nuevas, esperado 998 total. Candidato no integrado, render real pendiente. CV-041 aprobado por CI e integrado; validación Compose real pendiente.
+# My CityVille 2012 issue and validation tracker
+
+Updated 2026-12-12. I maintain this restoration as Aaakua. I use AI assistance for selected code analysis, implementation, regression tests, translation and documentation; I review the evidence and decide what to release. AI assistance does not replace the original authors' work or real-client validation.
+
+I distinguish automated CI, integration, real-client validation and complete acceptance. A green build is not evidence of full gameplay. This is the active register; the linked prior record preserves detailed iterations and test links.
+
+| ID | Issue | Current evidence / decision |
+| --- | --- | --- |
+| CV-001 | Multi-upgrade cost validation | Integrated; keep historical batch charging until evidence supports a change |
+| CV-002 | Pink quest icons | Partial automatic recovery; 1,388 references lacked candidates in the earlier audit |
+| CV-003 | Equality District | Partial art recovery; macro geometry and quest chain need tests |
+| CV-004 | National Park level 4 | Partial art; harvest/quest counter unresolved |
+| CV-005 | q_roadside_attract_3 | Measurement/partner service missing; no fabricated measurements |
+| CV-006 | q_factory_municipal_1 Show Me/Place | Missing native dialog XML; no fabricated dialogs |
+| CV-007 | WonderCraft | Partial icon recovery; missing SWF, UI unresolved |
+| CV-008 | Static orientation geometry | Integrated; real-client checks where needed |
+| CV-009 | Invalid optional atlas | Integrated; IHDR, read failures, multi-atlas safeguards |
+| CV-010 | Placement/collision | Research original exceptions |
+| CV-011 | Upgrade crew/population | Research before economy changes |
+| CV-012 | Quest expiry | Validate original client semantics |
+| CV-013 | Coin/CV Cash purchase buttons | Pending; keep currencies |
+| CV-014 | Seasonal labels | Historical evidence needed |
+| CV-015 | Short/infinite harvest | Investigation only; no timer changes |
+| CV-016 | FluorineFX warnings | 14 known warnings; separate AMF regression work |
+| CV-017 | Dam, balloons, electric, alien, trees, train, water skyscraper | Partial assets; dam visual confirmed by owner, other cases remain |
+| CV-018 | Glass factory and Downtown | Partial; validate wings, prerequisites and goals |
+| CV-019 | Legacy CI | Integrated |
+| CV-020 | Asset path/case | Partial recovery; original has priority |
+| CV-021 | Extra Build after AtGate | Integrated; reject before energy spend |
+| CV-022 | Duplicate upgrade aliases | Integrated; validate identity before charging |
+| CV-023 | Storage loss/state and grouped snapshots | Lab only; static recovery and ordinary snapshots tested in CI; actual capacity, special classes, concurrency and round trips pending |
+| CV-024 | Move quest recalculation | Integrated; load full scoped world |
+| CV-025 | Icon fidelity | Integrated; preserve original bytes at correct dimensions |
+| CV-026 | Invalid icon donor | Integrated; validate bytes and format |
+| CV-027 | Recurring completed electric quest popup | Open; one-time reward/persistence tests do not prove native popup fixed |
+| CV-028 | Collection icons | Integrated; 27 tokens + 20 variants; client check |
+| CV-029 | Fox | Real-client confirmation |
+| CV-030 | Marine skyscraper | Approximation only; six original icons, map sprites absent |
+| CV-031 | Visual XML version | Integrated; content hash, no-store |
+| CV-032 | Equality Villa | Integrated visual substitution; further checks |
+| CV-033 | Local historical catalog | Integrated; no external runtime requests intended |
+| CV-034 | WonderCraft candidate | Held; missing native SWF behavior |
+| CV-035 | Portal dark theme | Integrated |
+| CV-036 | European stadium | Real-client visual confirmation |
+| CV-037 | Glass dance club | Integrated; client visual check |
+| CV-038 | Area 51 / wedding | Integrated; client visual check |
+| CV-039 | Initial tutorial, market, portal | Lab: manual D completed tutorial and persisted level 2; automatic workaround and banners need real-client verification; missing terrain and #1056 remain |
+| CV-040 | Cinema, floating museum, Halloween park | Integrated; real-client visual check |
+| CV-041 | Backup safety and theme mounts | Integrated |
+| CV-042 | Ski visual overlays | Integrated, 998/998 |
+| CV-043 | Upgraded bridge rails | Lab only; 1,033/1,033, real-client alignment and behavior required |
+| HTML5-000 | Native read-only city view | Separate branch, 1,031/1,031; Docker/browser startup unverified |
+
+Latest public CI: [Classic 998](https://github.com/Aaakua/CityVilleDotnet/actions/runs/49000837938), [Lab bridge candidate 1033](https://github.com/Aaakua/CityVilleDotnet/actions/runs/49003073404), [HTML5 phase 0 1031](https://github.com/Aaakua/CityVilleDotnet/actions/runs/49002975412). Windows PowerShell diagnostics passed on Lab and native branches. Known 14 compilation warnings, no failed/skipped tests in those runs. I need real-client validation for new sensitive changes before promotion.
+
+[Full earlier engineering record](https://github.com/Aaakua/CityVilleDotnet/blob/1f8af04a7e103082fc631a0f971f96ec248e22d6/docs/BUG-TRACKER.md) (historical Spanish notes, preserved in Git; not the current status).

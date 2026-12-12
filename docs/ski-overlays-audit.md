@@ -1,8 +1,5 @@
-# CV-042
+# CV-042 — Ski slope overlays
 
+I found 7 absent AnimatedBitmap references per orientation for deco_ski_slope and mun_ski_slope (28 references, 4 unique paths) and 6 per orientation for bus_advancedskihill (12 references). Original exact SW/SE bases survive. I preserve original/recovered layers and omit only the named absent paths with the matching base. Eight regression cases, 998 tests passed [CI](https://github.com/Aaakua/CityVilleDotnet/actions/runs/49000837938), integrated. Actual-client render and behavior still need confirmation; I do not claim lost animations are recovered.
 
-### CV-042 — pistas de esquí (2026-12-12)
-
-Auditoría del ZIP original: deco_ski_slope y mun_ski_slope tienen 7 referencias AnimatedBitmap ausentes por orientación cada uno (28 referencias, 4 rutas únicas). bus_advancedskihill tiene 6 por orientación (12 rutas). Las bases originales exactas de los tres objetos sobreviven en SW y SE. Omitir solo esas rutas explícitas si siguen ausentes después de la recuperación ordinaria de atlas y si la base exacta está presente. No modificar XML fuente, economía, jugabilidad ni SWF. Ocho pruebas nuevas, esperado 998 total. Candidato no integrado, render real pendiente. CV-041 aprobado por CI e integrado; validación Compose real pendiente.
-
-Validar ambos ángulos y funcionamiento original. No se recuperan animaciones que ya no existen.
+[Full earlier engineering record](https://github.com/Aaakua/CityVilleDotnet/blob/1f8af04a7e103082fc631a0f971f96ec248e22d6/docs/ski-overlays-audit.md) (historical Spanish notes, preserved in Git; not the current status).
