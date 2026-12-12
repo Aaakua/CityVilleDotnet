@@ -242,6 +242,36 @@ public class GameItem
         return GetGates().FirstOrDefault(x => x.Name == gateName && x.Type == "status");
     }
 
+    // The WhaleRescueDialog multigate mixes inventory materials (1-6) with a
+    // world-object requirement (7). Do not classify other multigates as inventory.
+    public int GetWhaleRescueStage()
+    {
+        const string prefix = "deco_whale_rescue_mama_";
+        if (Type != "rainbowDecoration" || !Name.StartsWith(prefix,StringComparison.Ordinal) ||
+            Name.Length != prefix.Length+1 || Name[^1] < '1' || Name[^1] > '8') return 0;
+        return Name[^1]-'0';
+    }
+
+    public GateKey? GetWhaleRescueBuildKey()
+    {
+        var expected = GetWhaleRescueStage() switch
+        {
+            1 => ("material_whalerescue_spyglass",12),
+            2 => ("material_whalerescue_clippers",16),
+            3 => ("material_whalerescue_krill",20),
+            4 => ("material_whalerescue_tuna",24),
+            5 => ("material_whalerescue_algae",28),
+            6 => ("material_whalerescue_salve",32),
+            7 => ("Theme_Whale_Rescue_Baby",4),
+            _ => ("",0)
+        };
+        if (expected.Item2 == 0) return null;
+        var gates = GetGates().Where(g => g.Name == "build" && g.Type == "multigate").ToArray();
+        if (gates.Length != 1 || gates[0].Keys.Count != 1) return null;
+        var key = gates[0].Keys[0];
+        return key is not null && key.Name == expected.Item1 && key.Amount == expected.Item2 ? key : null;
+    }
+
     // Composite gates only reference their sub gates by name (CompositeGate::takeKeys)
     public List<GateKey> GetInventoryGateKeys(string gateName)
     {
@@ -253,6 +283,10 @@ public class GameItem
 
         if (gate.Type == "composite")
             return keys.SelectMany(x => GetInventoryGateKeys(x.Name)).ToList();
+
+        if (gate.Type == "multigate" && gateName == "build" &&
+            GetWhaleRescueStage() is >= 1 and <= 6)
+            return GetWhaleRescueBuildKey() is { } whaleKey ? [whaleKey] : [];
 
         // if null => inventory by default
         // PartnerBuild feed/grind gates are inventory-backed, not per-object counters.
@@ -278,6 +312,9 @@ public class GameItem
         {
             return keys.SelectMany(x => GetGateOverrideTables(x.Name)).ToList();
         }
+
+        if (gate.Type == "multigate" && gateName == "build" && GetWhaleRescueStage() is >= 1 and <= 6)
+            return GetWhaleRescueBuildKey() is { Viral: "grindable" } whaleKey ? whaleKey.OverrideTables.ToList() : [];
 
         if (!string.IsNullOrEmpty(gate.Type) && gate.Type is not ("inventory" or "upgrade_inventory" or "recipe_gate" or "mechanic_inventory" or "crinventory"))
         {
