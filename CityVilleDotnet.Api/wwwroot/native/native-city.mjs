@@ -1,4 +1,4 @@
-import {localPng,atlasGrid,frameRect,previewFit,pngDimensions,staticMapSprite,staticMapRect,originalPngResponse,atlasPlaybackFrame,overlapsViewport,pointBounds,selectSpriteDemand} from './sprite-preview.mjs';
+import {localPng,atlasGrid,frameRect,previewFit,pngDimensions,staticMapSprite,staticMapRect,originalPngResponse,atlasPlaybackFrame,overlapsViewport,pointBounds,selectSpriteDemand,animatedMapSprite,mapSpriteFrame} from './sprite-preview.mjs';
 import {project,depthOrder,zoomAt,hitDiamond,validateSnapshot,TILE_WIDTH,TILE_HEIGHT,footprintCorners,hitFootprint,fitCity,cityBounds,focusBounds,resizeView} from './iso-core.mjs';
 const canvas=document.querySelector('#city'), ctx=canvas.getContext('2d');
 const status=document.querySelector('#status'), selection=document.querySelector('#selection');
@@ -7,10 +7,11 @@ function clearAtlasPlayer(){atlasPlayer?.dispose();atlasPlayer=null;}
 let city=null, view={x:0,y:0,zoom:1}, selected=null, drag=null, objects=[], requestId=0, width=0,height=0;
 let dpr=1, frame=0, snapshotController=null, previewController=null;
 const geometry=new Map(), spritePlans=new Map(), sprites=new Map();
-let spriteEnabled=false,spriteEpoch=0,spriteActive=0,spritePixels=0;
+let spriteEnabled=false,animateSprites=false,spriteEpoch=0,spriteActive=0,spritePixels=0;
+let animationTimer=0, animationStart=0, demandDirty=true;
 const spriteLimit=48,spritePixelLimit=8_000_000;
 function resetSprites(){
-    ++spriteEpoch;
+    ++spriteEpoch;demandDirty=true;
     for(const entry of sprites.values()){entry.controller?.abort();entry.bitmap?.close();}
     sprites.clear();spritePixels=0;
 }
@@ -35,7 +36,7 @@ async function loadMapSprite(path){
         bitmap=await createImageBitmap(blob);
         if(epoch!==spriteEpoch||!spriteEnabled||sprites.get(path)!==entry)return;
         if(bitmap.width!==dimensions.width||bitmap.height!==dimensions.height||spritePixels+bitmap.width*bitmap.height>spritePixelLimit)throw Error('Presupuesto de imágenes agotado');
-        spritePixels+=bitmap.width*bitmap.height;entry.bitmap=bitmap;bitmap=null;
+        spritePixels+=bitmap.width*bitmap.height;entry.bitmap=bitmap;bitmap=null;demandDirty=true;
     }catch{ /* keep the schematic fallback; do not retry every frame */ }
     finally{clearTimeout(timer);bitmap?.close();entry.controller=null;--spriteActive;if(spriteEnabled)scheduleDraw();}
 }
@@ -47,7 +48,8 @@ function refreshSpriteDemand(){
         const bounds=geometry.get(o.id)?.map(q=>({x:view.x+q.x*view.zoom,y:view.y+q.y*view.zoom}))??[p];
         const footprint=pointBounds(bounds);
         const bitmap=sprites.get(plan.path)?.bitmap;
-        const rect=bitmap?staticMapRect(bounds,bitmap.width,bitmap.height,view.zoom):null;
+        const source=mapSpriteFrame(plan,bitmap,0);
+        const rect=source?staticMapRect(bounds,source.width,source.height,view.zoom):null;
         if(!overlapsViewport(footprint,width,height,Math.max(64,256*view.zoom))&&!overlapsViewport(rect,width,height))continue;
         candidates.push({path:plan.path,distance:Math.hypot(p.x-width/2,p.y-height/2)});
     }
@@ -60,7 +62,15 @@ function refreshSpriteDemand(){
     }
     for(const path of wanted)if(!sprites.has(path))void loadMapSprite(path);
 }
-function scheduleDraw(){if(!frame)frame=requestAnimationFrame(()=>{frame=0;draw();});}
+function scheduleDraw(refresh=true){if(refresh)demandDirty=true;if(!frame)frame=requestAnimationFrame(()=>{frame=0;draw();});}
+function syncAnimationClock(){
+    if(animationTimer){clearInterval(animationTimer);animationTimer=0;}
+    if(spriteEnabled&&animateSprites&&!document.hidden){animationStart=performance.now();animationTimer=setInterval(()=>{if([...spritePlans.values()].some(p=>p.atlas&&sprites.get(p.path)?.bitmap))scheduleDraw(false);},1000/6);}
+}
+function rebuildSpritePlans(){
+    resetSprites();spritePlans.clear();
+    for(const o of objects){const item=visualItems.get(o.effectiveItemName??o.itemName);const plan=staticMapSprite(o,item)??(animateSprites?animatedMapSprite(o,item):null);if(plan)spritePlans.set(o.id,plan);}
+}
 const money=n=>new Intl.NumberFormat('es-CO').format(n);
 function center(full=false){
     if(!city||width<=0||height<=0)return;
@@ -72,7 +82,8 @@ function diamond(p,fill,stroke){const w=TILE_WIDTH*view.zoom/2,h=TILE_HEIGHT*vie
 function draw(){
     ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,width,height);
     if(!city)return;
-    if(spriteEnabled)refreshSpriteDemand();
+    if(spriteEnabled&&demandDirty){demandDirty=false;refreshSpriteDemand();}
+    const elapsed=Math.max(0,performance.now()-animationStart);
     for(const r of city.rects){
         const corners=[point(r.x,r.y),point(r.x+r.width,r.y),point(r.x+r.width,r.y+r.height),point(r.x,r.y+r.height)];
         polygon(corners,'#90bb69','#66954d');
@@ -87,12 +98,13 @@ function draw(){
         const fill=kind==='road'||kind==='sidewalk'?'#9ba5a9':kind==='residence'?'#eccb85':kind==='business'?'#75a8d1':kind==='decoration'?'#4c915f':'#b8a0c9';
         const plan=spriteEnabled?spritePlans.get(o.id):null;
         const bitmap=plan?sprites.get(plan.path)?.bitmap:null;
-        const rect=bitmap?staticMapRect(bounds,bitmap.width,bitmap.height,view.zoom):null;
+        const source=mapSpriteFrame(plan,bitmap,elapsed);
+        const rect=source?staticMapRect(bounds,source.width,source.height,view.zoom):null;
         // Load only near the viewport. Once decoded, cull using the whole sprite.
         if(rect&&!overlapsViewport(rect,width,height)&&!overlapsViewport(footprint,width,height,64))continue;
         if(!rect&&!overlapsViewport(footprint,width,height,64))continue;
         if(rect){
-            ctx.drawImage(bitmap,rect.x,rect.y,rect.width,rect.height);
+            ctx.drawImage(bitmap,source.x,source.y,source.width,source.height,rect.x,rect.y,rect.width,rect.height);
             if(o.id===selected){if(corners){ctx.beginPath();corners.forEach((q,i)=>i?ctx.lineTo(q.x,q.y):ctx.moveTo(q.x,q.y));ctx.closePath();ctx.strokeStyle='#fff';ctx.stroke();}else diamond(p,'rgba(255,255,255,.15)','#fff');}
             continue;
         }
@@ -118,11 +130,7 @@ async function load(){
         const firstLoad=city===null;
         city=next;objects=depthOrder(city.objects);selected=null;geometry.clear();for(const o of objects)geometry.set(o.id,footprintCorners(o));
         visualItems=new Map((Array.isArray(city.visualItems)?city.visualItems:[]).map(item=>[item.name,item]));
-        resetSprites();spritePlans.clear();
-        for(const o of objects){
-            const item=visualItems.get(o.effectiveItemName??o.itemName);
-            const plan=staticMapSprite(o,item);if(plan)spritePlans.set(o.id,plan);
-        }
+        rebuildSpritePlans();
         inspectVisuals(null);
         document.querySelector('#city-name').textContent=city.cityName||'Mi ciudad';
         document.querySelector('#resources').textContent='Nivel '+city.level+'  ·  Monedas '+money(city.gold)+'  ·  CV Cash '+money(city.cash)+'  ·  Energía '+money(city.energy)+'  ·  Productos '+money(city.goods)+'  ·  Población '+money(city.population)+' / '+money(city.populationCap);
@@ -258,8 +266,9 @@ document.querySelector('#reset').onclick=()=>center();
 document.querySelector('#fit-world').onclick=()=>center(true);
 document.querySelector('#reload').onclick=load;
 document.querySelector('#static-sprites').onchange=e=>{
-    spriteEnabled=e.target.checked;resetSprites();scheduleDraw();
+    spriteEnabled=e.target.checked;resetSprites();syncAnimationClock();scheduleDraw();
 };
-document.addEventListener('visibilitychange',()=>{if(document.hidden)atlasPlayer?.pause();});
-window.addEventListener('pagehide',()=>{spriteEnabled=false;resetSprites();++previewSequence;previewController?.abort();clearAtlasPlayer();});
+document.querySelector('#animated-sprites').onchange=e=>{animateSprites=e.target.checked;rebuildSpritePlans();syncAnimationClock();scheduleDraw();};
+document.addEventListener('visibilitychange',()=>{if(document.hidden)atlasPlayer?.pause();syncAnimationClock();});
+window.addEventListener('pagehide',()=>{spriteEnabled=false;syncAnimationClock();resetSprites();++previewSequence;previewController?.abort();clearAtlasPlayer();});
 resize();load();
