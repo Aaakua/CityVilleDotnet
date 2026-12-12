@@ -34,6 +34,7 @@ on:
       - validation-2012-lab-batch-02
       - validation-2012-lab-batch-03
       - validation-2012-lab-batch-04
+      - validation-2012-lab-batch-05
   pull_request:
     branches:
       - main
@@ -81,3 +82,6 @@ jobs:
       - name: Verify raw XML decoding in Windows PowerShell
         shell: powershell
         run: .\tools\check-local-lab-probe.ps1 -SelfTest
+      - name: Verify Lab stall diagnostics
+        shell: powershell
+        run: .\tools\measure-lab-stall.ps1 -SelfTest
