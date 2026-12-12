@@ -1,21 +1,26 @@
-# CityVille .NET
-> A .NET 11 backend recreation of the classic CityVille (2012) flash game
+# CityVille .NET — my 2012 restoration
 
-**Beta status**: the game is playable and most core systems work, but many features are still being implemented.
+> An independent preservation and remaster project based on the original CityVille 2012 client and the community .NET server.
 
-## Features
+I maintain this restoration as Aaakua. I use AI assistance for selected code analysis, implementation, regression tests, translation and documentation; I review the evidence and decide what to release. AI assistance does not replace the original authors' work or real-client validation.
 
--   **Three worlds**: Main city, Downtown and Lakefront 
--   **Building & farming**: construction sites, businesses, residences, plots, greenhouse, remodel, upgrades
--   **City expansion**: expansion licenses and incentivized expansions
--   **Quests**: hundreds of quests and task actions
--   **Franchises**: headquarters, supply, daily bonus, Samantha's city
--   **Trains & ships**, zoo animals, factory workers, crew members and gates, mastery gates
--   **Cops & bandits**, weather effects
--   **Collections & wishlist**, inventory, consumables, bundles
--   **Friends**: requests, visits, helping neighbors, energy
--   **Multi languages**: english, spanish, french, italian, portuguese
--   **Embedded [ruffle](https://ruffle.rs/) flash emulator**: no need to install Flash
+My goal is to preserve the original game and eventually replace Flash with a native HTML5 client without losing cities, progress, users, inventory or the original economy. This is a work in progress, not an official Zynga release.
+
+## This branch: isolated lab
+
+I use [the Lab guide](docs/local-lab.md) and standalone compose.lab.yml on 5222. Never run the stable Compose file from this branch. The bridge candidate passed 1,033 tests and is integrated here only; actual-client verification remains pending.
+
+## Current status
+
+- **Classic:** the 2012 branch remains the playable legacy client. The latest gameplay code (1f8af04) passed 998 automated tests. The European stadium and fox have real-client confirmation; other visual repairs may still need inspection.
+- **Lab:** [experimental branch](https://github.com/Aaakua/CityVilleDotnet/tree/validation-2012-storage-static-recovery) — risky mechanics, tutorial, storage and severe visual defects. I require real-client validation before promotion.
+- **HTML5:** [native branch](https://github.com/Aaakua/CityVilleDotnet/tree/remaster-2012-html5) — the first read-only isometric prototype passed 1,031 automated tests; actual startup and gameplay parity are not yet established.
+
+The server supports varying degrees of construction, farming, residences, businesses, expansions, quests, inventory, collections, Samantha, neighbors, franchises, trains, ships, Downtown and Lakefront. I do not claim every feature is fully implemented. The existing legacy client uses SWF2ES or Ruffle.
+
+## Implementation history
+
+The inherited progress report below is a historical snapshot, not an updated measurement of gameplay or HTML5 completion.
 
 <!-- progress:start -->
 ## Implementation progress
@@ -29,91 +34,50 @@ _Last update: 2026-11-02 · 🟡 = partial_
 | Completable quests | <img src="docs/progress/quests.svg" alt="82%"> 82% | 1075 / 1312 |
 <!-- progress:end -->
 
-## Getting Started
+## Run the classic game (Windows / Docker)
 
-### Prerequisites
--   Docker & Docker Compose, **or**
--   .NET 11 SDK and MS SQL Server
--   The game assets (see [Assets](#assets))
+Install Git and Docker Desktop with Linux containers. Obtain the original 2012 resource pack separately from a lawful source.
 
-### Run with Docker
-
-1.  **Clone the repository**
-    ```bash
-    git clone https://github.com/besuper/CityVilleDotnet
-    cd CityVilleDotnet
-    ```
-
-2.  **Create the `wwwroot/` and `logs/` folders** at the repository root, and put the game assets in `wwwroot/`.
-
-3.  **Start the stack**
-    ```bash
-    docker-compose up --build
-    ```
-
-4.  **Play** at `http://localhost:5221/Game`
-
-### Run locally
-
-The default connection string targets a local SQL Server with Windows authentication (`appsettings.json`). The database is created and migrated on startup.
-
-```bash
-dotnet run --project CityVilleDotnet.Api
+```powershell
+git clone -b 2012 https://github.com/Aaakua/CityVilleDotnet.git CityVille2012
+Set-Location CityVille2012
+New-Item -ItemType Directory -Force wwwroot,logs
+# Extract the original resource pack into wwwroot before continuing.
+docker compose config --quiet
+docker compose build api
+if ($LASTEXITCODE -ne 0) { throw "Build failed" }
+docker compose up -d
+docker compose ps
 ```
 
-Then open `http://localhost:5221`. Assets go in `CityVilleDotnet.Api/wwwroot/`.
+Open http://localhost:5221/Game. For an existing installation, follow the [update and backup guide](docs/CITYVILLE-2012-RESTORATION.md); never delete database volumes to update. Use the existing Compose project name and options. Do not expose the local development database to the internet.
 
-### Prebuilt releases
+The lab and HTML5 environments have their own setup guides on their respective branches. Do not share their databases or run their Compose files together.
 
-Self-contained builds for Windows, Linux and macOS are published weekly as pre-releases on the [releases page](https://github.com/besuper/CityVilleDotnet/releases).
+## Assets and ownership
 
-## Assets
+The original game assets are copyrighted by Zynga. I do not include or redistribute them here. The resource pack needs assets/, lang/, Game.2012.swf, Preloader.swf, EmbeddedArt.swf, FontMapper.swf, gameSettings.xml, questSettings.xml, effectsConfig.xml, bootstrap.xml and settings.amf.z at the root of wwwroot/. Preserve the original files and their hashes; do not replace them with generated visual configuration.
 
-**Important notice**: game assets (images, sounds, sprites, SWF, settings) are not included in this repository as they are copyrighted material owned by Zynga Inc.
+## Tests and architecture
 
-1.  **Get the assets** from the [Raise the Empires Discord](https://discord.gg/xrNE6Hg)
-2.  **Place them** in the `wwwroot` folder:
+Run `dotnet test` with .NET 11 and Docker (SQL Server Testcontainers); run `node --test test/frontend/portal-theme.test.mjs` for the classic portal. See Actions for the complete CI logs. CI does not validate the actual SWF render.
 
-    ```
-    wwwroot/
-    ├── assets/
-    ├── lang/
-    ├── Game.2012.swf
-    ├── Preloader.swf
-    ├── EmbeddedArt.swf
-    ├── FontMapper.swf
-    ├── gameSettings.xml
-    ├── questSettings.xml
-    ├── effectsConfig.xml
-    ├── bootstrap.xml
-    └── settings.amf.z
-    ```
+- CityVilleDotnet.Api — ASP.NET Core, Razor Pages, identity, AMF handlers and asset compatibility.
+- CityVilleDotnet.Common — XML settings, enums and utilities.
+- CityVilleDotnet.Domain — game rules, entities and DTOs.
+- CityVilleDotnet.Persistence — EF Core, migrations, SQL Server.
+- FluorineFX — AMF serialization; test/ — domain, integration and frontend tests.
 
-**Note**: this project is for educational purposes only. All game assets remain the property of Zynga Inc.
+## Documentation
 
-## Tests
+- [Restoration and installation guide](docs/CITYVILLE-2012-RESTORATION.md)
+- [Game behavior and reverse engineering](docs/CITYVILLE-2012-REVERSE-ENGINEERING.md)
+- [Historical fidelity](docs/HISTORICAL-FIDELITY.md)
+- [Issue and validation tracker](docs/BUG-TRACKER.md)
+- [Changelog](CHANGELOG.md)
+- [HTML5 remaster roadmap](docs/html5-remaster-roadmap.md)
 
-```bash
-dotnet test
-```
-
--   `test/CityVilleDotnet.Test.Domain`: domain entity unit tests
--   `test/CityVilleDotnet.Test.Integration`: transaction tests against a real SQL Server (**requires Docker**, via Testcontainers)
--   `test/CityVilleDotnet.Factory`: bogus factories shared by both
-
-## Project Structure
-
-```
-CityVilleDotnet/
-├── CityVilleDotnet.Api/          # AMF gateway, transaction handlers (Services/), Razor Pages
-├── CityVilleDotnet.Common/       # Game & quest settings (XML), enums, utilities
-├── CityVilleDotnet.Domain/       # Entities and business logic, DTOs
-├── CityVilleDotnet.Persistence/  # EF Core DbContext, configurations, migrations
-├── FluorineFX/                   # AMF serialization library
-├── test/                         # Unit & integration tests, factories
-├── docker-compose.yml
-└── Dockerfile
-```
+I maintain these public documents in English. Earlier detailed Spanish research notes are preserved by commit links rather than erased.
 
 ## Credits
 
@@ -123,7 +87,7 @@ Thanks to everyone who helped bring CityVille back:
 - **[AllGamersRD17/CityVilleDotnet-AllowGames](https://github.com/AllGamersRD17/CityVilleDotnet-AllowGames)** — complementary implementation and research reference.
 - **Zynga Inc.** — original CityVille game, artwork, audio and client; the GPL license for this server does not grant rights to the original game assets.
 
-The Aaakua 2012 restoration preserves the upstream authorship, license and notices. The reference repositories are read-only for this project; compatible changes belong only in our own branches. Modified 2012 restoration code is maintained under the existing GPL-3.0 license. Original game assets are not redistributed by this change.
+I preserve upstream authorship, the license and notices. I treat the reference repositories as read-only; my restoration changes belong only in my own branches. I maintain the modified server under the existing GPL-3.0 license and do not redistribute the original game assets.
 
 -   **xmohamedX1** huge contribution on the assets: recovery, fixes
 -   **Captain Rusty** helped build the first prototype in 2011 and scraped assets from the wiki
