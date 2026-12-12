@@ -1,5 +1,5 @@
 import {localPng,atlasGrid,frameRect,previewFit} from './sprite-preview.mjs';
-import {project,depthOrder,zoomAt,hitDiamond,validateSnapshot,TILE_WIDTH,TILE_HEIGHT} from './iso-core.mjs';
+import {project,depthOrder,zoomAt,hitDiamond,validateSnapshot,TILE_WIDTH,TILE_HEIGHT,footprintCorners,hitFootprint} from './iso-core.mjs';
 const canvas=document.querySelector('#city'), ctx=canvas.getContext('2d');
 const status=document.querySelector('#status'), selection=document.querySelector('#selection');
 let visualItems=new Map(), previewSequence=0;
@@ -24,10 +24,13 @@ function draw(){
     // Object markers are intentionally schematic until original sprite geometry is mapped.
     for(const o of objects){
         const p=point(o.x,o.y,o.z);
-        if(p.x<-64||p.y<-64||p.x>width+64||p.y>height+64)continue;
+        const corners=footprintCorners(o)?.map(q=>({x:view.x+q.x*view.zoom,y:view.y+q.y*view.zoom}));
+        const bounds=corners??[p];
+        if(bounds.every(q=>q.x<-64)||bounds.every(q=>q.y<-64)||bounds.every(q=>q.x>width+64)||bounds.every(q=>q.y>height+64))continue;
         const kind=o.className.toLowerCase();
         const fill=kind==='road'||kind==='sidewalk'?'#9ba5a9':kind==='residence'?'#eccb85':kind==='business'?'#75a8d1':kind==='decoration'?'#4c915f':'#b8a0c9';
-        diamond(p,fill,o.id===selected?'#fff':'#435e45');
+        if(corners)polygon(corners,fill,o.id===selected?'#fff':'#435e45');
+        else diamond(p,fill,o.id===selected?'#fff':'#435e45');
         if(kind!=='road'&&kind!=='sidewalk'){
             ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(p.x,p.y-2,Math.max(2,4*view.zoom),0,Math.PI*2);ctx.fill();
         }
@@ -96,7 +99,7 @@ function inspectVisuals(object){
     const item=visualItems.get(object.itemName);
     if(!item){target.textContent='No hay metadatos directos para este objeto.';return;}
     const summary=document.createElement('p');
-    summary.textContent='Huella XML: '+(item.sizeX??'?')+' × '+(item.sizeY??'?')+(item.extends?' · Hereda de '+item.extends:'');
+    summary.textContent='Huella orientada: '+(object.footprintWidth??'?')+' × '+(object.footprintHeight??'?')+' · Huella XML: '+(item.sizeX??'?')+' × '+(item.sizeY??'?')+(item.extends?' · Hereda de '+item.extends:'');
     target.append(summary);
     for(const group of item.groups){
         const details=document.createElement('details'), title=document.createElement('summary');
@@ -121,7 +124,7 @@ function inspectVisuals(object){
 const pos=e=>{const r=canvas.getBoundingClientRect();return {x:e.clientX-r.left,y:e.clientY-r.top};};
 canvas.addEventListener('pointerdown',e=>{if(drag||e.button!==0)return;const p=pos(e);drag={id:e.pointerId,start:p,view:{...view},moved:false};canvas.setPointerCapture(e.pointerId);});
 canvas.addEventListener('pointermove',e=>{if(!drag||drag.id!==e.pointerId)return;const p=pos(e),dx=p.x-drag.start.x,dy=p.y-drag.start.y;if(Math.hypot(dx,dy)>4)drag.moved=true;if(drag.moved){view={...drag.view,x:drag.view.x+dx,y:drag.view.y+dy};draw();}});
-canvas.addEventListener('pointerup',e=>{if(!drag||drag.id!==e.pointerId)return;const p=pos(e);if(!drag.moved){const obj=[...objects].reverse().find(o=>{const q=point(o.x,o.y,o.z);return hitDiamond(p.x,p.y,q.x,q.y,view.zoom);});selected=obj?.id??null;selection.textContent=obj?obj.itemName+' · '+obj.state+' · ('+obj.x+', '+obj.y+', '+obj.z+') · Dirección '+obj.direction:'Sin objeto seleccionado';inspectVisuals(obj);}drag=null;draw();});
+canvas.addEventListener('pointerup',e=>{if(!drag||drag.id!==e.pointerId)return;const p=pos(e);if(!drag.moved){const obj=[...objects].reverse().find(o=>{const q=point(o.x,o.y,o.z);return hitFootprint(o,view,p.x,p.y)??hitDiamond(p.x,p.y,q.x,q.y,view.zoom);});selected=obj?.id??null;selection.textContent=obj?obj.itemName+' · '+obj.state+' · ('+obj.x+', '+obj.y+', '+obj.z+') · Dirección '+obj.direction:'Sin objeto seleccionado';inspectVisuals(obj);}drag=null;draw();});
 canvas.addEventListener('pointercancel',()=>{drag=null;});
 canvas.addEventListener('wheel',e=>{e.preventDefault();const p=pos(e);view=zoomAt(view,e.deltaY<0?1.1:1/1.1,p.x,p.y);draw();},{passive:false});
 canvas.addEventListener('keydown',e=>{const shifts={ArrowLeft:[24,0],ArrowRight:[-24,0],ArrowUp:[0,24],ArrowDown:[0,-24]};if(shifts[e.key]){e.preventDefault();view.x+=shifts[e.key][0];view.y+=shifts[e.key][1];draw();}});

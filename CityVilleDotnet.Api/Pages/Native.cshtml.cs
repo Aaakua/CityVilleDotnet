@@ -1,4 +1,5 @@
 using CityVilleDotnet.Api.Data;
+using CityVilleDotnet.Common.Settings;
 using CityVilleDotnet.Domain.Entities;
 using CityVilleDotnet.Domain.Enums;
 using CityVilleDotnet.Persistence;
@@ -35,7 +36,11 @@ public sealed class NativeModel(UserManager<ApplicationUser> users, CityVilleDbC
             .SingleOrDefaultAsync(p => p.AppUser!.Id == user.Id, ct);
         var world = player?.Worlds.SingleOrDefault(w => w.Type == WorldType.Main);
         if (player is null || world is null) return NotFound();
-        var snapshot = NativeCitySnapshot.From(player, world);
+        var snapshot = NativeCitySnapshot.From(player, world, o =>
+        {
+            var item = GameSettingsManager.Instance.GetItem(o.ItemName);
+            return item is null ? (0, 0) : o.GetSize(item);
+        });
         return new JsonResult(snapshot with { VisualItems = settings.NativeVisuals.Value.ForItems(snapshot.Objects.Select(o => o.ItemName)) },
             new JsonSerializerOptions(JsonSerializerDefaults.Web));
     }
@@ -47,15 +52,21 @@ public sealed record NativeCitySnapshot(int Version, string CityName, int Level,
 {
     public NativeVisualItem[] VisualItems { get; init; } = [];
 
-    public static NativeCitySnapshot From(Player player, World world) => new(1, world.WorldName, player.Level,
+    public static NativeCitySnapshot From(Player player, World world, Func<WorldObject, (int Width, int Height)>? footprint = null) => new(1, world.WorldName, player.Level,
         player.Gold, player.Cash, player.Energy, player.Goods, world.Population, world.PopulationCap,
         world.SizeX, world.SizeY,
         world.MapRects.OrderBy(r => r.X).ThenBy(r => r.Y).Select(r => new NativeRect(r.X,r.Y,r.Width,r.Height)).ToArray(),
         world.Objects.Where(o => !o.Deleted && o.StoredInId is null)
             .OrderBy(o => o.WorldFlatId)
-            .Select(o => new NativeObject(o.WorldFlatId,o.ItemName,o.ClassName.ToString(),o.State.ToString(),
-                o.X,o.Y,o.Z ?? 0,o.Direction)).ToArray());
+            .Select(o =>
+            {
+                var size = footprint?.Invoke(o) ?? (0, 0);
+                return new NativeObject(o.WorldFlatId,o.ItemName,o.ClassName.ToString(),o.State.ToString(),
+                    o.X,o.Y,o.Z ?? 0,o.Direction,
+                    size.Item1 > 0 && size.Item2 > 0 ? size.Item1 : null,
+                    size.Item1 > 0 && size.Item2 > 0 ? size.Item2 : null);
+            }).ToArray());
 }
 
 public sealed record NativeRect(int X,int Y,int Width,int Height);
-public sealed record NativeObject(int Id,string ItemName,string ClassName,string State,int X,int Y,int Z,int Direction);
+public sealed record NativeObject(int Id,string ItemName,string ClassName,string State,int X,int Y,int Z,int Direction,int? FootprintWidth = null,int? FootprintHeight = null);

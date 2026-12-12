@@ -30,4 +30,27 @@ public sealed class NativeCitySnapshotTests
         Assert.Equal(-2,Assert.Single(snapshot.Rects).X);
         Assert.True(deleted.Deleted);
     }
+
+    [Fact]
+    public void FootprintResolverOnlyReceivesVisibleObjectsAndPreservesUnknown()
+    {
+        var player = new Player();
+        var known = new WorldObject("road", default, null, false, -1, default, 1, null, null, 4, 8, 0, 9);
+        var unknown = new WorldObject("unknown", default, null, false, -1, default, 0, null, null, 2, 1, 0, 10);
+        var hidden = new WorldObject("stored", default, null, false, -1, default, 0, null, null, 7, 7, 0, 11);
+        hidden.StoreIn(9,0);
+        var world = new World("test",36,36,30,0,30,100,30,[],[known,unknown,hidden]);
+        var calls = new List<string>();
+        var snapshot = NativeCitySnapshot.From(player, world, o =>
+        {
+            calls.Add(o.ItemName);
+            return o.ItemName == "road" ? (3,2) : (0,0);
+        });
+        Assert.Equal(new[]{"road","unknown"},calls);
+        Assert.Equal(3,snapshot.Objects[0].FootprintWidth);
+        Assert.Equal(2,snapshot.Objects[0].FootprintHeight);
+        Assert.Null(snapshot.Objects[1].FootprintWidth);
+        Assert.Null(snapshot.Objects[1].FootprintHeight);
+        Assert.Equal(1,known.Direction);
+    }
 }

@@ -29,6 +29,7 @@ on:
       - validation-2012-lab-market-panels
       - remaster-2012-html5
       - validation-2012-html5-sprite-preview
+      - validation-2012-html5-footprints
   pull_request:
     branches:
       - main

@@ -26,3 +26,16 @@ export function validateSnapshot(value) {
         throw new Error('Contrato de ciudad incompatible');
     return value;
 }
+
+// Domain size is already orientation-adjusted; never swap it a second time.
+// World coordinate as near corner is provisional until historical renderer parity.
+export function footprintCorners(o){
+    const w=o.footprintWidth,h=o.footprintHeight;
+    if(![w,h].every(v=>Number.isSafeInteger(v)&&v>0))return null;
+    return [[o.x,o.y],[o.x+w,o.y],[o.x+w,o.y+h],[o.x,o.y+h]].map(([x,y])=>project(x,y,o.z));
+}
+export function hitFootprint(o,view,px,py){
+    if(!footprintCorners(o))return null;
+    const p=unproject((px-view.x)/view.zoom,(py-view.y)/view.zoom,o.z);
+    return p.x>=o.x&&p.y>=o.y&&p.x<=o.x+o.footprintWidth&&p.y<=o.y+o.footprintHeight;
+}
