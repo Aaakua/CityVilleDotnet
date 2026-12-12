@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {project,unproject,depthOrder,zoomAt,hitDiamond,validateSnapshot,footprintCorners,hitFootprint,fitCity,cityBounds,focusBounds,resizeView,dragResult,pickObject} from '../../CityVilleDotnet.Api/wwwroot/native/iso-core.mjs';
+import {project,unproject,depthOrder,zoomAt,hitDiamond,validateSnapshot,footprintCorners,hitFootprint,fitCity,cityBounds,focusBounds,resizeView,dragResult,pickObject,indexVisualItems,restoreSelection} from '../../CityVilleDotnet.Api/wwwroot/native/iso-core.mjs';
 test('projection origin and axes',()=>{assert.deepEqual(project(0,0),{x:0,y:0});assert.deepEqual(project(1,0),{x:32,y:16});assert.deepEqual(project(0,1),{x:-32,y:16});});
 test('inverse supports negative coordinates and elevation',()=>{for(const p of [[2,8,0],[-9,4,3],[0,-1,4]]){const q=project(...p);assert.deepEqual(unproject(q.x,q.y,p[2]),{x:p[0],y:p[1]});}});
 test('depth ordering deterministic and nonmutating',()=>{const a=[{id:2,x:3,y:1,z:0},{id:3,x:1,y:1,z:0},{id:1,x:3,y:1,z:0}];assert.deepEqual(depthOrder(a).map(o=>o.id),[3,1,2]);assert.equal(a[0].id,2);});
@@ -73,4 +73,24 @@ test('picking honors full footprint and camera zoom',()=>{
  const objects=[{id:1,x:2,y:2,z:0,footprintWidth:3,footprintHeight:3}],view={x:100,y:200,zoom:2};
  const p=project(4,4);
  assert.equal(pickObject(objects,view,100+2*p.x,200+2*p.y)?.id,1);
+});
+
+test('optional visual metadata preserves valid ordered layers',()=>{
+ const item={name:'house',groups:[{name:'static',layers:[{assets:['assets/a.png']},{assets:['assets/b.png']}]}]};
+ const index=indexVisualItems([item,null,{name:'house',groups:[]}]);
+ assert.deepEqual(index.get('house'),item);
+ assert.equal(index.size,1);
+});
+test('malformed visual groups keep objects schematic instead of dropping individual layers',()=>{
+ const index=indexVisualItems([{name:'house',groups:[{layers:[{assets:['assets/a.png']},null]}]},{name:'other',groups:null}]);
+ assert.deepEqual(index.get('house').groups,[]);
+ assert.deepEqual(index.get('other').groups,[]);
+ assert.equal(indexVisualItems(null).size,0);
+});
+test('refresh keeps an unambiguous selected object with its updated metadata',()=>{
+ const item={id:3,itemName:'upgraded'};
+ assert.equal(restoreSelection([{id:1},item],3),item);
+ assert.equal(restoreSelection([{id:1}],3),null);
+ assert.equal(restoreSelection([item,{id:3}],3),null);
+ assert.equal(restoreSelection([item],null),null);
 });
