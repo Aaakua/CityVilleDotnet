@@ -1,7 +1,8 @@
+import {localPng,atlasGrid,frameRect,previewFit} from './sprite-preview.mjs';
 import {project,depthOrder,zoomAt,hitDiamond,validateSnapshot,TILE_WIDTH,TILE_HEIGHT} from './iso-core.mjs';
 const canvas=document.querySelector('#city'), ctx=canvas.getContext('2d');
 const status=document.querySelector('#status'), selection=document.querySelector('#selection');
-let visualItems=new Map();
+let visualItems=new Map(), previewSequence=0;
 let city=null, view={x:0,y:0,zoom:1}, selected=null, drag=null, objects=[], requestId=0, width=0,height=0;
 const money=n=>new Intl.NumberFormat('es-CO').format(n);
 function center(){
@@ -50,7 +51,46 @@ async function load(){
         center();
     } catch(e){if(id===requestId)status.textContent='Error: '+e.message;}
 }
+async function previewLayer(path,layer,output){
+    if(!localPng(path))return;
+    const id=++previewSequence;output.replaceChildren();output.textContent='Cargando recurso…';
+    let bitmap;
+    try {
+        const base=new URL(canvas.dataset.snapshotUrl,location.href);
+        const url=new URL(path,new URL('.',base));
+        if(url.origin!==location.origin)throw new Error('Ruta no local');
+        const response=await fetch(url,{credentials:'same-origin',cache:'no-store',redirect:'error'});
+        if(!response.ok||!response.headers.get('content-type')?.toLowerCase().startsWith('image/png'))throw new Error('PNG no disponible');
+        const provenance=response.headers.get('X-CityVille-Asset');
+        if(provenance && provenance!=='case-recovered')throw new Error('Respuesta adaptada: '+provenance);
+        const maxBytes=16*1024*1024;
+        if(Number(response.headers.get('content-length'))>maxBytes)throw new Error('Recurso demasiado grande');
+        const blob=await response.blob();
+        if(blob.size>maxBytes)throw new Error('Recurso demasiado grande');
+        bitmap=await createImageBitmap(blob);
+        if(id!==previewSequence||!output.isConnected)return;
+        const fit=previewFit(bitmap.width,bitmap.height);
+        if(!fit)throw new Error('Dimensiones inválidas');
+        const surface=document.createElement('canvas');surface.width=fit.width;surface.height=fit.height;surface.className='sprite-preview';
+        surface.getContext('2d').drawImage(bitmap,0,0,fit.width,fit.height);
+        const note=document.createElement('p');note.textContent=bitmap.width+' × '+bitmap.height+' px · '+(provenance||'Sin cabecera de sustitución');
+        output.replaceChildren(note,surface);
+        if(layer.className==='AnimatedBitmap'){
+            const grid=atlasGrid(bitmap.width,bitmap.height,layer);
+            const meta=document.createElement('p');
+            meta.textContent=grid?'Atlas compatible: '+grid.count+' fotogramas declarados; primer recorte en orden provisional.':'Atlas incompatible con las dimensiones declaradas.';
+            output.append(meta);
+            if(grid){
+                const frame=frameRect(grid,0), f=previewFit(frame.width,frame.height);
+                const thumb=document.createElement('canvas');thumb.width=f.width;thumb.height=f.height;thumb.className='sprite-preview';
+                thumb.getContext('2d').drawImage(bitmap,frame.x,frame.y,frame.width,frame.height,0,0,f.width,f.height);output.append(thumb);
+            }
+        }
+    }catch(e){if(id===previewSequence&&output.isConnected)output.textContent='No disponible: '+e.message;}
+    finally{bitmap?.close();}
+}
 function inspectVisuals(object){
+    ++previewSequence;
     const panel=document.querySelector('#visual-inspector'), target=document.querySelector('#visual-groups');
     target.replaceChildren();panel.hidden=!object;if(!object)return;
     const item=visualItems.get(object.itemName);
@@ -66,6 +106,13 @@ function inspectVisuals(object){
         for(const layer of group.layers){
             const li=document.createElement('li');
             li.textContent=(layer.className??'Estática')+' · Offset '+(layer.offsetX??'?')+', '+(layer.offsetY??'?')+' · Anclaje '+(layer.hotX??'?')+', '+(layer.hotY??'?')+(layer.numFrames?' · '+layer.numFrames+' fotogramas':'')+' · '+(layer.assets.join(', ')||'Sin PNG local');
+            for(const path of layer.assets.filter(localPng)){
+                const button=document.createElement('button');button.type='button';button.textContent='Ver PNG';
+                button.setAttribute('aria-label','Ver '+path);
+                const output=document.createElement('div');output.className='sprite-output';
+                button.onclick=()=>previewLayer(path,layer,output);
+                li.append(button,output);
+            }
             list.append(li);
         }
         details.append(list);target.append(details);
