@@ -59,3 +59,8 @@ Latest public CI: [Classic 998](https://github.com/Aaakua/CityVilleDotnet/action
 ### validation-2012-classic-batch-05 — partial candidate
 
 I found two unbounded metadata traversals: upgrade chains and item derivation. I replaced recursive derivation with iterative traversal and added cycle rejection to both, preserving valid chains and missing-parent behavior. Seven synthetic regression cases cover normal paths, missing targets, self/multi-node cycles and deep ancestry. These safeguards do not establish that a particular existing building has a cycle; they address a code-level risk of a frozen request or stack overflow. I used AI assistance. Candidate remains outside stable Classic.
+
+
+### validation-2012-classic-batch-06 — partial candidate
+
+I hardened the conversion of queued AMF timestamps against integer overflow while preserving the original 60-second queue window. Ten regression cases cover null, negative, zero, future, stale, boundary and overflowing timestamps. This is a shared timer safeguard, not a verified fix for the park office's repeated collection. I used AI assistance. The candidate also includes the previously CI-approved batch 05 cycle checks; stable Classic remains unchanged.
