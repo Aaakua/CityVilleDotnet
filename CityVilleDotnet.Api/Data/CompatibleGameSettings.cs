@@ -703,6 +703,46 @@ public static class CompatibleGameSettings
         }
     }
 
+    // These three ski objects retain their exact original static base in both orientations.
+    // Only the audited animation paths may be omitted after atlas recovery.
+    private static void RepairSkiOverlays(XDocument doc, HashSet<string> exact, ILogger logger)
+    {
+        const string slope = "assets/municipals/mun_ski_slope/";
+        const string advanced = "assets/businesses/bus_advancedskihill/";
+        const string effects = "assets/decorations/deco_advancedskihill/";
+        foreach (var item in doc.Descendants("items").Elements("item"))
+        {
+            var name = (string?)item.Attribute("name");
+            if (name is not ("deco_ski_slope" or "mun_ski_slope" or "bus_advancedskihill")) continue;
+            foreach (var group in item.Elements("image").Where(g => (string?)g.Attribute("name") == "static"))
+            {
+                var angle = (string?)group.Attribute("direction");
+                if (angle is not ("SW" or "SE")) continue;
+                var isAdvanced = name == "bus_advancedskihill";
+                var basePath = (isAdvanced ? advanced + "bus_advancedskihill_" : slope + "mun_ski_slope_") + angle + ".png";
+                if (!exact.Contains(basePath) || !group.Elements("image").Any(i =>
+                    i.Attribute("className") is null && string.Equals((string?)i.Attribute("url"), basePath, StringComparison.OrdinalIgnoreCase)))
+                    continue;
+                string[] allowed = isAdvanced ?
+                    [effects + $"deco_advancedskihill_{angle}_animB_18_146x198.png",
+                     effects + $"deco_advancedskihill_animA_01_{angle}_27_112x86.png",
+                     effects + $"deco_advancedskihill_animA_02_{angle}_27_98x104.png",
+                     effects + $"deco_advancedskihill_animA_03_{angle}_27_148x100.png",
+                     effects + $"deco_advancedskihill_animA_04_{angle}_27_122x108.png",
+                     effects + $"deco_advancedskihill_animA_05_{angle}_27_88x90.png"] :
+                    [slope + $"{angle}_mun_ski_slope_animB_12_8x6.png",
+                     slope + $"{angle}_mun_ski_slope_animA_48_80x94.png"];
+                foreach (var layer in group.Elements("image").Where(i => (string?)i.Attribute("className") == "AnimatedBitmap").ToArray())
+                {
+                    var urls = layer.DescendantsAndSelf().Attributes("url").Select(a => a.Value).ToArray();
+                    if (urls.Length != 1 || exact.Contains(urls[0]) || !allowed.Contains(urls[0], StringComparer.OrdinalIgnoreCase)) continue;
+                    layer.Remove();
+                    logger.LogInformation("Ski object: omitted missing optional layer for {Item}: {Asset}", name, urls[0]);
+                }
+            }
+        }
+    }
+
     public static byte[] Build(string root, ILogger logger)
     {
         var doc = XDocument.Load(Path.Combine(root, "gameSettings.xml"), LoadOptions.PreserveWhitespace);
@@ -762,6 +802,7 @@ public static class CompatibleGameSettings
         RepairGlassDanceClubOverlays(doc, exact, logger);
         RepairArea51AndWeddingOverlays(doc, exact, logger);
         RepairCinemaMuseumParkOverlays(doc, exact, logger);
+        RepairSkiOverlays(doc, exact, logger);
         logger.LogInformation("Visual compatibility XML: repaired {Count} animation references ({Angles} alternate orientations)", changed, otherAngles);
         using var stream = new MemoryStream();
         doc.Save(stream, SaveOptions.DisableFormatting);

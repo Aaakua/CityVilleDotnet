@@ -142,3 +142,8 @@ Auditoría directa del ZIP original: 18 referencias AnimatedBitmap ausentes en b
 ### CV-041 — protección de respaldos y montaje del tema (2026-12-12)
 
 Candidato separado de la base normal CV-040. CI de base 990/990 en ambos repositorios (984 .NET + 6 Node): ejecuciones 48996207240 y 48996211156. Se excluyen backups/ y extensiones .bak/.mdf/.ldf de Git y del contexto Docker, y se montan solo los dos archivos versionados de tema del portal en modo lectura: el bind completo wwwroot puede ocultar los recursos publicados. El laboratorio ya tiene ese montaje; no se mezcla su lógica experimental. No modifica volúmenes, SQL, juego Flash ni partidas. La configuración debe validarse con Docker Compose y la respuesta HTTP real de ambos archivos. Los ignores no eliminan archivos previamente versionados; no añadir ni publicar respaldos.
+
+
+### CV-042 — pistas de esquí (2026-12-12)
+
+Auditoría del ZIP original: deco_ski_slope y mun_ski_slope tienen 7 referencias AnimatedBitmap ausentes por orientación cada uno (28 referencias, 4 rutas únicas). bus_advancedskihill tiene 6 por orientación (12 rutas). Las bases originales exactas de los tres objetos sobreviven en SW y SE. Omitir solo esas rutas explícitas si siguen ausentes después de la recuperación ordinaria de atlas y si la base exacta está presente. No modificar XML fuente, economía, jugabilidad ni SWF. Ocho pruebas nuevas, esperado 998 total. Candidato no integrado, render real pendiente. CV-041 aprobado por CI e integrado; validación Compose real pendiente.

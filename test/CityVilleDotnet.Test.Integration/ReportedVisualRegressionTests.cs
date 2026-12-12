@@ -409,4 +409,58 @@ public sealed class ReportedVisualRegressionTests : IDisposable
         doc = Build($"<items><item name='other_theater'>{SpecialGroup("SW", path, layer)}</item></items>");
         Assert.Single(doc.Descendants("asset"));
     }
+
+    [Theory]
+    [InlineData("deco_ski_slope", "SW")]
+    [InlineData("deco_ski_slope", "SE")]
+    [InlineData("mun_ski_slope", "SW")]
+    [InlineData("mun_ski_slope", "SE")]
+    [InlineData("bus_advancedskihill", "SW")]
+    [InlineData("bus_advancedskihill", "SE")]
+    public void SkiOverlays_RemoveOnlyAuditedMissingLayersWithExactBase(string id, string angle)
+    {
+        const string slope = "assets/municipals/mun_ski_slope/";
+        const string advanced = "assets/businesses/bus_advancedskihill/";
+        const string effects = "assets/decorations/deco_advancedskihill/";
+        var isAdvanced = id == "bus_advancedskihill";
+        var basePath = (isAdvanced ? advanced + "bus_advancedskihill_" : slope + "mun_ski_slope_") + angle + ".png";
+        var missing = isAdvanced ? effects + $"deco_advancedskihill_animA_01_{angle}_27_112x86.png" : slope + $"{angle}_mun_ski_slope_animB_12_8x6.png";
+        var unknown = slope + "unknown.png";
+        var layer = SpecialOverlay(missing);
+        Png(basePath, 200, 180);
+        var doc = Build($"<items><item name='{id}'><cost>100</cost>{SpecialGroup(angle, basePath, layer + layer + SpecialOverlay(unknown))}</item></items>");
+        var item = doc.Descendants("item").Single();
+        Assert.Equal(unknown, (string?)item.Descendants("asset").Single().Attribute("url"));
+        Assert.Equal(basePath, (string?)item.Element("image")!.Element("image")!.Attribute("url"));
+        Assert.Equal("100", item.Element("cost")!.Value);
+        Assert.Equal("-1", (string?)item.Element("image")!.Element("image")!.Attribute("offsetX"));
+    }
+
+    [Fact]
+    public void SkiOverlays_PreserveExistingAndRecoveredAtlas()
+    {
+        const string folder = "assets/municipals/mun_ski_slope/";
+        const string basePath = folder + "mun_ski_slope_SW.png";
+        const string original = folder + "SW_mun_ski_slope_animA_48_80x94.png";
+        const string recovered = folder + "SE_mun_ski_slope_animB_12_8x6.png";
+        Png(basePath, 194, 180);
+        Png(original, 80, 94);
+        Png(recovered, 32, 18);
+        var layer = $"<image className='AnimatedBitmap' numFrames='12' frameWidth='8' frameHeight='6'><asset url='{folder}SW_mun_ski_slope_animB_12_8x6.png'/></image>";
+        var doc = Build($"<items><item name='mun_ski_slope'>{SpecialGroup("SW", basePath, SpecialOverlay(original) + layer)}</item></items>");
+        Assert.Equal(new[] { original, recovered }, doc.Descendants("asset").Select(a => (string?)a.Attribute("url")).ToArray());
+    }
+
+    [Fact]
+    public void SkiOverlays_NoBaseOrOtherIdKeepsMissingLayers()
+    {
+        const string folder = "assets/municipals/mun_ski_slope/";
+        var basePath = folder + "mun_ski_slope_SW.png";
+        var layer = SpecialOverlay(folder + "SW_mun_ski_slope_animB_12_8x6.png");
+        var doc = Build($"<items><item name='mun_ski_slope'>{SpecialGroup("SW", basePath, layer)}</item></items>");
+        Assert.Single(doc.Descendants("asset"));
+        Png(basePath, 194, 180);
+        doc = Build($"<items><item name='other_slope'>{SpecialGroup("SW", basePath, layer)}</item></items>");
+        Assert.Single(doc.Descendants("asset"));
+    }
 }
