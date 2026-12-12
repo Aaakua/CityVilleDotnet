@@ -1,5 +1,5 @@
 import {localPng,atlasGrid,frameRect,previewFit,pngDimensions,staticMapSprite,staticMapRect,originalPngResponse,atlasPlaybackFrame,overlapsViewport,pointBounds,selectSpriteDemand,animatedMapSprite,mapSpriteFrame} from './sprite-preview.mjs';
-import {project,depthOrder,zoomAt,hitDiamond,validateSnapshot,TILE_WIDTH,TILE_HEIGHT,footprintCorners,hitFootprint,fitCity,cityBounds,focusBounds,resizeView,dragResult,pickObject} from './iso-core.mjs';
+import {project,depthOrder,zoomAt,hitDiamond,validateSnapshot,TILE_WIDTH,TILE_HEIGHT,footprintCorners,hitFootprint,fitCity,cityBounds,focusBounds,resizeView,dragResult,pickObject,indexVisualItems,restoreSelection} from './iso-core.mjs';
 const canvas=document.querySelector('#city'), ctx=canvas.getContext('2d');
 const status=document.querySelector('#status'), selection=document.querySelector('#selection');
 let visualItems=new Map(), previewSequence=0, atlasPlayer=null;
@@ -128,13 +128,15 @@ async function load(){
         if(!r.ok||!r.headers.get('content-type')?.includes('application/json'))throw new Error('Sesión o datos no disponibles');
         const next=validateSnapshot(await r.json());if(id!==requestId)return;
         const firstLoad=city===null;
-        city=next;objects=depthOrder(city.objects);selected=null;geometry.clear();for(const o of objects)geometry.set(o.id,footprintCorners(o));
-        visualItems=new Map((Array.isArray(city.visualItems)?city.visualItems:[]).map(item=>[item.name,item]));
+        const nextObjects=depthOrder(next.objects), nextVisuals=indexVisualItems(next.visualItems);
+        const retained=restoreSelection(nextObjects,selected);
+        city=next;objects=nextObjects;selected=retained?.id??null;geometry.clear();for(const o of objects)geometry.set(o.id,footprintCorners(o));
+        visualItems=nextVisuals;
         rebuildSpritePlans();
-        inspectVisuals(null);
+        inspectVisuals(retained);
         document.querySelector('#city-name').textContent=city.cityName||'Mi ciudad';
         document.querySelector('#resources').textContent='Nivel '+city.level+'  ·  Monedas '+money(city.gold)+'  ·  CV Cash '+money(city.cash)+'  ·  Energía '+money(city.energy)+'  ·  Productos '+money(city.goods)+'  ·  Población '+money(city.population)+' / '+money(city.populationCap);
-        selection.textContent='Selecciona un objeto para consultar su estado.';
+        selection.textContent=retained?retained.itemName+' · '+retained.state+' · ('+retained.x+', '+retained.y+', '+retained.z+') · Dirección '+retained.direction:'Selecciona un objeto para consultar su estado.';
         status.textContent=objects.length+' objetos guardados · Solo lectura';
         if(firstLoad)center();else scheduleDraw();
     } catch(e){if(id===requestId)status.textContent='Error: '+(e.name==='AbortError'?'Tiempo de espera agotado al cargar la ciudad':e.message);}
