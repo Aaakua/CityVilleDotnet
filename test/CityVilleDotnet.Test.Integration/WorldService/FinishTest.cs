@@ -310,7 +310,7 @@ public class FinishTest(DatabaseFixture fixture) : IntegrationTest(fixture)
         Assert.Equal(0,Convert.ToInt32(response["errorType"]));
         Context.ChangeTracker.Clear();
         var player=await Context.Set<Player>().Include(x=>x.Flags).FirstAsync(x=>x.Id==user.Id,TestContext.Current.CancellationToken);
-        Assert.Equal(1,Assert.Single(player.Flags.Where(f=>f.Name=="show_energy_modifier")).Value);
+        Assert.Equal(1,Assert.Single(player.Flags,f=>f.Name=="show_energy_modifier").Value);
     }
 
     [Fact]
