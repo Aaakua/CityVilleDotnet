@@ -137,4 +137,23 @@ public class BuildTest(DatabaseFixture fixture) : IntegrationTest(fixture)
         (await act.Should().ThrowAsync<DomainException>()).Which.Reason.Should().Be(GameErrorType.ForceReload);
         site.Stage.Should().Be(0);
     }
+
+    [Theory]
+    [InlineData("bus_bakery",3)]
+    [InlineData("missing_final_building",2)]
+    public async Task Build_InvalidConstructionMetadataPreservesEnergy(string target,int required)
+    {
+        var site=Faker.WorldObject(itemName:target,className:BuildingClassType.Business,x:10,y:10);
+        site.SetAsConstructionSite("construction_3x3_2stage",required);
+        var player=Faker.Player(world:Faker.World(objects:[site]));
+        await Context.AddAsync(player,TestContext.Current.CancellationToken);
+        await Context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var energy=player.Energy;
+        var gold=player.Gold;
+        var result=await new Build(Context).HandlePacket(CreateBuildRequest(10,10),player.Id,TestContext.Current.CancellationToken);
+        Assert.Equal((int)GameErrorType.InvalidData,Convert.ToInt32(result["errorType"]));
+        Assert.Equal(energy,player.Energy);
+        Assert.Equal(gold,player.Gold);
+        Assert.Equal(0,site.Stage);
+    }
 }
