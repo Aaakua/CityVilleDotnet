@@ -294,4 +294,33 @@ public class FinishTest(DatabaseFixture fixture) : IntegrationTest(fixture)
             .SelectMany(x => x.GlobalTableOverrides)
             .ToListAsync(TestContext.Current.CancellationToken);
     }
+
+    [Fact]
+    public async Task Finish_PowerStationActivatesEnergyModifierFlagOnce()
+    {
+        var site=Faker.WorldObject(itemName:"test_power_station",className:BuildingClassType.PowerStation,x:10,y:20);
+        site.SetAsConstructionSite("construction_3x3_2stage",2);
+        site.AddConstructionStage();site.AddConstructionStage();
+        var user=Faker.Player(world:Faker.World(objects:[site]));
+        user.SetFlag("show_energy_modifier",0);
+        await Context.AddAsync(user,TestContext.Current.CancellationToken);
+        await Context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        Context.ChangeTracker.Clear();
+        var response=await new Finish(Context).HandlePacket(CreateFinishRequest(10,20),user.Id,TestContext.Current.CancellationToken);
+        Assert.Equal(0,Convert.ToInt32(response["errorType"]));
+        Context.ChangeTracker.Clear();
+        var player=await Context.Set<Player>().Include(x=>x.Flags).FirstAsync(x=>x.Id==user.Id,TestContext.Current.CancellationToken);
+        Assert.Equal(1,Assert.Single(player.Flags.Where(f=>f.Name=="show_energy_modifier")).Value);
+    }
+
+    [Fact]
+    public void EnergyModifiersExcludeStoredAndDeletedObjects()
+    {
+        var active=new WorldObject("test_power_station",BuildingClassType.PowerStation,null,false,-1,WorldObjectState.Static,0,null,null,1,1,0,1);
+        var stored=new WorldObject("test_power_station",BuildingClassType.PowerStation,null,false,-1,WorldObjectState.Static,0,null,null,3,3,0,2);
+        var deleted=new WorldObject("test_power_station",BuildingClassType.PowerStation,null,true,-1,WorldObjectState.Static,0,null,null,5,5,0,3);
+        active.Supply(0,[5],0);stored.Supply(0,[8],0);deleted.Supply(0,[10],0);stored.StoreIn(1,0);
+        var user=Faker.Player(world:Faker.World(objects:[active,stored,deleted]));
+        Assert.Equal(5,user.GetEnergyModifierTotal());
+    }
 }
