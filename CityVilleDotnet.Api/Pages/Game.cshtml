@@ -52,6 +52,8 @@
 	{
 		<script type="module">
 			const moduleUrl = @Json.Serialize(Model.Swf2EsModule);
+            try {
+            if (!@Json.Serialize(Model.HasLocalSwf2Es)) throw new Error('Local SWF2ES module missing');
             const { configure, replaceFlash } = await import(moduleUrl);
             // The archived SWFs may name retired Facebook/Zynga/CDN URLs.
             // The host never sends gameplay requests, cookies or payloads to those origins.
@@ -113,6 +115,11 @@
                     capPlayerRate(movie.player, fpsLimit);
                 }
             }
+            } catch (error) {
+                console.error("CityVille local emulator initialization failed", error);
+                const notice = document.getElementById("cvLocalEngineError");
+                if (notice) notice.hidden = false;
+            }
 		</script>
 	}
 	else
@@ -165,6 +172,9 @@
     <div id="cvSocialBody" style="max-height:50vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere" aria-live="polite"></div>
     <div id="cvSocialActions" class="d-flex flex-wrap mt-3"></div>
 </dialog>
+<div id="cvLocalEngineError" class="alert alert-warning" role="alert" hidden>
+    No se pudo iniciar SWF2ES local. Comprueba los archivos o prueba el <a href="?player=ruffle">motor local Ruffle</a> si está instalado.
+</div>
 <div id="cvGame" class="mx-auto">
 	<div id="flashOuterContainer">
 		<div id="flashContent">
@@ -178,11 +188,11 @@
 </div>
 
 @section Navbar {
-    <button type="button" class="btn btn-sm btn-outline-primary mr-2" onclick="cvOpenWall()">@CityVilleDotnet.Api.Resources.SocialBridgeText.For(Model.GameLocale)[0]</button>
-    <button type="button" class="btn btn-sm btn-outline-primary mr-2" onclick="cvOpenInbox()">@CityVilleDotnet.Api.Resources.SocialBridgeText.For(Model.GameLocale)[13]</button>
-	<div class="d-flex align-items-center mr-lg-3 my-2" title="@Localizer["GameLanguage"]">
-		<label class="mb-0 mr-2 text-secondary" for="gameLocale"><i class="bi bi-globe2"></i></label>
-		<select id="gameLocale" class="custom-select custom-select-sm w-auto" aria-label="@Localizer["GameLanguage"]"
+    <button type="button" class="btn btn-sm btn-outline-primary me-2" onclick="cvOpenWall()">@CityVilleDotnet.Api.Resources.SocialBridgeText.For(Model.GameLocale)[0]</button>
+    <button type="button" class="btn btn-sm btn-outline-primary me-2" onclick="cvOpenInbox()">@CityVilleDotnet.Api.Resources.SocialBridgeText.For(Model.GameLocale)[13]</button>
+	<div class="d-flex align-items-center me-lg-3 my-2" title="@Localizer["GameLanguage"]">
+		<label class="mb-0 me-2 text-secondary" for="gameLocale"><i class="bi bi-globe2"></i></label>
+		<select id="gameLocale" class="form-select form-select-sm w-auto" aria-label="@Localizer["GameLanguage"]"
 		        onchange="document.cookie = 'gameLocale=' + this.value + '; path=/; max-age=31536000; SameSite=Lax'; window.location.reload();">
 			@foreach (var gameLocale in LocaleUtils.GameLocales)
 			{
@@ -286,7 +296,7 @@
         cvSocialCancel = onCancel || (() => cvSocialDialog.close());
         for (const [label, action] of actions) {
             const btn = document.createElement("button");
-            btn.type = "button"; btn.className = "btn btn-primary mr-2 mb-1";
+            btn.type = "button"; btn.className = "btn btn-primary me-2 mb-1";
             btn.textContent = label; btn.onclick = action; cvSocialActions.append(btn);
         }
         if (!cvSocialDialog.open) cvSocialDialog.showModal();
