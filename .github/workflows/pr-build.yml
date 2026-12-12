@@ -38,6 +38,7 @@ on:
       - validation-2012-lab-batch-06
       - validation-2012-lab-batch-07
       - validation-2012-lab-batch-08
+      - validation-2012-lab-batch-09
   pull_request:
     branches:
       - main
