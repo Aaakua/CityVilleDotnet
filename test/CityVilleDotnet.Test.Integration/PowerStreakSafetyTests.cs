@@ -57,4 +57,28 @@ public sealed class PowerStreakSafetyTests
         station.Supply(0,[5],0);
         Assert.Equal(int.MaxValue,station.EnergyModifier);
     }
+
+    [Fact]
+    public void PowerQuestSnapshotIgnoresStoredAndDeletedStations()
+    {
+        var active=Station();
+        var stored=new WorldObject("test_power_station",BuildingClassType.PowerStation,null,false,-1,WorldObjectState.Static,0,null,null,3,3,0,2);
+        var deleted=new WorldObject("test_power_station",BuildingClassType.PowerStation,null,true,-1,WorldObjectState.Static,0,null,null,5,5,0,3);
+        active.Supply(0,[5],0);
+        stored.Supply(0,[10],0);stored.Supply(0,[10],0);stored.StoreIn(1,0);
+        deleted.Supply(0,[15],0);deleted.Supply(0,[15],0);deleted.Supply(0,[15],0);
+        var world=new World("test",36,36,30,0,30,100,30,[],[active,stored,deleted]);
+        Assert.Equal(1,world.CountStreakByItemNames(["test_power_station"]));
+        Assert.Equal(5,world.GetStreakEffectByItemNames(["test_power_station"]));
+    }
+
+    [Fact]
+    public void StoredStationAloneDoesNotSatisfyPowerQuest()
+    {
+        var stored=Station();
+        stored.Supply(0,[10],0);stored.StoreIn(2,0);
+        var world=new World("test",36,36,30,0,30,100,30,[],[stored]);
+        Assert.Equal(0,world.CountStreakByItemNames(["test_power_station"]));
+        Assert.Equal(0,world.GetStreakEffectByItemNames(["test_power_station"]));
+    }
 }
