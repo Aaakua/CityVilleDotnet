@@ -84,3 +84,8 @@ I removed the SWF2ES CDN fallback, including the former engine=cdn override. The
 ### validation-2012-classic-batch-09 — candidate
 
 I restored an explicit per-request CDN contingency for SWF2ES 0.1.51 and Ruffle 0.7.1 while retaining local execution as the default, visible startup failure, four selectable modes and visible external-code notice. No automatic CDN fallback or changes to saved data. Pinned versions are documented upstream, not verified on the actual CityVille client; remote executable code has the page's privileges and requires trust, and Ruffle archived network requests remain to be audited. I used AI assistance.
+
+
+### validation-2012-classic-batch-10 — candidate
+
+I consolidated the earlier RAD safeguard into the cumulative Classic candidate: exact/case-recovered originals retain priority, missing interactive modules return a labeled 404 with no-store instead of an unrelated default SWF. Three regression cases include the documented WonderCrafting path, a synthetic weather path and original priority. This does not reconstruct either dialog or verify real client error handling. Local engines remain default; pinned CDN contingency remains available. I used AI assistance.
