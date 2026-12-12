@@ -69,4 +69,20 @@ public sealed class NativeCitySnapshotTests
         Assert.Null(item.TargetBuildingName);
         Assert.Equal(WorldObjectState.OpenHarvestable,plot.State);
     }
+
+    [Fact]
+    public void SnapshotPreservesConstructionCountersWithoutAdvancingTheSite()
+    {
+        var player=new Player();
+        var site=new WorldObject("example_power_station",BuildingClassType.Municipal,null,false,-1,WorldObjectState.Static,0,null,null,4,8,0,9);
+        site.SetAsConstructionSite("example_construction",5);
+        site.AddConstructionStage();
+        var world=new World("test",36,36,30,0,30,100,30,[],[site]);
+        var obj=Assert.Single(NativeCitySnapshot.From(player,world).Objects);
+        Assert.Equal("example_power_station",obj.TargetBuildingName);
+        Assert.Equal(1,obj.FinishedBuilds);
+        Assert.Equal(5,obj.RequiredStages);
+        Assert.Equal(1,site.Stage);
+        Assert.Equal(1,site.Builds);
+    }
 }
