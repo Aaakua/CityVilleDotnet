@@ -1,5 +1,5 @@
 import {localPng,atlasGrid,frameRect,previewFit,pngDimensions,staticMapSprite,staticMapRect,originalPngResponse,atlasPlaybackFrame,overlapsViewport,pointBounds,selectSpriteDemand,animatedMapSprite,mapSpriteFrame} from './sprite-preview.mjs';
-import {project,depthOrder,zoomAt,hitDiamond,validateSnapshot,TILE_WIDTH,TILE_HEIGHT,footprintCorners,hitFootprint,fitCity,cityBounds,focusBounds,resizeView,dragResult,pickObject,indexVisualItems,restoreSelection,constructionProgress,infrastructureStatus} from './iso-core.mjs';
+import {project,depthOrder,zoomAt,hitDiamond,validateSnapshot,TILE_WIDTH,TILE_HEIGHT,footprintCorners,hitFootprint,fitCity,cityBounds,focusBounds,resizeView,dragResult,pickObject,indexVisualItems,restoreSelection,constructionProgress,infrastructureStatus,findCityObjects,focusObject} from './iso-core.mjs';
 const canvas=document.querySelector('#city'), ctx=canvas.getContext('2d');
 const status=document.querySelector('#status'), selection=document.querySelector('#selection');
 let visualItems=new Map(), previewSequence=0, atlasPlayer=null;
@@ -120,6 +120,25 @@ function resize(){const r=canvas.getBoundingClientRect(),oldWidth=width,oldHeigh
     width=r.width;height=r.height;dpr=nextDpr;canvas.width=Math.max(1,Math.round(width*dpr));canvas.height=Math.max(1,Math.round(height*dpr));
     if(city){if(oldWidth<=0||oldHeight<=0)center();else view=resizeView(view,oldWidth,oldHeight,width,height);}scheduleDraw();}
 new ResizeObserver(resize).observe(canvas);
+function refreshObjectNavigator(){
+    const query=document.querySelector('#object-query'),category=document.querySelector('#object-category');
+    const results=document.querySelector('#object-results'),focus=document.querySelector('#object-focus');
+    const previous=results.value;
+    const found=findCityObjects(objects,query.value,category.value);
+    results.replaceChildren();
+    for(const o of found.items){
+        const option=document.createElement('option');option.value=String(o.id);
+        option.textContent='#'+o.id+' · '+(o.targetBuildingName??o.itemName)+' · '+o.state;results.append(option);
+    }
+    if(found.items.some(o=>String(o.id)===previous))results.value=previous;
+    results.disabled=focus.disabled=found.items.length===0;
+    document.querySelector('#object-search-status').textContent=found.total+' coincidencias'+(found.total>found.items.length?' · Mostrando las primeras '+found.items.length+'; filtra para ver otras':'');
+}
+function chooseObject(obj){
+    selected=obj?.id??null;
+    selection.textContent=obj?obj.itemName+' · '+obj.state+' · ('+obj.x+', '+obj.y+', '+obj.z+') · Dirección '+obj.direction:'Sin objeto seleccionado';
+    inspectVisuals(obj);
+}
 async function load(){
     const id=++requestId;snapshotController?.abort();const controller=new AbortController();snapshotController=controller;
     const timeout=setTimeout(()=>controller.abort(),30000);status.textContent='Cargando ciudad…';
@@ -135,7 +154,7 @@ async function load(){
         city=next;objects=nextObjects;selected=retained?.id??null;geometry.clear();for(const o of objects)geometry.set(o.id,footprintCorners(o));
         visualItems=nextVisuals;
         rebuildSpritePlans();
-        inspectVisuals(retained);
+        inspectVisuals(retained);refreshObjectNavigator();
         document.querySelector('#city-name').textContent=city.cityName||'Mi ciudad';
         document.querySelector('#resources').textContent='Nivel '+city.level+'  ·  Monedas '+money(city.gold)+'  ·  CV Cash '+money(city.cash)+'  ·  Energía '+money(city.energy)+'  ·  Productos '+money(city.goods)+'  ·  Población '+money(city.population)+' / '+money(city.populationCap);
         selection.textContent=retained?retained.itemName+' · '+retained.state+' · ('+retained.x+', '+retained.y+', '+retained.z+') · Dirección '+retained.direction:'Selecciona un objeto para consultar su estado.';
@@ -291,9 +310,7 @@ canvas.addEventListener('pointerup',e=>{
     if(result.moved)view=result.view;
     else{
         const obj=pickObject(objects,view,p.x,p.y);
-        selected=obj?.id??null;
-        selection.textContent=obj?obj.itemName+' · '+obj.state+' · ('+obj.x+', '+obj.y+', '+obj.z+') · Dirección '+obj.direction:'Sin objeto seleccionado';
-        inspectVisuals(obj);
+        chooseObject(obj);
     }
     scheduleDraw();
 });
@@ -307,6 +324,13 @@ document.querySelector('#minus').onclick=()=>{view=zoomAt(view,1/1.2,width/2,hei
 document.querySelector('#reset').onclick=()=>center();
 document.querySelector('#fit-world').onclick=()=>center(true);
 document.querySelector('#reload').onclick=load;
+document.querySelector('#object-query').oninput=refreshObjectNavigator;
+document.querySelector('#object-category').onchange=refreshObjectNavigator;
+document.querySelector('#object-focus').onclick=()=>{
+    const id=Number(document.querySelector('#object-results').value),obj=restoreSelection(objects,id);
+    if(!obj)return;
+    chooseObject(obj);view=focusObject(obj,width,height);scheduleDraw();canvas.focus();
+};
 document.querySelector('#static-sprites').onchange=e=>{
     spriteEnabled=e.target.checked;resetSprites();syncAnimationClock();scheduleDraw();
 };
