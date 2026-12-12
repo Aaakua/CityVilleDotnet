@@ -55,6 +55,8 @@ public class FallbackAssetMiddleware(
                     return;
                 }
 
+                if (await TryRecoverWhaleAtlasSpellingAsync(context, requestPath)) return;
+
                 if (await TryRecoverOriginalMapIconAsync(context, requestPath)) return;
 
                 var fallbackFile = GetConfiguredFallback(requestPath, logPath);
@@ -240,6 +242,45 @@ public class FallbackAssetMiddleware(
         logger.LogError("Configured fallback for {RequestPath} doesn't exist: {FallbackFile}", logPath, fallbackFile);
 
         return null;
+    }
+
+    // Only the exact XML spelling discrepancy. Never mirror another orientation
+    // or borrow an atlas from another stage. Grid checks are not proof of provenance.
+    private async Task<bool> TryRecoverWhaleAtlasSpellingAsync(HttpContext context, string requestPath)
+    {
+        const string prefix = "/assets/decorations/deco_whale_rescue_mama/";
+        const string requested = prefix + "deco_whale_rescue_mama_sad_anim_SE__24_130x94.png";
+        const string alternate = prefix + "deco_whale_rescue_mama_sad_anim_SE_24_130x94.png";
+        if (!string.Equals(requestPath, requested, StringComparison.OrdinalIgnoreCase) ||
+            FindCaseInsensitiveAsset(env.WebRootPath, alternate) is not { } file) return false;
+        byte[] bytes;
+        try
+        {
+            if (new FileInfo(file).Length is < 33 or > 4_194_304) return false;
+            bytes = await File.ReadAllBytesAsync(file, context.RequestAborted);
+            if (bytes.Length is < 33 or > 4_194_304 ||
+                !bytes.AsSpan(0,8).SequenceEqual(new byte[] { 137,80,78,71,13,10,26,10 }) ||
+                BinaryPrimitives.ReadUInt32BigEndian(bytes.AsSpan(8,4)) != 13 ||
+                !bytes.AsSpan(12,4).SequenceEqual("IHDR"u8)) return false;
+            var width = BinaryPrimitives.ReadInt32BigEndian(bytes.AsSpan(16,4));
+            var height = BinaryPrimitives.ReadInt32BigEndian(bytes.AsSpan(20,4));
+            if (width <= 0 || height <= 0 || width > 8192 || height > 8192 ||
+                (long)width * height > 8_000_000 || width % 130 != 0 || height % 94 != 0 ||
+                (long)(width / 130) * (height / 94) < 24) return false;
+            using var image = SKBitmap.Decode(bytes);
+            if (image is null || image.Width != width || image.Height != height) return false;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException)
+        {
+            logger.LogWarning(ex, "Unable to inspect optional whale atlas spelling candidate {Path}", requestPath);
+            return false;
+        }
+        SetFallbackHeaders(context, "image/png");
+        context.Response.Headers["X-CityVille-Asset"] = "same-atlas-spelling-candidate";
+        context.Response.ContentLength = bytes.Length;
+        if (!HttpMethods.IsHead(context.Request.Method))
+            await context.Response.Body.WriteAsync(bytes, context.RequestAborted);
+        return true;
     }
 
     private async Task<bool> TryRecoverOriginalMapIconAsync(HttpContext context, string requestPath)
