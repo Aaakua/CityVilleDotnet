@@ -21,3 +21,8 @@ Public CI references: [iteration 1](https://github.com/Aaakua/CityVilleDotnet/ac
 ### CV-023 — cross-world snapshot identity (candidate, 2026-12-12)
 
 I found that the restoration guard checked only the active world's objects. A malformed historical row could reference an object still attached to a different world. I added read-only existence checks across all worlds and inventory aliases before reattaching the snapshot. I reject ambiguous ownership without moving or consuming anything; no historical data repair or schema change. Two SQL regression cases cover the same player's other world and another player's world. Concurrency and shared aliases still need further tests; no release until actual-client acceptance. Expected 1,035 tests plus Windows diagnostic. AI-assisted analysis and implementation; I keep the result in Lab.
+
+
+### CV-023 — prevent state loss in quantity storage (candidate)
+
+I added targeted loading of the selected object's crew, contents, slots, workers and supply resources before allowing a static quantity stack. The guard also checks known contract, construction target, upgrade, remodel, free-item and streak state. A quantity cannot represent those relationships or flags, so the candidate rejects the operation without destroying the object. Four new SQL regression cases cover stored contents, slots, free-item flag and contract. This is a safety restriction, not support for storing every special building. I still need original-client acceptance, complete state inventory, capacity and concurrency validation before promotion. No database migration or economy change. Expected 1,039 tests plus Windows diagnostics. AI-assisted implementation.

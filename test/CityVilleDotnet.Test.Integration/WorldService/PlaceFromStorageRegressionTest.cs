@@ -400,4 +400,48 @@ public sealed class PlaceFromStorageRegressionTest(DatabaseFixture fixture) : In
         var original = await Context.Set<World>().Include(w => w.Objects).SingleAsync(w => w.Id == worldId, ct);
         original.Objects.Should().ContainSingle(o => o.Id == id).Which.X.Should().Be(7);
     }
+
+    [Theory]
+    [InlineData("contents")]
+    [InlineData("slots")]
+    [InlineData("free-item")]
+    [InlineData("contract")]
+    public async Task StaticDecorationWithDependentOrScalarState_IsNotReducedToQuantity(string state)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var original = Faker.WorldObject(itemName: "deco_tree", className: BuildingClassType.Decoration, x: 3, y: 4);
+        switch (state)
+        {
+            case "contents": original.AddToStorage("deco_tree", 2); break;
+            case "slots": original.FillSlot(0, "deco_tree", 1); break;
+            case "free-item": original.MarkFreeItemGiven(); break;
+            case "contract": original.ContractName = "test_contract"; break;
+        }
+        var user = Faker.Player(world: Faker.World(objects: [original]));
+        await Context.AddAsync(user, ct);
+        await Context.SaveChangesAsync(ct);
+        var id = original.Id;
+        Context.ChangeTracker.Clear();
+        var request = new SendToStorageRequest
+        {
+            Building = new BuildingSendToStorageRequest { Position = new PerformActionPositionRequest { X = 3, Y = 4, Z = 0 } },
+            Storage = [new StorageDetails { Key = Key }]
+        };
+        (await new SendToStorage(Context).HandlePacket(request, user.Id, ct))["errorType"]
+            .Should().Be((int)GameErrorType.InvalidState);
+        Context.ChangeTracker.Clear();
+        var saved = await Context.Set<Player>().Include(p => p.InventoryItems)
+            .Include(p => p.Worlds).ThenInclude(w => w.Objects).SingleAsync(p => p.Id == user.Id, ct);
+        var obj = saved.Worlds.SelectMany(w => w.Objects).Should().ContainSingle(o => o.Id == id).Which;
+        saved.InventoryItems.Should().NotContain(i => i.StorageType == Key);
+        await Context.Entry(obj).Collection(o => o.StorageItems).LoadAsync(ct);
+        await Context.Entry(obj).Collection(o => o.Slots).LoadAsync(ct);
+        switch (state)
+        {
+            case "contents": obj.StorageItems.Should().ContainSingle().Which.Amount.Should().Be(2); break;
+            case "slots": obj.Slots.Should().ContainSingle().Which.ItemName.Should().Be("deco_tree"); break;
+            case "free-item": obj.GivenFreeItem.Should().BeTrue(); break;
+            case "contract": obj.ContractName.Should().Be("test_contract"); break;
+        }
+    }
 }

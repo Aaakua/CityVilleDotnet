@@ -42,6 +42,14 @@ public class SendToStorage(CityVilleDbContext context) : AmfService<SendToStorag
             i.StorageType == storageRequest.Key).ToArray();
         if (isStackable)
         {
+            // Load dependents only for the selected object, not for the whole city.
+            // A quantity stack cannot represent these persisted relationships.
+            var entry = context.Entry(obj);
+            await entry.Collection(o => o.CrewMembers).LoadAsync(cancellationToken);
+            await entry.Collection(o => o.StorageItems).LoadAsync(cancellationToken);
+            await entry.Collection(o => o.Slots).LoadAsync(cancellationToken);
+            await entry.Collection(o => o.Workers).LoadAsync(cancellationToken);
+            await entry.Collection(o => o.SupplyResources).LoadAsync(cancellationToken);
             // Never destroy an object that this server cannot reconstruct as a static stack.
             if (!InventoryStoragePolicy.CanStoreAsStaticStack(obj))
                 return new CityVilleResponse().Error(GameErrorType.InvalidState);

@@ -32,5 +32,12 @@ internal static class InventoryStoragePolicy
         obj.ParentMacroObjectId is null && !obj.IsMacroObjectCandidate &&
         obj.ItemOwner is null && obj.FranchiseLocation is null &&
         obj.CustomName is null && obj.UpgradeActionCount is null or 0 &&
-        obj.HarvestEndTime is null && obj.MechanicCounters.Count == 0;
+        obj.HarvestEndTime is null && obj.MechanicCounters.Count == 0 &&
+        obj.CrewMembers.Count == 0 && obj.StorageItems.Count == 0 &&
+        obj.Slots.Count == 0 && obj.Workers.Count == 0 && obj.SupplyResources.Count == 0 &&
+        obj.ContractName is null && obj.TargetBuildingName is null && obj.TargetBuildingClass is null &&
+        obj.UpgradeItemName is null && obj.UpgradeActionCount2 is null or 0 &&
+        obj.RemodelItemName is null && obj.RemodelBuilds is null or 0 &&
+        !obj.GivenFreeItem && obj.ActivationTime is null && obj.InactiveTime is null &&
+        obj.StreakLength == 0 && obj.EnergyModifier == 0;
 }
