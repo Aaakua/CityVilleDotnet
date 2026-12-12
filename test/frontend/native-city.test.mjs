@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {project,unproject,depthOrder,zoomAt,hitDiamond,validateSnapshot,footprintCorners,hitFootprint,fitCity,cityBounds,focusBounds,resizeView} from '../../CityVilleDotnet.Api/wwwroot/native/iso-core.mjs';
+import {project,unproject,depthOrder,zoomAt,hitDiamond,validateSnapshot,footprintCorners,hitFootprint,fitCity,cityBounds,focusBounds,resizeView,dragResult,pickObject} from '../../CityVilleDotnet.Api/wwwroot/native/iso-core.mjs';
 test('projection origin and axes',()=>{assert.deepEqual(project(0,0),{x:0,y:0});assert.deepEqual(project(1,0),{x:32,y:16});assert.deepEqual(project(0,1),{x:-32,y:16});});
 test('inverse supports negative coordinates and elevation',()=>{for(const p of [[2,8,0],[-9,4,3],[0,-1,4]]){const q=project(...p);assert.deepEqual(unproject(q.x,q.y,p[2]),{x:p[0],y:p[1]});}});
 test('depth ordering deterministic and nonmutating',()=>{const a=[{id:2,x:3,y:1,z:0},{id:3,x:1,y:1,z:0},{id:1,x:3,y:1,z:0}];assert.deepEqual(depthOrder(a).map(o=>o.id),[3,1,2]);assert.equal(a[0].id,2);});
@@ -52,4 +52,25 @@ test('large point sets avoid spreading arguments into Math.min/max',()=>{
 });
 test('viewport resize retains the world point under the center',()=>{
  const v={x:100,y:200,zoom:.5};assert.deepEqual(resizeView(v,800,400,1000,600),{x:200,y:300,zoom:.5});assert.deepEqual(v,{x:100,y:200,zoom:.5});
+});
+
+test('pointer release uses final displacement even without a move event',()=>{
+ const d={start:{x:10,y:10},view:{x:100,y:200,zoom:1},moved:false};
+ assert.deepEqual(dragResult(d,{x:20,y:30}),{moved:true,view:{x:110,y:220,zoom:1}});
+ assert.deepEqual(dragResult(d,{x:12,y:10}),{moved:false,view:d.view});
+});
+test('drag remains a drag after returning to the starting point',()=>{
+ const d={start:{x:10,y:10},view:{x:100,y:200,zoom:1},moved:true};
+ assert.deepEqual(dragResult(d,{x:10,y:10}),{moved:true,view:d.view});
+});
+test('picking visits topmost object first and does not reorder source',()=>{
+ const objects=[{id:1,x:0,y:0,z:0},{id:2,x:0,y:0,z:0}],view={x:100,y:200,zoom:1};
+ assert.equal(pickObject(objects,view,100,200)?.id,2);
+ assert.equal(pickObject(objects,view,900,900),null);
+ assert.deepEqual(objects.map(x=>x.id),[1,2]);
+});
+test('picking honors full footprint and camera zoom',()=>{
+ const objects=[{id:1,x:2,y:2,z:0,footprintWidth:3,footprintHeight:3}],view={x:100,y:200,zoom:2};
+ const p=project(4,4);
+ assert.equal(pickObject(objects,view,100+2*p.x,200+2*p.y)?.id,1);
 });
