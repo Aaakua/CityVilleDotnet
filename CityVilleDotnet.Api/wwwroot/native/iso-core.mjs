@@ -64,3 +64,20 @@ export function focusBounds(city){
 export function resizeView(view,oldWidth,oldHeight,width,height){
     return {...view,x:view.x+(width-oldWidth)/2,y:view.y+(height-oldHeight)/2};
 }
+
+
+// Pointer-up can arrive without a final pointer-move. Keep the drag threshold
+// sticky once crossed, and use the final coordinates to avoid accidental picks.
+export function dragResult(drag,point,threshold=4){
+    const dx=point.x-drag.start.x,dy=point.y-drag.start.y;
+    const moved=drag.moved||Math.hypot(dx,dy)>threshold;
+    return {moved,view:moved?{...drag.view,x:drag.view.x+dx,y:drag.view.y+dy}:drag.view};
+}
+export function pickObject(objects,view,x,y){
+    for(let i=objects.length-1;i>=0;i--){
+        const object=objects[i],p=project(object.x,object.y,object.z);
+        const hit=hitFootprint(object,view,x,y)??hitDiamond(x,y,view.x+p.x*view.zoom,view.y+p.y*view.zoom,view.zoom);
+        if(hit)return object;
+    }
+    return null;
+}
