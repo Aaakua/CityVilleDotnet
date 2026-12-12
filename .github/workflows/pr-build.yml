@@ -31,6 +31,7 @@ on:
       - validation-2012-html5-sprite-preview
       - validation-2012-html5-footprints
       - validation-2012-html5-batch-01
+      - validation-2012-html5-batch-02
   pull_request:
     branches:
       - main
@@ -59,7 +60,7 @@ jobs:
           dotnet-version: '11.0.x'
 
       - name: Frontend theme tests
-        run: node --test test/frontend/portal-theme.test.mjs test/frontend/native-city.test.mjs test/frontend/sprite-preview.test.mjs
+        run: node --test test/frontend/portal-theme.test.mjs test/frontend/native-city.test.mjs test/frontend/sprite-preview.test.mjs test/frontend/swf-timeline.test.mjs
 
       - name: Restore dependencies
         run: dotnet restore

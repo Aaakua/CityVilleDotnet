@@ -22,7 +22,16 @@
 <div class="viewport"><canvas id="city" tabindex="0" aria-label="Vista isométrica de la ciudad; arrastra para mover y usa los botones para ampliar" data-snapshot-url="@Url.Page("/Native", "Snapshot")"></canvas></div>
 <p id="selection" aria-live="polite">Selecciona un objeto para consultar su estado.</p>
 <section id="visual-inspector" hidden aria-label="Capas gráficas del XML"><h2>Recursos gráficos</h2><p>Metadatos originales o compatibles; aún no representan el render final.</p><div id="visual-groups"></div></section>
+<section aria-label="Inspector de animaciones SWF"><h2>Inspector de líneas de tiempo</h2>
+<p>Abre un JSON del extractor local. No ejecuta Flash ni representa todavía la geometría original.</p>
+<label for="timeline-file">Metadatos JSON</label> <input type="file" id="timeline-file" accept=".json,application/json"/>
+<p id="timeline-status" role="status"></p>
+<label for="timeline-symbol">Símbolo</label> <select id="timeline-symbol" disabled></select>
+<label for="timeline-seek">Fotograma</label> <input type="range" id="timeline-seek" min="0" max="0" value="0" disabled/>
+<button id="timeline-play" type="button" disabled>Reproducir</button>
+<div id="timeline-output"></div></section>
 </main>
 <script type="module" src="@Url.Content("~/native/native-city.mjs")"></script>
+<script type="module" src="@Url.Content("~/native/swf-timeline-ui.mjs")"></script>
 </body>
 </html>
