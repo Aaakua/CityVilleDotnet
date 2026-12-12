@@ -124,7 +124,9 @@ async function load(){
     const id=++requestId;snapshotController?.abort();const controller=new AbortController();snapshotController=controller;
     const timeout=setTimeout(()=>controller.abort(),30000);status.textContent='Cargando ciudad…';
     try {
-        const r=await fetch(canvas.dataset.snapshotUrl,{credentials:'same-origin',cache:'no-store',signal:controller.signal,headers:{Accept:'application/json'}});
+        const url=new URL(canvas.dataset.snapshotUrl,location.href);
+        if(url.origin!==location.origin||!['http:','https:'].includes(url.protocol)||url.username||url.password)throw new Error('Ruta de ciudad no local');
+        const r=await fetch(url,{credentials:'same-origin',cache:'no-store',redirect:'error',signal:controller.signal,headers:{Accept:'application/json'}});
         if(!r.ok||!r.headers.get('content-type')?.includes('application/json'))throw new Error('Sesión o datos no disponibles');
         const next=validateSnapshot(await r.json());if(id!==requestId)return;
         const firstLoad=city===null;
