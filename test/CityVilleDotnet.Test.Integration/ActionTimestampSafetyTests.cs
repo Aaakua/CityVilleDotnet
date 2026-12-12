@@ -7,8 +7,8 @@ public sealed class ActionTimestampSafetyTests
 {
     [Theory]
     [InlineData(null,0)]
-    [InlineData(0,0)]
-    [InlineData(-1,0)]
+    [InlineData(0L,0)]
+    [InlineData(-1L,0)]
     [InlineData(long.MaxValue,0)]
     [InlineData(long.MaxValue/1000+1,0)]
     [InlineData(long.MaxValue/1000,0)]
