@@ -85,7 +85,7 @@ internal sealed class UpgradeBuilding(CityVilleDbContext context) : AmfService<U
 
         var newItemName = gameItem.Upgrade.IsRandom ? player.RollUpgradeItemName(obj) : gameItem.Upgrade.Name;
 
-        if (string.IsNullOrEmpty(newItemName) || newItemName == obj.ItemName || GameSettingsManager.Instance.GetItem(newItemName) is null)
+        if (string.IsNullOrEmpty(newItemName) || (!gameItem.Upgrade.IsRandom && newItemName == obj.ItemName) || GameSettingsManager.Instance.GetItem(newItemName) is null)
             return new CityVilleResponse().Error(GameErrorType.InvalidData);
 
         // By default, upgrade mechanic has a gate linked with a gateName; sometimes not and use pre_upgrade as fallback
