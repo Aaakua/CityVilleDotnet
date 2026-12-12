@@ -95,3 +95,17 @@ export function pointBounds(points){
     for(const p of points){minX=Math.min(minX,p.x);minY=Math.min(minY,p.y);maxX=Math.max(maxX,p.x);maxY=Math.max(maxY,p.y);}
     return {x:minX,y:minY,width:maxX-minX,height:maxY-minY};
 }
+
+
+// Prioritize visible sprite paths by distance to the viewport center. A path
+// shared by multiple buildings occupies only one cache slot.
+export function selectSpriteDemand(candidates,limit){
+    if(!Number.isSafeInteger(limit)||limit<1)return [];
+    const nearest=new Map();
+    for(const candidate of candidates){
+        if(!localPng(candidate.path)||!Number.isFinite(candidate.distance)||candidate.distance<0)continue;
+        const previous=nearest.get(candidate.path);
+        if(previous===undefined||candidate.distance<previous)nearest.set(candidate.path,candidate.distance);
+    }
+    return [...nearest].sort((a,b)=>a[1]-b[1]||(a[0]<b[0]?-1:a[0]>b[0]?1:0)).slice(0,limit).map(x=>x[0]);
+}
