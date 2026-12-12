@@ -37,3 +37,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\start-local-html5.ps
 ```
 
 I use a new test account at http://localhost:5223/Account/Register, then open http://localhost:5223/Native. The legacy /Game page is available in this isolated environment for a reference tutorial and city creation. It is not the native renderer. The setup uses a distinct CityVilleHtml5 DB and .env, named volumes and cookie; never copy a real save yet. Docker and browser smoke tests remain outstanding.
+
+
+## HTML5 phase 1A — visual metadata inspection (candidate)
+
+I added a lazy catalog from the same generated visual XML snapshot used by the legacy client. It preserves raw item inheritance references, footprint fields, group states/directions, layer order, offsets, hot spots and atlas metadata. The authenticated city snapshot includes only entries for its own visible object IDs. Paths are restricted to relative local PNGs; metadata does not prove file availability. The native inspector exposes these details without drawing guessed sprites or modifying saves. This does not resolve inheritance, theme overrides, state/direction transforms or actual sprite rendering yet. Two catalog regressions and expanded stored-object exclusion assertion; pending CI and browser validation. The native client remains read-only.

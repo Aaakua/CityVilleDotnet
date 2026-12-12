@@ -1,6 +1,7 @@
 import {project,depthOrder,zoomAt,hitDiamond,validateSnapshot,TILE_WIDTH,TILE_HEIGHT} from './iso-core.mjs';
 const canvas=document.querySelector('#city'), ctx=canvas.getContext('2d');
 const status=document.querySelector('#status'), selection=document.querySelector('#selection');
+let visualItems=new Map();
 let city=null, view={x:0,y:0,zoom:1}, selected=null, drag=null, objects=[], requestId=0, width=0,height=0;
 const money=n=>new Intl.NumberFormat('es-CO').format(n);
 function center(){
@@ -40,6 +41,8 @@ async function load(){
         if(!r.ok||!r.headers.get('content-type')?.includes('application/json'))throw new Error('Sesión o datos no disponibles');
         const next=validateSnapshot(await r.json());if(id!==requestId)return;
         city=next;objects=depthOrder(city.objects);selected=null;
+        visualItems=new Map((Array.isArray(city.visualItems)?city.visualItems:[]).map(item=>[item.name,item]));
+        inspectVisuals(null);
         document.querySelector('#city-name').textContent=city.cityName||'Mi ciudad';
         document.querySelector('#resources').textContent='Nivel '+city.level+'  ·  Monedas '+money(city.gold)+'  ·  CV Cash '+money(city.cash)+'  ·  Energía '+money(city.energy)+'  ·  Productos '+money(city.goods)+'  ·  Población '+money(city.population)+' / '+money(city.populationCap);
         selection.textContent='Selecciona un objeto para consultar su estado.';
@@ -47,10 +50,31 @@ async function load(){
         center();
     } catch(e){if(id===requestId)status.textContent='Error: '+e.message;}
 }
+function inspectVisuals(object){
+    const panel=document.querySelector('#visual-inspector'), target=document.querySelector('#visual-groups');
+    target.replaceChildren();panel.hidden=!object;if(!object)return;
+    const item=visualItems.get(object.itemName);
+    if(!item){target.textContent='No hay metadatos directos para este objeto.';return;}
+    const summary=document.createElement('p');
+    summary.textContent='Huella XML: '+(item.sizeX??'?')+' × '+(item.sizeY??'?')+(item.extends?' · Hereda de '+item.extends:'');
+    target.append(summary);
+    for(const group of item.groups){
+        const details=document.createElement('details'), title=document.createElement('summary');
+        title.textContent=(group.name??'Sin estado')+' / '+(group.direction??'Sin orientación')+' · '+(group.width??'?')+' × '+(group.height??'?')+' · '+group.layers.length+' capas';
+        details.append(title);
+        const list=document.createElement('ul');
+        for(const layer of group.layers){
+            const li=document.createElement('li');
+            li.textContent=(layer.className??'Estática')+' · Offset '+(layer.offsetX??'?')+', '+(layer.offsetY??'?')+' · Anclaje '+(layer.hotX??'?')+', '+(layer.hotY??'?')+(layer.numFrames?' · '+layer.numFrames+' fotogramas':'')+' · '+(layer.assets.join(', ')||'Sin PNG local');
+            list.append(li);
+        }
+        details.append(list);target.append(details);
+    }
+}
 const pos=e=>{const r=canvas.getBoundingClientRect();return {x:e.clientX-r.left,y:e.clientY-r.top};};
 canvas.addEventListener('pointerdown',e=>{if(drag||e.button!==0)return;const p=pos(e);drag={id:e.pointerId,start:p,view:{...view},moved:false};canvas.setPointerCapture(e.pointerId);});
 canvas.addEventListener('pointermove',e=>{if(!drag||drag.id!==e.pointerId)return;const p=pos(e),dx=p.x-drag.start.x,dy=p.y-drag.start.y;if(Math.hypot(dx,dy)>4)drag.moved=true;if(drag.moved){view={...drag.view,x:drag.view.x+dx,y:drag.view.y+dy};draw();}});
-canvas.addEventListener('pointerup',e=>{if(!drag||drag.id!==e.pointerId)return;const p=pos(e);if(!drag.moved){const obj=[...objects].reverse().find(o=>{const q=point(o.x,o.y,o.z);return hitDiamond(p.x,p.y,q.x,q.y,view.zoom);});selected=obj?.id??null;selection.textContent=obj?obj.itemName+' · '+obj.state+' · ('+obj.x+', '+obj.y+', '+obj.z+') · Dirección '+obj.direction:'Sin objeto seleccionado';}drag=null;draw();});
+canvas.addEventListener('pointerup',e=>{if(!drag||drag.id!==e.pointerId)return;const p=pos(e);if(!drag.moved){const obj=[...objects].reverse().find(o=>{const q=point(o.x,o.y,o.z);return hitDiamond(p.x,p.y,q.x,q.y,view.zoom);});selected=obj?.id??null;selection.textContent=obj?obj.itemName+' · '+obj.state+' · ('+obj.x+', '+obj.y+', '+obj.z+') · Dirección '+obj.direction:'Sin objeto seleccionado';inspectVisuals(obj);}drag=null;draw();});
 canvas.addEventListener('pointercancel',()=>{drag=null;});
 canvas.addEventListener('wheel',e=>{e.preventDefault();const p=pos(e);view=zoomAt(view,e.deltaY<0?1.1:1/1.1,p.x,p.y);draw();},{passive:false});
 canvas.addEventListener('keydown',e=>{const shifts={ArrowLeft:[24,0],ArrowRight:[-24,0],ArrowUp:[0,24],ArrowDown:[0,-24]};if(shifts[e.key]){e.preventDefault();view.x+=shifts[e.key][0];view.y+=shifts[e.key][1];draw();}});

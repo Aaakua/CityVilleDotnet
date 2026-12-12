@@ -21,6 +21,7 @@
 <p id="status" role="status">Cargando…</p>
 <div class="viewport"><canvas id="city" tabindex="0" aria-label="Vista isométrica de la ciudad; arrastra para mover y usa los botones para ampliar" data-snapshot-url="@Url.Page("/Native", "Snapshot")"></canvas></div>
 <p id="selection" aria-live="polite">Selecciona un objeto para consultar su estado.</p>
+<section id="visual-inspector" hidden aria-label="Capas gráficas del XML"><h2>Recursos gráficos</h2><p>Metadatos originales o compatibles; aún no representan el render final.</p><div id="visual-groups"></div></section>
 </main>
 <script type="module" src="@Url.Content("~/native/native-city.mjs")"></script>
 </body>

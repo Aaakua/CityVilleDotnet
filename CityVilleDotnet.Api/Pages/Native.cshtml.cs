@@ -1,3 +1,4 @@
+using CityVilleDotnet.Api.Data;
 using CityVilleDotnet.Domain.Entities;
 using CityVilleDotnet.Domain.Enums;
 using CityVilleDotnet.Persistence;
@@ -11,7 +12,7 @@ using System.Text.Json;
 namespace CityVilleDotnet.Api.Pages;
 
 [Authorize]
-public sealed class NativeModel(UserManager<ApplicationUser> users, CityVilleDbContext db, IConfiguration configuration) : PageModel
+public sealed class NativeModel(UserManager<ApplicationUser> users, CityVilleDbContext db, IConfiguration configuration, CompatibleSettingsSnapshot settings) : PageModel
 {
     public IActionResult OnGet()
     {
@@ -34,7 +35,9 @@ public sealed class NativeModel(UserManager<ApplicationUser> users, CityVilleDbC
             .SingleOrDefaultAsync(p => p.AppUser!.Id == user.Id, ct);
         var world = player?.Worlds.SingleOrDefault(w => w.Type == WorldType.Main);
         if (player is null || world is null) return NotFound();
-        return new JsonResult(NativeCitySnapshot.From(player, world), new JsonSerializerOptions(JsonSerializerDefaults.Web));
+        var snapshot = NativeCitySnapshot.From(player, world);
+        return new JsonResult(snapshot with { VisualItems = settings.NativeVisuals.Value.ForItems(snapshot.Objects.Select(o => o.ItemName)) },
+            new JsonSerializerOptions(JsonSerializerDefaults.Web));
     }
 }
 
@@ -42,6 +45,8 @@ public sealed record NativeCitySnapshot(int Version, string CityName, int Level,
     int Goods, int Population, int PopulationCap, int SizeX, int SizeY,
     NativeRect[] Rects, NativeObject[] Objects)
 {
+    public NativeVisualItem[] VisualItems { get; init; } = [];
+
     public static NativeCitySnapshot From(Player player, World world) => new(1, world.WorldName, player.Level,
         player.Gold, player.Cash, player.Energy, player.Goods, world.Population, world.PopulationCap,
         world.SizeX, world.SizeY,

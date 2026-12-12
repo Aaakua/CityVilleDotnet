@@ -10,10 +10,12 @@ public sealed class CompatibleSettingsSnapshot
     private readonly Lazy<CompatibleSettingsSnapshot?> _introWildernessProbe;
     public CompatibleSettingsSnapshot? IntroWildernessProbe => _introWildernessProbe.Value;
     public string Version { get; }
+    public Lazy<NativeVisualCatalog> NativeVisuals { get; }
 
     public CompatibleSettingsSnapshot(byte[] bytes)
     {
         _bytes = (byte[])bytes.Clone();
+        NativeVisuals = new(() => NativeVisualCatalog.Read(_bytes));
         Version = Convert.ToHexString(SHA256.HashData(_bytes)).ToLowerInvariant();
         _introWildernessProbe = new(() => BuildIntroWildernessProbe(_bytes) is { } probe
             ? new CompatibleSettingsSnapshot(probe) : null);

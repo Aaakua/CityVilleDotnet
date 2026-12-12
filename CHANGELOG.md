@@ -38,3 +38,8 @@ I separate integrated code from lab-only candidates and real-client confirmation
 
 
 [Previous detailed branch record](https://github.com/Aaakua/CityVilleDotnet/blob/b578c78607694663d0c164dd37146d282ab6a603/CHANGELOG.md) (archived historical notes).
+
+
+## HTML5 phase 1A — visual metadata inspection (candidate)
+
+I added a lazy catalog from the same generated visual XML snapshot used by the legacy client. It preserves raw item inheritance references, footprint fields, group states/directions, layer order, offsets, hot spots and atlas metadata. The authenticated city snapshot includes only entries for its own visible object IDs. Paths are restricted to relative local PNGs; metadata does not prove file availability. The native inspector exposes these details without drawing guessed sprites or modifying saves. This does not resolve inheritance, theme overrides, state/direction transforms or actual sprite rendering yet. Two catalog regressions and expanded stored-object exclusion assertion; pending CI and browser validation. The native client remains read-only.
