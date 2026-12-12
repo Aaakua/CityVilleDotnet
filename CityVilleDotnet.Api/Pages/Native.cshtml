@@ -22,6 +22,14 @@
 <p><label><input type="checkbox" id="animated-sprites"/> Animar decoraciones compatibles a 6 FPS (requiere PNG originales)</label> · Orden de cuadros provisional.</p>
 <p id="status" role="status">Cargando…</p>
 <div class="viewport"><canvas id="city" tabindex="0" aria-label="Vista isométrica de la ciudad; arrastra para mover y usa los botones para ampliar" data-snapshot-url="@Url.Page("/Native", "Snapshot")"></canvas></div>
+<section aria-label="Buscar edificios">
+<h2>Localizar un edificio</h2>
+<label for="object-query">Nombre, clase o ID</label> <input id="object-query" type="search" maxlength="120" placeholder="pow_dam, PowerStation…"/>
+<label for="object-category">Tipo</label> <select id="object-category"><option value="all">Todos</option><option value="construction">Obras</option><option value="infrastructure">Infraestructura de energía y rachas</option></select>
+<label for="object-results">Resultados</label> <select id="object-results" disabled></select>
+<button id="object-focus" type="button" disabled>Localizar en el mapa</button>
+<p id="object-search-status" role="status"></p>
+</section>
 <p id="selection" aria-live="polite">Selecciona un objeto para consultar su estado.</p>
 <section id="visual-inspector" hidden aria-label="Capas gráficas del XML"><h2>Recursos gráficos</h2><p>Metadatos originales o compatibles; aún no representan el render final.</p><div id="visual-groups"></div></section>
 <section aria-label="Inspector de animaciones SWF"><h2>Inspector de líneas de tiempo</h2>
