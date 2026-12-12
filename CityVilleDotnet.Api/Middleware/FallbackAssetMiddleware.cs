@@ -79,6 +79,8 @@ public class FallbackAssetMiddleware(
                     return;
                 }
 
+                if (await TryRecoverWhaleAtlasAsync(context, requestPath)) return;
+
                 if (await TryRecoverOriginalMapIconAsync(context, requestPath)) return;
 
                 var fallbackFile = GetConfiguredFallback(requestPath, logPath);
@@ -280,6 +282,68 @@ public class FallbackAssetMiddleware(
         logger.LogError("Configured fallback for {RequestPath} doesn't exist: {FallbackFile}", logPath, fallbackFile);
 
         return null;
+    }
+
+    private async Task<bool> TryRecoverWhaleAtlasAsync(HttpContext context, string requestPath)
+    {
+        var spec = WhaleAtlasFallback.Find(requestPath);
+        if (spec is null) return false;
+        byte[]? result = null;
+        var provenance = "reconstructed-whale-atlas";
+        try
+        {
+            async Task<byte[]?> ReadLocal(string path)
+            {
+                if (FindCaseInsensitiveAsset(env.WebRootPath,path) is not { } file ||
+                    new FileInfo(file).Length is < 33 or > 4_194_304) return null;
+                return await File.ReadAllBytesAsync(file,context.RequestAborted);
+            }
+            // An original with the known extra-underscore spelling wins over reconstruction.
+            if (requestPath.Contains("sad_anim_SE_", StringComparison.OrdinalIgnoreCase))
+            {
+                var alias = requestPath.Contains("SE__", StringComparison.OrdinalIgnoreCase)
+                    ? WhaleAtlasFallback.MamaFolder + "deco_whale_rescue_mama_sad_anim_SE_24_130x94.png"
+                    : WhaleAtlasFallback.MamaFolder + "deco_whale_rescue_mama_sad_anim_SE__24_130x94.png";
+                if (await ReadLocal(alias) is { } bytes && WhaleAtlasFallback.IsCompatible(bytes,spec))
+                {
+                    result=bytes;
+                    provenance="same-atlas-spelling-candidate";
+                }
+            }
+            // Prefer surviving original same-stage orientation to baby-derived art.
+            if (result is null && requestPath.StartsWith(WhaleAtlasFallback.MamaFolder,StringComparison.OrdinalIgnoreCase) &&
+                FindAlternateAngle(env.WebRootPath,requestPath) is { } other &&
+                new FileInfo(other).Length is >= 33 and <= 4_194_304)
+            {
+                var bytes=await File.ReadAllBytesAsync(other,context.RequestAborted);
+                if (WhaleAtlasFallback.IsCompatible(bytes,spec))
+                {
+                    result=bytes;
+                    provenance="alternate-angle";
+                }
+            }
+            if (result is null)
+            {
+                foreach (var east in new[] { spec.East,!spec.East })
+                {
+                    if (await ReadLocal(east?WhaleAtlasFallback.BabySe:WhaleAtlasFallback.BabySw) is not { } bytes) continue;
+                    result=WhaleAtlasFallback.AdaptBaby(bytes,spec,east);
+                    if(result is not null) break;
+                }
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException)
+        {
+            logger.LogWarning(ex,"Unable to reconstruct whale animation {Path}",requestPath);
+            return false;
+        }
+        if(result is null) return false;
+        SetFallbackHeaders(context,"image/png");
+        context.Response.Headers["X-CityVille-Asset"]=provenance;
+        context.Response.ContentLength=result.Length;
+        if(!HttpMethods.IsHead(context.Request.Method))
+            await context.Response.Body.WriteAsync(result,context.RequestAborted);
+        return true;
     }
 
     private async Task<bool> TryRecoverOriginalMapIconAsync(HttpContext context, string requestPath)
