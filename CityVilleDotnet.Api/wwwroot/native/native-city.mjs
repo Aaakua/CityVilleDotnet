@@ -1,4 +1,4 @@
-import {localPng,atlasGrid,frameRect,previewFit,pngDimensions,staticMapSprite,staticMapRect,originalPngResponse,atlasPlaybackFrame} from './sprite-preview.mjs';
+import {localPng,atlasGrid,frameRect,previewFit,pngDimensions,staticMapSprite,staticMapRect,originalPngResponse,atlasPlaybackFrame,overlapsViewport,pointBounds} from './sprite-preview.mjs';
 import {project,depthOrder,zoomAt,hitDiamond,validateSnapshot,TILE_WIDTH,TILE_HEIGHT,footprintCorners,hitFootprint,fitCity,cityBounds,focusBounds,resizeView} from './iso-core.mjs';
 const canvas=document.querySelector('#city'), ctx=canvas.getContext('2d');
 const status=document.querySelector('#status'), selection=document.querySelector('#selection');
@@ -60,13 +60,16 @@ function draw(){
         const p=point(o.x,o.y,o.z);
         const corners=geometry.get(o.id)?.map(q=>({x:view.x+q.x*view.zoom,y:view.y+q.y*view.zoom}));
         const bounds=corners??[p];
-        if(bounds.every(q=>q.x<-64)||bounds.every(q=>q.y<-64)||bounds.every(q=>q.x>width+64)||bounds.every(q=>q.y>height+64))continue;
+        const footprint=pointBounds(bounds);
         const kind=o.className.toLowerCase();
         const fill=kind==='road'||kind==='sidewalk'?'#9ba5a9':kind==='residence'?'#eccb85':kind==='business'?'#75a8d1':kind==='decoration'?'#4c915f':'#b8a0c9';
         const plan=spriteEnabled?spritePlans.get(o.id):null;
         const bitmap=plan?sprites.get(plan.path)?.bitmap:null;
         const rect=bitmap?staticMapRect(bounds,bitmap.width,bitmap.height,view.zoom):null;
-        if(plan&&!sprites.has(plan.path))void loadMapSprite(plan.path);
+        // Load only near the viewport. Once decoded, cull using the whole sprite.
+        if(plan&&!sprites.has(plan.path)&&overlapsViewport(footprint,width,height,Math.max(64,256*view.zoom)))void loadMapSprite(plan.path);
+        if(rect&&!overlapsViewport(rect,width,height)&&!overlapsViewport(footprint,width,height,64))continue;
+        if(!rect&&!overlapsViewport(footprint,width,height,64))continue;
         if(rect){
             ctx.drawImage(bitmap,rect.x,rect.y,rect.width,rect.height);
             if(o.id===selected){if(corners){ctx.beginPath();corners.forEach((q,i)=>i?ctx.lineTo(q.x,q.y):ctx.moveTo(q.x,q.y));ctx.closePath();ctx.strokeStyle='#fff';ctx.stroke();}else diamond(p,'rgba(255,255,255,.15)','#fff');}
