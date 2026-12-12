@@ -1,23 +1,39 @@
-# CityVille 2012 — remaster HTML5 nativo
+# My CityVille 2012 HTML5 remaster roadmap
 
-## Objetivo y límites
+I maintain this restoration as Aaakua. I use AI assistance for selected code analysis, implementation, regression tests, translation and documentation; I review the evidence and decide what to release. AI assistance does not replace the original authors' work or real-client validation.
 
-Eliminar la dependencia de Flash, SWF2ES y Ruffle en el cliente final, no sustituir un emulador por otro. Mantener identidad 2012, Samantha, assets originales, reglas y economía, usuarios, ciudades, inventario y progreso. No copiar assets propietarios al repositorio público. El SWF de 2012 sigue siendo el oráculo de comportamiento durante la transición.
+My final goal is to remove Flash, Ruffle and SWF2ES from the running game client, not just replace one emulator with another. I want the same 2012 game, Samantha, city, mechanics, economy, users, inventory and progress. The original client remains my behavioral reference during the transition.
 
-Tres líneas: 5221 estable; 5222 laboratorio de correcciones delicadas, mecánicas y defectos visuales graves con prueba real antes de promoción; 5223 remaster aislado (rama remaster-2012-html5, CityVilleHtml5, volumen, cookie y puerto propios). No compartir DB ni credenciales entre instancias. No migrar partidas reales aún. CI no sustituye cliente real.
+| Environment | Branch | Role |
+| --- | --- | --- |
+| Classic :5221 | 2012 | Stable Flash-era client |
+| Lab :5222 | validation-2012-storage-static-recovery | Delicate mechanics, severe visual defects, real-client verification |
+| Native :5223 | remaster-2012-html5 | Isolated HTML5 engine development |
 
-## Fase 0 — primer incremento
+I keep separate databases, keys, cookies, project names and local asset directories. I promote only the verified change, not the whole experimental branch.
 
-GET /Native?handler=Snapshot autenticado, solo identidad propia, mundo principal, sin SaveChanges ni mapeadores que cambien estado. Contrato JSON versionado: ciudad, recursos, límites, rectángulos, objetos vivos no almacenados, coordenadas, estado, orientación. Sin datos de terceros. Canvas 2D nativo con proyección isométrica provisional, profundidad, zoom, desplazamiento y selección de marcadores. La vista es esquemática: no representa todavía texturas originales, dimensiones de ocupación, orden de sprites exacto, expansión, colisiones, construcción ni animación. No hay acciones de escritura. Seis pruebas de JS y una de snapshot. El servidor sigue usando los archivos originales para arrancar; el cliente /Native no descarga SWF ni importa emuladores. /Game se conserva solo como referencia y para probar una cuenta en la instancia aislada.
+## Current milestone (2026-12-12)
 
-## Fases siguientes y criterios de aceptación
+Phase 0 is implemented on the [native branch](https://github.com/Aaakua/CityVilleDotnet/tree/remaster-2012-html5): authenticated read-only JSON snapshot, Canvas 2D isometric markers, camera, zoom, object inspection and a separate Docker configuration. [CI](https://github.com/Aaakua/CityVilleDotnet/actions/runs/49002975412) passed 1,019 .NET and 12 Node tests, plus Windows PowerShell diagnostics. This is a schematic viewer, not a playable remaster. Docker/browser startup, accurate projection metrics, actual sprites, write actions and gameplay parity remain unverified. The server still needs the original resource pack at startup. The native page itself uses no Flash emulator.
 
-1. Inventario de contratos: extraer mapa de clases, sprites, offsets, atlas, animaciones, guías y diálogos desde recursos 2012; validar métricas y coordenadas comparando ciudades reales. No reconstruir arte perdido sin etiquetarlo.
-2. Render: terreno, calles y edificios con PNG originales; animaciones atlas, sombras, rotaciones y picking, selección con ocupación real, zoom/pan, rendimiento de ciudades grandes. Capturas comparativas por orientación.
-3. Adaptador de comandos JSON autenticado: reutilizar reglas de dominio y transacciones existentes, antiforgery, idempotencia, concurrencia, validación de servidor. Paridad de construir, mover, rotar, cosechar, vender, almacenamiento, economía y expansión. No confiar en cálculos de cliente.
-4. Tutorial, Samantha, misiones, diálogos, tienda, vecinos, eventos, trenes, distrito y mecánicas especiales. Validar cambios delicados primero en 5222. Pruebas de secuencias y persistencia con cuentas nuevas y antiguas.
-5. Paridad visual/funcional, recuperación de datos, rendimiento, accesibilidad y compatibilidad. Pruebas de migración sobre copia de BD; no cambiar producción hasta aceptación manual. Retirar emuladores y dependencias SWF de ejecución del cliente solo al lograr paridad. Mantener legado como referencia histórica.
+## Delivery stages
 
-## Instalación experimental (solo tras CI aprobado)
+1. Inventory original XML, assets and client contracts: item classes, states, orientation, offsets, atlas metadata, dialogs and tutorial sequences. Compare a real legacy city to the native projection.
+2. Render original terrain, streets, buildings and animations; verify sprite geometry, depth, footprints, hit testing and camera performance. Mark missing or reconstructed art honestly.
+3. Expose authenticated JSON commands using the same server-side rules and transaction boundaries. Test authorization, idempotency, concurrency, costs, rewards, collision exceptions, building, rotation, movement, harvest, storage and expansion. Never trust client-calculated balances.
+4. Recreate the 2012 interface and flows: Samantha, tutorial, quests, shop, collections, inventory, neighbors, trains, Downtown, districts, factories, airport and special events. Use Lab to validate sensitive legacy behavior first.
+5. Prove parity and save compatibility with new accounts and isolated copies of existing cities. Test reconnects, performance, localization, accessibility, backup/restore and rollback.
+6. Retire runtime Flash dependencies only after functional and visual acceptance. Keep the old client available as a historical reference, not a production requirement.
 
-Clonar rama remaster-2012-html5 en D:\CityVille2012-Html5. Ejecutar tools/start-local-html5.ps1 -AssetSource D:\CityVille2012\wwwroot desde esa carpeta. Requiere assets locales y genera .env independiente; no copia usuarios ni DB. Abrir http://localhost:5223/Account/Register, crear cuenta exclusivamente de prueba y abrir /Native. Opcionalmente usar /Game en 5223 para generar una partida de ensayo, luego volver al visor. No se ha ejecutado Docker ni navegador real en esta fase.
+I will not publish an invented completion percentage or call automated tests proof of complete gameplay. No original assets are included in this repository.
+
+## Run the native prototype
+
+```powershell
+Set-Location D:\
+git clone -b remaster-2012-html5 https://github.com/Aaakua/CityVilleDotnet.git CityVille2012-Html5
+Set-Location D:\CityVille2012-Html5
+powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\start-local-html5.ps1 -AssetSource D:\CityVille2012\wwwroot
+```
+
+I use a new test account at http://localhost:5223/Account/Register, then open http://localhost:5223/Native. The legacy /Game page is available in this isolated environment for a reference tutorial and city creation. It is not the native renderer. The setup uses a distinct CityVilleHtml5 DB and .env, named volumes and cookie; never copy a real save yet. Docker and browser smoke tests remain outstanding.
