@@ -2,6 +2,7 @@ using AwesomeAssertions;
 using CityVilleDotnet.Api.Services.WorldService;
 using CityVilleDotnet.Api.Services.WorldService.Common;
 using CityVilleDotnet.Common.Enums;
+using CityVilleDotnet.Common.Settings.GameSettings;
 using CityVilleDotnet.Domain.Entities;
 using CityVilleDotnet.Domain.Enums;
 using CityVilleDotnet.Factory.GlobalTableOverride;
@@ -315,5 +316,47 @@ public class UpgradeBuildingTest(DatabaseFixture fixture) : IntegrationTest(fixt
         Assert.Equal(cash,stored.Cash);
         Assert.Equal(count,stored.GetWorld().Objects.Count(o=>o.ItemName=="deco_whale_rescue_baby"));
         Assert.Equal(succeeds?"deco_whale_rescue_mama_8":"deco_whale_rescue_mama_7",stored.GetWorld().GetBuildingById(mother.WorldFlatId)!.ItemName);
+    }
+
+    private static GameItem MaterialGate(params GateKey[] keys) => new()
+    {
+        Name="synthetic_gate",Type="municipal",Commodity=[],MasteryItems=[],
+        Gates=new GatesContainer{Gates=[new GatesItem{Name="build",Type="inventory",Keys=keys.Cast<GateKey?>().ToList()}]}
+    };
+
+    [Fact]
+    public void MaterialGateMissingLaterKeyPreservesEarlierInventory()
+    {
+        var player=Faker.Player();
+        player.AddItem("material_whalerescue_spyglass",12);
+        var gate=MaterialGate(new GateKey{Name="material_whalerescue_spyglass",Amount=4},
+            new GateKey{Name="material_whalerescue_clippers",Amount=1});
+        Assert.Throws<Exception>(()=>player.ConsumeInventoryGate(gate,"build"));
+        Assert.Equal(12,player.CountInventoryItem("material_whalerescue_spyglass"));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void RepeatedMaterialKeysAreValidatedInOriginalOrder(bool removeAll)
+    {
+        var player=Faker.Player();
+        player.AddItem("material_whalerescue_spyglass",12);
+        var gate=MaterialGate(new GateKey{Name="material_whalerescue_spyglass",Amount=8,RemoveAllOnComplete=removeAll},
+            new GateKey{Name="material_whalerescue_spyglass",Amount=5});
+        Assert.Throws<Exception>(()=>player.ConsumeInventoryGate(gate,"build"));
+        Assert.Equal(12,player.CountInventoryItem("material_whalerescue_spyglass"));
+    }
+
+    [Fact]
+    public void ValidMaterialGateRetainsOriginalConsumption()
+    {
+        var player=Faker.Player();
+        player.AddItem("material_whalerescue_spyglass",12);
+        var gate=MaterialGate(new GateKey{Name="material_whalerescue_spyglass",Amount=4},
+            new GateKey{Name="material_whalerescue_spyglass",Amount=3},
+            new GateKey{Name="material_whalerescue_spyglass",Amount=8,KeepOnComplete=true});
+        player.ConsumeInventoryGate(gate,"build");
+        Assert.Equal(5,player.CountInventoryItem("material_whalerescue_spyglass"));
     }
 }
