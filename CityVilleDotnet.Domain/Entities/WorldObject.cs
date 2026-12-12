@@ -700,6 +700,7 @@ public partial class WorldObject
 
     public bool UpdateVisits(int visits)
     {
+        if (visits < 0 || StoredInId is not null) return false;
         var gameItem = GameSettingsManager.Instance.GetItem(ItemName);
         var isStorageSupply = gameItem?.IsStorageSupply() == true;
         var isThemeParkSupply = gameItem?.IsThemeParkSupply() == true;
@@ -724,7 +725,10 @@ public partial class WorldObject
         if (maxVisits is null)
             throw new Exception("Can't find max visits for business building");
 
-        Visits = (Visits ?? 0) + visits;
+        // A valid batch can still overflow when combined with persisted visits.
+        var total = (long)(Visits ?? 0) + visits;
+        if (total < 0 || total > int.MaxValue) return false;
+        Visits = (int)total;
 
         if (Visits >= maxVisits)
         {
