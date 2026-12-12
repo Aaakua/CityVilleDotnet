@@ -221,31 +221,32 @@ public partial class WorldObject
         if (!InactiveTime.HasValue || inactiveDuration <= 0)
             return;
         
-        var remaining = inactiveDuration - (now - InactiveTime.Value);
-
-        while (remaining < 0)
+        var elapsed = now - InactiveTime.Value;
+        if (elapsed <= inactiveDuration) return;
+        // Preserve the original strict boundary (remaining < 0). Only the
+        // varying reward tiers need individual work, not years of idle periods.
+        var periods = (elapsed - 1) / inactiveDuration;
+        var magnitude = Math.Max(0L, -(long)StreakLength);
+        var cap = Math.Max(magnitude, maxStreakLength > 0 ? maxStreakLength : int.MaxValue);
+        var changingTiers = Math.Min(periods, Math.Max(0, Math.Min(cap, negativeStreakRewards.Length) - magnitude));
+        for (long i = 0; i < changingTiers; i++)
         {
-            ApplyNegativeStreak(maxStreakLength, negativeStreakRewards);
-            remaining += inactiveDuration;
+            magnitude++;
+            var reward = negativeStreakRewards[(int)magnitude - 1];
+            EnergyModifier = (int)Math.Clamp((long)EnergyModifier - reward, 0, int.MaxValue);
         }
-
-        InactiveTime = now - (inactiveDuration - remaining);
-    }
-
-    private void ApplyNegativeStreak(int maxStreakLength, int[] negativeStreakRewards)
-    {
-        if (StreakLength > 0)
-            StreakLength = 0;
-
-        if (maxStreakLength <= 0 || StreakLength > -maxStreakLength)
-            StreakLength--;
-
-        if (negativeStreakRewards.Length == 0)
-            return;
-
-        var index = Math.Min(-StreakLength, negativeStreakRewards.Length) - 1;
-
-        EnergyModifier = Math.Max(0, EnergyModifier - negativeStreakRewards[index]);
+        var tail = periods - changingTiers;
+        if (tail > 0)
+        {
+            magnitude += Math.Min(tail, cap - magnitude);
+            if (negativeStreakRewards.Length > 0)
+            {
+                var reward = negativeStreakRewards[(int)Math.Min(magnitude, negativeStreakRewards.Length) - 1];
+                EnergyModifier = (int)Math.Clamp((decimal)EnergyModifier - (decimal)tail * reward, 0m, int.MaxValue);
+            }
+        }
+        StreakLength = (int)-magnitude;
+        InactiveTime += periods * inactiveDuration;
     }
 
     public void MarkFreeItemGiven()
@@ -349,7 +350,7 @@ public partial class WorldObject
         if (StreakLength < 0)
             StreakLength = 0;
 
-        if (maxStreakLength <= 0 || StreakLength < maxStreakLength)
+        if (StreakLength < int.MaxValue && (maxStreakLength <= 0 || StreakLength < maxStreakLength))
             StreakLength++;
 
         if (positiveStreakRewards.Length == 0)
@@ -357,10 +358,7 @@ public partial class WorldObject
 
         var index = Math.Min(StreakLength, positiveStreakRewards.Length) - 1;
 
-        EnergyModifier += positiveStreakRewards[index];
-
-        if (maxEffect > 0 && EnergyModifier > maxEffect)
-            EnergyModifier = maxEffect;
+        EnergyModifier = (int)Math.Clamp((long)EnergyModifier + positiveStreakRewards[index], 0, maxEffect > 0 ? maxEffect : int.MaxValue);
     }
 
     public static WorldObject CreateFromWorldRect(WorldRectObject rectObj, BuildingClassType className, int tempId, int x, int y, int z, int worldFlatId)
