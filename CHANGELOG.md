@@ -58,3 +58,8 @@ I grouped five changes before one CI gate: (1) reject missing, blank or oversize
 ### Lab batch 02 — five upgrade portraits
 
 I matched five missing 104px portraits against surviving original same-level 75px icons: bridge levels 3 and 4, marriage bureau, honeymoon house and fish hatchery level 3. The first three appeared in the local diagnostic; the other two were identified in the original XML and archive. Explicit paths only, original responses first, map art excluded, never borrow a different bridge level. Seven regression cases, expected 1,055 automated tests. I use AI assistance for this implementation. No upgrade or quest behavior changes; real-client acceptance remains pending.
+
+
+### Lab batch 03 — isolated validation of CV-045 portraits
+
+I am testing nine already-audited Classic candidate portrait mappings (neighborhood level 4, Area 51 levels 1/2/3/4/6, Louvre, Sydney Opera House, gumdrop factory) in the isolated Flash Lab before promoting any change to the main game. I reused the exact same-item mappings and eleven regression cases with AI assistance, preserving original-first resolution, map-art exclusion and no-store provenance. The five Lab batch 02 mappings remain intact. No gameplay or database changes; candidate CI and real-client visual checks are required. I have not performed those local checks yet.
