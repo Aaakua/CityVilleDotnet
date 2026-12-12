@@ -63,3 +63,8 @@ I matched five missing 104px portraits against surviving original same-level 75p
 ### Lab batch 03 — isolated validation of CV-045 portraits
 
 I am testing nine already-audited Classic candidate portrait mappings (neighborhood level 4, Area 51 levels 1/2/3/4/6, Louvre, Sydney Opera House, gumdrop factory) in the isolated Flash Lab before promoting any change to the main game. I reused the exact same-item mappings and eleven regression cases with AI assistance, preserving original-first resolution, map-art exclusion and no-store provenance. The five Lab batch 02 mappings remain intact. No gameplay or database changes; candidate CI and real-client visual checks are required. I have not performed those local checks yet.
+
+
+### Lab batch 04 — Whale Rescue UI (candidate, 2026-12-12)
+
+I audited the local asset inventory: all six mother-whale atlases were absent in each of the three installations (18 missing checks). I added ten narrowly scoped UI recoveries: four 75px material icons using their own surviving 64px art, three mission portraits and three toaster portraits using explicitly marked same-event art. Original responses win; missing donors remain neutral and map atlases are excluded. The event portraits are approximations, not recovered originals. Fourteen regression cases; CI and real-client verification pending. I used AI assistance. I did not alter levels, gates, baby-whale requirements, resources, economy or quest progress. The six original animations remain missing; no unrelated whale replaces them.
