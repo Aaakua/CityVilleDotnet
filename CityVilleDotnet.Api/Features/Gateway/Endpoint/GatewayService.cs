@@ -153,7 +153,9 @@ internal sealed class GatewayService(IServiceProvider serviceProvider, CityVille
                         logger.LogError("Something went wrong while processing the request. {PackageName}.{UpperClassName}", packageName, upperClassName);
                         logger.LogDebug("Parameters {Objects}", (object?)parameters);
 
-                        response = CreateEmptyResponse();
+                        // A missing weather RPC must not pretend to have completed an
+                        // interaction. Keep legacy acknowledgement behavior elsewhere.
+                        response = MissingHandlerResponse(packageName);
                     }
 
                     if (Convert.ToInt32(response["errorType"]) != (int)GameErrorType.NoError)
@@ -222,6 +224,13 @@ internal sealed class GatewayService(IServiceProvider serviceProvider, CityVille
         instance.ServiceProvider = serviceProvider;
 
         return await instance.HandlePacket((object[])parameter, userId, cancellationToken);
+    }
+
+    internal static ASObject MissingHandlerResponse(string packageName)
+    {
+        return packageName == "WeatherService"
+            ? new CityVilleResponse().Error(GameErrorType.InvalidData).ToObject()
+            : CreateEmptyResponse();
     }
 
     public static ASObject CreateEmptyResponse()
