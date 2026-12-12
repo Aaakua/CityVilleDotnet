@@ -17,6 +17,9 @@ public class PlaceFromStorage(CityVilleDbContext context) : AmfService<PlaceFrom
 {
     public override async Task<ASObject> HandlePacket(PlaceFromStorageRequest request, Guid playerId, CancellationToken cancellationToken)
     {
+        if (!InventoryStoragePolicy.HasValidKey(request.Storage))
+            return new CityVilleResponse().Error(GameErrorType.InvalidData);
+
         var player = await context.Set<Player>()
             .AsSplitQuery()
             .Include(x => x.Worlds.Where(w => w.Type == w.Player!.LastPlayedWorldType))
@@ -28,7 +31,6 @@ public class PlaceFromStorage(CityVilleDbContext context) : AmfService<PlaceFrom
             .FirstOrDefaultAsync(x => x.Id == playerId, cancellationToken);
 
         if (player is null) throw new Exception("Player not found");
-        if (request.Storage.Length == 0) throw new Exception("Invalid storage request");
 
         var storageRequest = request.Storage[0];
         var matches = player.InventoryItems.Where(x => x.StorageType == storageRequest.Key &&

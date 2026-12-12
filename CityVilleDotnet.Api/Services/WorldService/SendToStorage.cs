@@ -14,6 +14,9 @@ public class SendToStorage(CityVilleDbContext context) : AmfService<SendToStorag
 {
     public override async Task<ASObject> HandlePacket(SendToStorageRequest request, Guid playerId, CancellationToken cancellationToken)
     {
+        if (!InventoryStoragePolicy.HasValidKey(request.Storage))
+            return new CityVilleResponse().Error(GameErrorType.InvalidData);
+
         var player = await context.Set<Player>()
             .AsSplitQuery()
             .Include(x => x.Worlds.Where(w => w.Type == w.Player!.LastPlayedWorldType))
@@ -32,8 +35,14 @@ public class SendToStorage(CityVilleDbContext context) : AmfService<SendToStorag
         var world = player.GetWorld();
         var obj = world.GetBuildingByCoord(request.Building.Position.X, request.Building.Position.Y, request.Building.Position.Z);
 
-        if (obj is null) throw new Exception($"Building is not found at {request.Building.Position.X} {request.Building.Position.Y}");
-        if (request.Storage.Length == 0) throw new Exception("Invalid storage request");
+        if (obj is null || obj.Deleted || obj.ClassName == BuildingClassType.ConstructionSite)
+            return new CityVilleResponse().Error(GameErrorType.InvalidState);
+
+        // Validate before mutating the inventory or removing the map entity.
+        if (world.Objects.Any(o => o.StoredInId == obj.WorldFlatId) ||
+            await context.Set<InventoryItem>().AnyAsync(i => i.StoredObject != null &&
+                i.StoredObject.Id == obj.Id, cancellationToken))
+            return new CityVilleResponse().Error(GameErrorType.InvalidState);
 
         var storageRequest = request.Storage[0];
         var isStackable = obj.GetClassName().IsStackable();
@@ -54,7 +63,8 @@ public class SendToStorage(CityVilleDbContext context) : AmfService<SendToStorag
             if (!InventoryStoragePolicy.CanStoreAsStaticStack(obj))
                 return new CityVilleResponse().Error(GameErrorType.InvalidState);
 
-            if (matches.Any(i => i.StoredObject is not null || i.Amount <= 0))
+            if (matches.Any(i => i.StoredObject is not null || i.Amount <= 0) ||
+                matches.Sum(i => (long)i.Amount) >= int.MaxValue)
                 return new CityVilleResponse().Error(GameErrorType.InvalidState);
             player.AddItem(obj.GetItemName(), 1, storageRequest.Key);
         }

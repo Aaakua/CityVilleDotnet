@@ -48,3 +48,8 @@ I found that the restoration guard checked only the active world's objects. A ma
 ### CV-023 — prevent state loss in quantity storage (candidate)
 
 I added targeted loading of the selected object's crew, contents, slots, workers and supply resources before allowing a static quantity stack. The guard also checks known contract, construction target, upgrade, remodel, free-item and streak state. A quantity cannot represent those relationships or flags, so the candidate rejects the operation without destroying the object. Four new SQL regression cases cover stored contents, slots, free-item flag and contract. This is a safety restriction, not support for storing every special building. I still need original-client acceptance, complete state inventory, capacity and concurrency validation before promotion. No database migration or economy change. Expected 1,039 tests plus Windows diagnostics. AI-assisted implementation.
+
+
+### Lab batch 01 — CV-023 storage preconditions
+
+I grouped five changes before one CI gate: (1) reject missing, blank or oversized storage keys in both directions before loading data, (2) reject missing/deleted/construction objects before class resolution, (3) reject objects still containing stored children before changing inventory, (4) reject existing inventory aliases before detaching an object, (5) prevent quantity overflow using a long aggregate. Nine SQL regression cases verify rejected requests preserve map and inventory. I do not infer valid storage keys from item names, change capacity, repair historical rows or assert concurrency safety. Expected 1,048 automated tests plus Windows diagnostic. AI-assisted implementation; real-client acceptance remains mandatory.

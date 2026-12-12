@@ -30,6 +30,7 @@ on:
       - validation-2012-lab-bridge-visuals
       - validation-2012-lab-storage-identity
       - validation-2012-lab-storage-dependent-state
+      - validation-2012-lab-batch-01
   pull_request:
     branches:
       - main

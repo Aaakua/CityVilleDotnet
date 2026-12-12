@@ -444,4 +444,63 @@ public sealed class PlaceFromStorageRegressionTest(DatabaseFixture fixture) : In
             case "contract": obj.ContractName.Should().Be("test_contract"); break;
         }
     }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("1234567890123456789012345678901234567890123456789012345678901234567")]
+    public async Task InvalidStorageKeyIsRejectedInBothDirections(string? key)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var store = new SendToStorageRequest { Storage = key is null ? [] : [new StorageDetails { Key = key }] };
+        var restore = Request("deco_tree");
+        restore.Storage = store.Storage;
+        (await new SendToStorage(Context).HandlePacket(store, Guid.NewGuid(), ct))["errorType"]
+            .Should().Be((int)GameErrorType.InvalidData);
+        (await new PlaceFromStorage(Context).HandlePacket(restore, Guid.NewGuid(), ct))["errorType"]
+            .Should().Be((int)GameErrorType.InvalidData);
+    }
+
+    [Theory]
+    [InlineData("child")]
+    [InlineData("alias")]
+    [InlineData("overflow")]
+    [InlineData("construction")]
+    [InlineData("missing")]
+    public async Task UnsafeSendLeavesMapAndInventoryUntouched(string state)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var original = Faker.WorldObject(itemName: "deco_tree",
+            className: state == "construction" ? BuildingClassType.ConstructionSite : BuildingClassType.Decoration,
+            x: 3, y: 4, worldFlatId: 1);
+        var user = Faker.Player(world: Faker.World(objects: [original]));
+        if (state == "child")
+        {
+            var child = Faker.WorldObject(itemName: "deco_tree", className: BuildingClassType.Decoration, x: 5, y: 6, worldFlatId: 2);
+            child.StoreIn(1,0);
+            user.Worlds.Single().Objects.Add(child);
+        }
+        if (state == "alias") user.InventoryItems.Add(new InventoryItem("deco_tree",1,Key,original));
+        if (state == "overflow") user.InventoryItems.Add(new InventoryItem("deco_tree",int.MaxValue,Key));
+        await Context.AddAsync(user, ct);
+        await Context.SaveChangesAsync(ct);
+        var id = original.Id;
+        Context.ChangeTracker.Clear();
+        var store = new SendToStorageRequest
+        {
+            Building = new BuildingSendToStorageRequest { Position = new PerformActionPositionRequest { X = state == "missing" ? 9999 : 3, Y = 4, Z = 0 } },
+            Storage = [new StorageDetails { Key = Key }]
+        };
+        (await new SendToStorage(Context).HandlePacket(store, user.Id, ct))["errorType"]
+            .Should().Be((int)GameErrorType.InvalidState);
+        Context.ChangeTracker.Clear();
+        var saved = await Context.Set<Player>().Include(p=>p.Worlds).ThenInclude(w=>w.Objects)
+            .Include(p=>p.InventoryItems).ThenInclude(i=>i.StoredObject).SingleAsync(p=>p.Id==user.Id,ct);
+        saved.Worlds.SelectMany(w=>w.Objects).Should().ContainSingle(o=>o.Id==id).Which.X.Should().Be(3);
+        if (state=="child") saved.Worlds.SelectMany(w=>w.Objects).Should().ContainSingle(o=>o.StoredInId==1);
+        if (state=="alias") saved.InventoryItems.Should().ContainSingle(i=>i.StorageType==Key).Which.StoredObject!.Id.Should().Be(id);
+        else if (state=="overflow") saved.InventoryItems.Should().ContainSingle(i=>i.StorageType==Key).Which.Amount.Should().Be(int.MaxValue);
+        else saved.InventoryItems.Should().NotContain(i=>i.StorageType==Key);
+    }
 }

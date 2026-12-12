@@ -9,6 +9,12 @@ namespace CityVilleDotnet.Api.Services.WorldService.Common;
 // or create a stack that PlaceFromStorage cannot restore.
 internal static class InventoryStoragePolicy
 {
+    // SQL StorageType is limited to 64 characters. Preserve case and key
+    // identity; do not normalize a valid legacy key.
+    internal static bool HasValidKey(StorageDetails[]? storage) =>
+        storage is { Length: > 0 } && storage[0] is { } first &&
+        !string.IsNullOrWhiteSpace(first.Key) && first.Key.Length <= 64;
+
     internal static BuildingClassType? GetRestorableStaticClass(string itemName)
     {
         var item = GameSettingsManager.Instance.GetItem(itemName);
