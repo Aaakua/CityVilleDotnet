@@ -432,4 +432,47 @@ public sealed class AssetRecoveryTests : IDisposable
         var response = await Request("/" + target);
         Assert.Equal(404, response.StatusCode);
     }
+
+    private const string MissingMamaAtlas="/assets/decorations/deco_whale_rescue_mama/deco_whale_rescue_mama_trapped_anim_SW_24_130x104.png";
+    private void WriteBabyAtlas()
+    {
+        var path=Path.Combine(_root,"assets/decorations/deco_whale_rescue_baby/deco_wahle_rescue_baby_happy_SW_30_68x48.png");
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        using var bitmap=new SKBitmap(408,240);
+        bitmap.Erase(SKColors.Blue);
+        using var image=SKImage.FromBitmap(bitmap);
+        using var data=image.Encode(SKEncodedImageFormat.Png,100);
+        File.WriteAllBytes(path,data.ToArray());
+    }
+
+    [Fact]
+    public async Task WhaleAtlasFallback_UsesBabyWhenOriginalMissing()
+    {
+        WriteBabyAtlas();
+        var response=await Request(MissingMamaAtlas);
+        Assert.Equal(200,response.StatusCode);
+        Assert.Equal("reconstructed-whale-atlas",response.Headers["X-CityVille-Asset"].ToString());
+        Assert.Equal("no-store",response.Headers.CacheControl.ToString());
+        using var bitmap=SKBitmap.Decode(((MemoryStream)response.Body).ToArray());
+        Assert.Equal(780,bitmap.Width);
+        Assert.Equal(416,bitmap.Height);
+    }
+
+    [Fact]
+    public async Task WhaleAtlasFallback_OriginalResponseWins()
+    {
+        WriteBabyAtlas();
+        var response=await Request(MissingMamaAtlas,200);
+        Assert.False(response.Headers.ContainsKey("X-CityVille-Asset"));
+        Assert.Equal(0,response.Body.Length);
+    }
+
+    [Fact]
+    public async Task WhaleAtlasFallback_MissingDonorDoesNotUseGenericImage()
+    {
+        WriteIcon("assets/decorations/deco_whale_rescue_mama/deco_bluewhales_icon.png",75);
+        var response=await Request(MissingMamaAtlas);
+        Assert.Equal(404,response.StatusCode);
+        Assert.Equal("missing-whale-atlas",response.Headers["X-CityVille-Asset"].ToString());
+    }
 }
