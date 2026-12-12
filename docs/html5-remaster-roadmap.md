@@ -121,3 +121,8 @@ I exposed saved finishedBuilds and requiredStages in the authenticated read-only
 ### validation-2012-html5-batch-13 — candidate
 
 I exposed persisted streak length, energy modifier, activation and inactivity timestamps in the authenticated read-only native snapshot. The inspector displays recorded infrastructure state even if artwork is missing, and explicitly marks inconsistent data; it does not infer live timer expiry or enable supply actions. Two Node tests and one .NET test cover saved state, invalid values and nonmutation. I used AI assistance.
+
+
+### validation-2012-html5-batch-14 — candidate
+
+I added a local read-only building navigator: case-insensitive multi-term search across IDs, class, item/effective/target names; independent construction and infrastructure filters; sorted results capped at 200 with total and refinement notice; globally ambiguous IDs excluded; retained result when possible; camera focus on a selected footprint or point; inspector reuse without writes. Four pure Node regressions cover search, filters, limits, duplicates and projection. Browser interaction and real city performance remain unverified. I used AI assistance.
