@@ -4,7 +4,7 @@
 
 <div id="cheatCard" class="card mt-3">
 	<div class="card-header d-flex align-items-center justify-content-between py-2" role="button"
-	     data-toggle="collapse" data-target="#cheatPanel" aria-expanded="false" aria-controls="cheatPanel">
+	     data-bs-toggle="collapse" data-bs-target="#cheatPanel" aria-expanded="false" aria-controls="cheatPanel">
 		@T["CheatMenu"]
 		<i class="bi bi-chevron-down"></i>
 	</div>
@@ -70,7 +70,7 @@
                 </div>
                 <div class="col-md-6 mt-3 mt-md-0">
                     <details id="cvCatalog">
-                        <summary class="font-weight-bold">@T["Catalog"]</summary>
+                        <summary class="fw-bold">@T["Catalog"]</summary>
                         <p class="small text-muted mb-2">@T["CatalogHelp"]</p>
                         <div class="input-group input-group-sm mb-2">
                             <input id="cvItemSearch" type="search" class="form-control" maxlength="100" placeholder="res_cottage, business, decoration" aria-label="@T["Search"]">
@@ -87,7 +87,7 @@
             </div>
             <hr>
             <details id="cvQuestPanel">
-                <summary class="font-weight-bold">@T["Missions"]</summary>
+                <summary class="fw-bold">@T["Missions"]</summary>
                 <p class="small text-muted mb-2">@T["MissionHelp"]</p>
                 <div class="row mb-2">
                     <div class="col"><input id="cvQuestSearch" class="form-control form-control-sm" type="search" placeholder="@T["MissionCode"]" aria-label="@T["Search"]"></div>
@@ -195,7 +195,7 @@
                         try {
                             const iconUrl = new URL(item.icon, location.origin + '/');
                             if (iconUrl.origin === location.origin && iconUrl.pathname.startsWith('/assets/')) {
-                                const img = document.createElement('img'); img.src = iconUrl.href; img.loading = 'lazy'; img.width = 40; img.height = 40; img.alt = ''; img.className = 'mr-2'; img.style.objectFit = 'contain'; row.appendChild(img);
+                                const img = document.createElement('img'); img.src = iconUrl.href; img.loading = 'lazy'; img.width = 40; img.height = 40; img.alt = ''; img.className = 'me-2'; img.style.objectFit = 'contain'; row.appendChild(img);
                             }
                         } catch {}
                     }
@@ -203,7 +203,7 @@
                     const code = document.createElement('code'); code.textContent = item.name;
                     const meta = document.createElement('div'); meta.textContent = [item.type, cvText.Gold + ': ' + (item.coins ?? '—'), cvText.Cash + ': ' + (item.cash ?? '—'), cvText.Level + ': ' + (item.level ?? '—')].join(' · ');
                     info.append(code, meta);
-                    const select = document.createElement('button'); select.type = 'button'; select.className = 'btn btn-outline-primary btn-sm ml-2'; select.textContent = cvText.Choose;
+                    const select = document.createElement('button'); select.type = 'button'; select.className = 'btn btn-outline-primary btn-sm ms-2'; select.textContent = cvText.Choose;
                     select.onclick = () => { $('cheatItemName').value = item.name; $('cheatItemAmount').focus(); };
                     row.append(info, select); rows.append(row);
                 }
