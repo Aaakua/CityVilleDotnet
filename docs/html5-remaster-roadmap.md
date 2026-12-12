@@ -111,3 +111,8 @@ I preserved unambiguous selection across snapshot refresh and normalized incompl
 ### validation-2012-html5-batch-11 — local runtime candidate
 
 I enforced a same-origin Content Security Policy on the native page (local scripts/styles/fonts/connections, no embedded objects or base override, local form actions), no-referrer and explicit same-origin snapshot routing without redirects. Two source-level tests check the policy, local markup and snapshot path. Browser enforcement and disconnected playback still need real validation. No saves are written. I used AI assistance.
+
+
+### validation-2012-html5-batch-12 — candidate
+
+I exposed saved finishedBuilds and requiredStages in the authenticated read-only snapshot and added construction progress, explicit invalid-counter display and an independent inspector even when visual metadata is missing. A completed progress bar denotes completed work, not material-gate success. Three Node cases and one .NET test cover progress, invalid metadata and nonmutation. Native HTML5 remains same-origin and independent of the Flash CDN contingency; no new write actions. I used AI assistance.
