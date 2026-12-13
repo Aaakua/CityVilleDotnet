@@ -288,12 +288,12 @@ public partial class Player
 
     public int GetEnergyMax()
     {
-        return EnergyMax + GetEnergyModifierTotal();
+        return (int)Math.Min(int.MaxValue, (long)EnergyMax + GetEnergyModifierTotal());
     }
 
     public int GetEnergyModifierTotal()
     {
-        return GetWorld().Objects.Where(o => !o.Deleted && o.StoredInId is null && o.EnergyModifier > 0).Sum(o => o.EnergyModifier);
+        return (int)Math.Min(int.MaxValue, GetWorld().Objects.Where(o => !o.Deleted && o.StoredInId is null && o.EnergyModifier > 0).Sum(o => (long)o.EnergyModifier));
     }
 
     private Energy CalculateCurrentEnergy()
