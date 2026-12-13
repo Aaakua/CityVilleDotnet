@@ -273,4 +273,39 @@ public class HarvestTest(DatabaseFixture fixture) : IntegrationTest(fixture)
         }
         finally {ServerUtils.TimeProvider=previous;}
     }
+
+    [Theory]
+    [InlineData("test_mun_bad_harvest_energy")]
+    [InlineData("test_mun_invalid_harvest_energy")]
+    [InlineData("test_mun_overflow_harvest_energy")]
+    public async Task Harvest_InvalidEnergyMetadataDoesNotMutateCity(string itemName)
+    {
+        var building=Faker.WorldObject(itemName:itemName,className:BuildingClassType.Municipal,
+            state:WorldObjectState.Planted,plantTime:ServerUtils.GetCurrentTime()-OneHourMs,x:10,y:10);
+        var player=Faker.Player(world:Faker.World(objects:[building]));
+        await Context.AddAsync(player,TestContext.Current.CancellationToken);
+        await Context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var gold=player.Gold;var energy=player.Energy;var planted=building.PlantTime;
+        Context.ChangeTracker.Clear();
+        var response=await new Harvest(Context,NullLogger<Harvest>.Instance,new ConfigurationBuilder().Build())
+            .HandlePacket(CreateHarvestRequest(10,10),player.Id,TestContext.Current.CancellationToken);
+        Assert.Equal((int)CityVilleDotnet.Common.Enums.GameErrorType.InvalidData,Convert.ToInt32(response["errorType"]));
+        await Context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        Context.ChangeTracker.Clear();
+        var saved=await Context.Set<Player>().Include(x=>x.Worlds).ThenInclude(x=>x.Objects)
+            .FirstAsync(x=>x.Id==player.Id,TestContext.Current.CancellationToken);
+        Assert.Equal(gold,saved.Gold);Assert.Equal(energy,saved.Energy);
+        Assert.Equal(planted,saved.GetWorld().GetBuildingByCoord(10,10,0)!.PlantTime);
+    }
+
+    [Fact]
+    public async Task Harvest_MissingCoordinateReturnsControlledError()
+    {
+        var player=Faker.Player(world:Faker.World(objects:[]));
+        await Context.AddAsync(player,TestContext.Current.CancellationToken);
+        await Context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var response=await new Harvest(Context,NullLogger<Harvest>.Instance,new ConfigurationBuilder().Build())
+            .HandlePacket(CreateHarvestRequest(10,10),player.Id,TestContext.Current.CancellationToken);
+        Assert.Equal((int)CityVilleDotnet.Common.Enums.GameErrorType.ForceReload,Convert.ToInt32(response["errorType"]));
+    }
 }
