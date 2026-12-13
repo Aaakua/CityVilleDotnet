@@ -150,3 +150,8 @@ Lab 14 CI failed at compile time on xUnit2031 (Assert.Single after Where); I cor
 ### validation-2012-lab-batch-16 — candidate
 
 I found a remaining inconsistency: stored infrastructure was excluded from the energy total but still counted in the quest snapshot helpers. Both snapshot helpers now exclude stored objects, and the direct supply quest recorder rejects stored/deleted objects. Two domain regressions verify mixed active/stored/deleted stations and a stored-only world. No change to reward thresholds or mission definitions; the real dam quest and Flash interaction still require local verification. I used AI assistance.
+
+
+### validation-2012-lab-batch-17 — candidate
+
+I found the normal upgrade RPC accepted negative cash costs and validated ordinary inventory consumption only after selecting a random upgrade. I moved the existing nonmutating material preflight before random target selection, preserved partner/whale checks and validated charged cash prices as nonnegative integers. Four SQL cases test negative/malformed prices, insufficient material and a successful material gate without cash charge. These synthetic cases do not prove the original balloon or Equality district dialog is restored. No change to valid prices, rewards, gate semantics or paid batch RPC. I used AI assistance.
