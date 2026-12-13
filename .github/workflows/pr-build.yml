@@ -54,6 +54,7 @@ on:
       - validation-2012-lab-batch-22
       - validation-2012-lab-batch-23
       - validation-2012-lab-batch-24
+      - validation-2012-lab-batch-25-media
   pull_request:
     branches:
       - main
