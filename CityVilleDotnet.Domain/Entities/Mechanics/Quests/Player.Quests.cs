@@ -61,6 +61,24 @@ public partial class Player
         }
     }
 
+    // Both main and Downtown can host this sign. A successful observation may
+    // repair a stale task; never clear prior progress just because another world
+    // is currently loaded. No free sign, autograph or reward is granted here.
+    public void RefreshCitySignObjective()
+    {
+        var matches=Quests.Where(q=>q.Name=="qf_elder_citysign" && q.QuestType==QuestType.Active).ToArray();
+        if(matches.Length!=1) return;
+        var definition=QuestSettingsManager.Instance.GetItem("qf_elder_citysign");
+        if(definition is null) return;
+        var tasks=definition.Tasks.Tasks;
+        var indexes=Enumerable.Range(0,tasks.Count).Where(i=>tasks[i].Action=="countWorldObjectByName" &&
+            tasks[i].Type=="citySign_2x12_lvl5" && tasks[i].Total=="1").ToArray();
+        if(indexes.Length!=1 || !GetWorld().Objects.Any(o=>!o.Deleted && o.StoredInId is null &&
+            o.ClassName==BuildingClassType.CitySign && o.ItemName=="citySign_2x12_lvl5")) return;
+        var quest=matches[0];quest.EnsureTaskCount(tasks.Count);
+        quest.Progress[indexes[0]]=Math.Max(quest.Progress[indexes[0]],1);
+    }
+
     public void RefreshEnergyBonusObjectives()
     {
         int? total = null;
