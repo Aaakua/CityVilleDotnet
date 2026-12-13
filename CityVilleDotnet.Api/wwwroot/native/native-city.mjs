@@ -1,4 +1,4 @@
-import {localPng,atlasGrid,frameRect,previewFit,pngDimensions,staticMapSprite,staticMapRect,originalPngResponse,atlasPlaybackFrame,overlapsViewport,pointBounds,selectSpriteDemand,animatedMapSprite,mapSpriteFrame} from './sprite-preview.mjs';
+import {localPng,atlasGrid,frameRect,previewFit,pngDimensions,staticMapSprite,staticMapRect,originalPngResponse,atlasPlaybackFrame,overlapsViewport,pointBounds,selectSpriteDemand,animatedMapSprite,mapSpriteFrame,declaredAtlasFps} from './sprite-preview.mjs';
 import {project,depthOrder,zoomAt,hitDiamond,validateSnapshot,TILE_WIDTH,TILE_HEIGHT,footprintCorners,hitFootprint,fitCity,cityBounds,focusBounds,resizeView,dragResult,pickObject,indexVisualItems,restoreSelection,constructionProgress,infrastructureStatus,buildObjectSearchIndex,searchObjectIndex,summarizeCityDiagnostics,terrainPlan,visibleTerrainPolygon,focusObject,declaredRequirements,indexMaterialCounts} from './iso-core.mjs';
 const canvas=document.querySelector('#city'), ctx=canvas.getContext('2d');
 const status=document.querySelector('#status'), selection=document.querySelector('#selection');
@@ -171,16 +171,19 @@ async function load(){
     } catch(e){if(id===requestId)status.textContent='Error: '+(e.name==='AbortError'?'Tiempo de espera agotado al cargar la ciudad':e.message);}
     finally{clearTimeout(timeout);if(snapshotController===controller)snapshotController=null;}
 }
-function attachAtlasPlayer(bitmap,grid,output){
+function attachAtlasPlayer(bitmap,grid,output,layer){
     const first=frameRect(grid,0), fit=previewFit(first.width,first.height);
     const thumb=document.createElement('canvas');thumb.width=fit.width;thumb.height=fit.height;thumb.className='sprite-preview';
     const context=thumb.getContext('2d');
     const controls=document.createElement('div');
     const play=document.createElement('button');play.type='button';play.textContent='Reproducir';play.disabled=grid.count===1;
     const seek=document.createElement('input');seek.type='range';seek.min='0';seek.max=String(grid.count-1);seek.step='1';seek.value='0';seek.setAttribute('aria-label','Fotograma del atlas');
-    const fps=document.createElement('select');fps.setAttribute('aria-label','Velocidad provisional del atlas');
-    for(const rate of [6,12,24]){const option=document.createElement('option');option.value=String(rate);option.textContent=rate+' FPS';fps.append(option);}
-    fps.value='12';
+    const fps=document.createElement('select');fps.setAttribute('aria-label','Velocidad de diagnóstico del atlas');
+    const declared=declaredAtlasFps(layer.fps);
+    for(const rate of [...new Set([6,12,24,...(declared===null?[]:[declared])])].sort((a,b)=>a-b)){
+        const option=document.createElement('option');option.value=String(rate);option.textContent=rate+' FPS'+(rate===declared?' (XML)':'');fps.append(option);
+    }
+    fps.value=String(declared??12);
     const counter=document.createElement('span');counter.textContent='1 / '+grid.count;
     controls.append(play,seek,counter,fps);output.append(controls,thumb);
     let current=0, frameHandle=0, start=0, startedAt=0, disposed=false, playing=false;
@@ -249,7 +252,7 @@ async function previewLayer(path,layer,output){
             meta.textContent=grid?'Atlas compatible: '+grid.count+' fotogramas declarados; orden y velocidad provisionales.':'Atlas incompatible con las dimensiones declaradas.';
             output.append(meta);
             if(grid&&grid.count<=4096){
-                atlasPlayer=attachAtlasPlayer(bitmap,grid,output);bitmap=null;
+                atlasPlayer=attachAtlasPlayer(bitmap,grid,output,layer);bitmap=null;
             }else if(grid){meta.textContent+=' Supera el límite de reproducción de 4096 fotogramas.';}
         }
     }catch(e){if(id===previewSequence&&output.isConnected)output.textContent='No disponible: '+(e.name==='AbortError'?'Tiempo de espera agotado':e.message);}
@@ -340,18 +343,37 @@ function inspectVisuals(object){
         for(const step of chain.steps.slice(0,32)){const li=document.createElement('li');li.textContent=step.from+' → '+step.target+(step.price==null?'':' · cashcost='+step.price);list.append(li);}
         details.append(list);const note=document.createElement('p');note.textContent=({end:'Fin de referencias directas',cycle:'Referencia circular',missing:'Destino ausente',limit:'Límite de 32 pasos'})[chain.status]??'Estado desconocido';note.textContent+=' · No confirma nivel absoluto ni elegibilidad.';details.append(note);target.append(details);
     }
+    const savedMacro=object.parentMacroObjectId?(city.savedMacros??[]).find(m=>m.name===object.parentMacroObjectId):null;
+    const macroItem=savedMacro?visualItems.get(savedMacro.parentItemName):item;
+    if(macroItem?.macroLayout){
+        const layout=macroItem.macroLayout,details=document.createElement('details'),title=document.createElement('summary');
+        title.textContent='Conjunto de edificios: '+macroItem.name;details.append(title);
+        const info=document.createElement('p');
+        info.textContent='Rectángulo: '+layout.name+' · '+(layout.width??'?')+' × '+(layout.height??'?')+' · Requisito: '+(layout.gate??'?')+' · '+layout.status+
+          (savedMacro?' · Componentes visibles guardados: '+savedMacro.childIds.length:' · Objeto padre, estado de desbloqueo por comprobar');
+        details.append(info);
+        const list=document.createElement('ul');
+        for(const child of layout.children??[]){const li=document.createElement('li');li.textContent=(child.itemName??'?')+' · ('+(child.x??'?')+', '+(child.y??'?')+') · '+(child.id??'?');list.append(li);}
+        details.append(list);
+        if(localPng(macroItem.compositePreview)){
+            const button=document.createElement('button'),output=document.createElement('div');
+            button.type='button';button.textContent='Ver composición original superviviente (no es estado de construcción)';
+            button.onclick=()=>previewLayer(macroItem.compositePreview,{},output);details.append(button,output);
+        }
+        target.append(details);
+    }
     if(!item){const p=document.createElement('p');p.textContent='No hay metadatos directos para este objeto.';target.append(p);return;}
     const summary=document.createElement('p');
     summary.textContent='Objeto visual: '+(object.effectiveItemName??object.itemName)+' · Estado: '+object.state+(object.contractName?' · Contrato: '+object.contractName:'')+(object.targetBuildingName?' · Construcción: '+object.targetBuildingName+' · Etapa '+(object.constructionStage??'?'):'')+' · Huella orientada: '+(object.footprintWidth??'?')+' × '+(object.footprintHeight??'?')+' · Huella XML: '+(item.sizeX??'?')+' × '+(item.sizeY??'?')+(item.extends?' · Hereda de '+item.extends:'');
     target.append(summary);
     for(const group of item.groups){
         const details=document.createElement('details'), title=document.createElement('summary');
-        title.textContent=(group.name??'Sin estado')+' / '+(group.direction??'Sin orientación')+' · '+(group.width??'?')+' × '+(group.height??'?')+' · '+group.layers.length+' capas';
+        title.textContent=(group.name??'Sin estado')+' / '+(group.direction??'Sin orientación')+' · '+(group.width??'?')+' × '+(group.height??'?')+' · '+group.layers.length+' capas'+(group.phase?' · Fase '+group.phase:'')+(group.hotspots?.length?' · '+group.hotspots.length+' puntos interactivos declarados':'');
         details.append(title);
         const list=document.createElement('ul');
         for(const layer of group.layers){
             const li=document.createElement('li');
-            li.textContent=(layer.className??'Estática')+' · Offset '+(layer.offsetX??'?')+', '+(layer.offsetY??'?')+' · Anclaje '+(layer.hotX??'?')+', '+(layer.hotY??'?')+(layer.numFrames?' · '+layer.numFrames+' fotogramas':'')+' · '+(layer.assets.join(', ')||'Sin PNG local');
+            li.textContent=(layer.className??'Estática')+' · Offset '+(layer.offsetX??'?')+', '+(layer.offsetY??'?')+' · Anclaje '+(layer.hotX??'?')+', '+(layer.hotY??'?')+(layer.numFrames?' · '+layer.numFrames+' fotogramas':'')+(layer.fps?' · '+layer.fps+' FPS XML':'')+' · '+(layer.assets.join(', ')||'Sin PNG local');
             for(const path of layer.assets.filter(localPng)){
                 const button=document.createElement('button');button.type='button';button.textContent='Ver PNG';
                 button.setAttribute('aria-label','Ver '+path);
