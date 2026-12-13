@@ -8,3 +8,32 @@ test('placement layers are sorted and move retains character',()=>{const t=sampl
 test('move replacement retains other fields; fresh placement resets',()=>{const t=sample([p(0,1,2,{matrix:mat(20),name:'old'}),{frame:1,type:'PlaceObject2',depth:1,move:true,characterId:5},p(2,1,7)]);assert.equal(sampleTimeline(t,1).layers[0].name,'old');assert.equal(sampleTimeline(t,1).layers[0].characterId,5);assert.deepEqual(sampleTimeline(t,2).layers[0].matrix.translatePx,[0,0]);assert.equal(sampleTimeline(t,2).layers[0].name,undefined);});
 test('removal, masks and color transform retained accurately',()=>{const color={multiply256:[256,128,256,256],add:[0,0,0,0]};const t=sample([p(0,1,2,{clipDepth:4,colorTransform:color}),p(0,2,3),{frame:1,type:'RemoveObject',depth:2,characterId:99},{frame:2,type:'RemoveObject2',depth:2}]);assert.equal(sampleTimeline(t,1).layers.length,2);assert.equal(sampleTimeline(t,1).warnings.length,1);assert.deepEqual(sampleTimeline(t,2).layers[0].colorTransform,color);assert.equal(sampleTimeline(t,2).layers[0].clipDepth,4);assert.equal(sampleTimeline(t,2).layers.length,1);});
 test('labels, missing move, unparsed tail and invalid metadata',()=>{const t=sample([{frame:0,type:'FrameLabel',label:'start'},{frame:0,type:'PlaceObject2',depth:1,move:true},p(1,1,7,{unparsedTailBytes:4})]);assert.deepEqual(sampleTimeline(t,1).labels,[{frame:0,label:'start'}]);assert.equal(sampleTimeline(t,1).warnings.length,2);assert.throws(()=>sampleTimeline(t,5));assert.throws(()=>sampleTimeline(sample([p(1,1,1),p(0,2,2)]),2));assert.throws(()=>validateMetadata({schemaVersion:2}));assert.throws(()=>validateMetadata({schemaVersion:1,fps:60,timelines:[t,t]}));assert.equal(validateMetadata({schemaVersion:1,fps:60,timelines:[t]}).timelines[0],t);});
+
+
+const imported=events=>({schemaVersion:1,fps:24,timelines:[sample(events)]});
+test('import rejects null timeline and event records',()=>{
+    assert.throws(()=>validateMetadata({schemaVersion:1,fps:24,timelines:[null]}),/Invalid timeline/);
+    assert.throws(()=>validateMetadata(imported([null])),/timeline event/);
+});
+test('import validates chronology even after the initial frame',()=>{
+    assert.throws(()=>validateMetadata(imported([p(0,1,1),p(4,1,2),p(3,2,3)])),/unordered/);
+    assert.throws(()=>validateMetadata(imported([p(6,1,1)])),/timeline event/);
+});
+test('import rejects unsupported tags, bad depths and malformed labels',()=>{
+    assert.throws(()=>validateMetadata(imported([{frame:4,type:'Unknown',depth:1}])),/Unsupported/);
+    assert.throws(()=>validateMetadata(imported([p(4,0,1)])),/depth/);
+    assert.throws(()=>validateMetadata(imported([{frame:4,type:'FrameLabel',label:null}])),/label/);
+});
+test('import validates future placement matrices, colors and identifiers',()=>{
+    assert.throws(()=>validateMetadata(imported([p(4,1,1,{matrix:{}})])),/matrix/);
+    assert.throws(()=>validateMetadata(imported([p(4,1,1,{colorTransform:{}})])),/color/);
+    assert.throws(()=>validateMetadata(imported([p(4,1,0)])),/character ID/);
+    assert.throws(()=>validateMetadata(imported([p(4,1,1,{move:null})])),/move flag/);
+    assert.throws(()=>validateMetadata(imported([{frame:4,type:'RemoveObject',depth:1}])),/removal character ID/);
+});
+test('valid trailing events and incomplete placements retain prior sampling semantics',()=>{
+    const t=sample([p(0,1,1),{frame:1,type:'PlaceObject2',depth:2,move:true},{frame:5,type:'FrameLabel',label:'trailing'}]);
+    assert.equal(validateMetadata({schemaVersion:1,fps:24,timelines:[t]}).timelines[0],t);
+    assert.equal(sampleTimeline(t,4).warnings.length,1);
+    assert.equal(sampleTimeline(t,4).labels.length,0);
+});
