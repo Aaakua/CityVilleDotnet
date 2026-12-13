@@ -26,9 +26,9 @@ internal sealed class BuyUpgradeBuildings(CityVilleDbContext context) : AmfServi
         if (player is null) throw new Exception("Player not found");
 
         var world = player.GetWorld();
-        if (request.Params.Length == 0 || request.Params[0].Length is 0 or > 50 || request.Params[0].Distinct().Count() != request.Params[0].Length)
+        if (request.Params is not { Length: > 0 } || request.Params[0] is not { Length: > 0 and <= 50 } ids || ids.Distinct().Count() != ids.Length)
             return new CityVilleResponse().Error(GameErrorType.InvalidData);
-        var buildings = request.Params[0].Select(world.GetBuildingByClientId).ToList();
+        var buildings = ids.Select(world.GetBuildingByClientId).ToList();
         if (buildings.Select(obj => obj.Id).Distinct().Count() != buildings.Count)
             return new CityVilleResponse().Error(GameErrorType.InvalidData);
 
@@ -43,7 +43,7 @@ internal sealed class BuyUpgradeBuildings(CityVilleDbContext context) : AmfServi
             var upgrade = GameSettingsManager.Instance.GetItem(obj.ItemName)?.Upgrade;
             if (upgrade is null || upgrade.CashCost is null)
                 return new CityVilleResponse().Error(GameErrorType.InvalidState);
-            if (upgrade.IsRandom || string.IsNullOrEmpty(upgrade.Name) ||
+            if (upgrade.IsRandom || string.IsNullOrEmpty(upgrade.Name) || upgrade.Name == obj.ItemName ||
                 GameSettingsManager.Instance.GetItem(upgrade.Name) is null ||
                 !int.TryParse(upgrade.CashCost, out var cost) || cost < 0 ||
                 (batchPrice.HasValue && batchPrice.Value != cost))
@@ -86,7 +86,6 @@ public class BuyUpgradeBuildingsRequestValidator : AbstractValidator<BuyUpgradeB
 {
     public BuyUpgradeBuildingsRequestValidator()
     {
-        RuleFor(x => x.Params).NotEmpty();
-        RuleFor(x => x.Params[0]).NotEmpty().Must(ids => ids.Length <= 50).When(x => x.Params.Length > 0);
+        RuleFor(x => x.Params).Must(p => p is { Length: > 0 } && p[0] is { Length: > 0 and <= 50 } ids && ids.Distinct().Count() == ids.Length);
     }
 }
