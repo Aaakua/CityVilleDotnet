@@ -21,3 +21,19 @@ test('missing local emulator remains explicit and both CDN alternatives are visi
  assert.match(page,/src="@Model.RuffleModule"/);
  assert.match(page,/if \(Model.UseEngineCdn\)/);
 });
+
+test('engine failure handles both early and late script errors',()=>{
+ const page=read(api+'Pages/Game.cshtml');
+ assert.match(page,/function cvShowEngineError\(\)/);
+ assert.match(page,/document.readyState === "loading"\) document.addEventListener\("DOMContentLoaded", show, \{once:true\}\)/);
+ assert.match(page,/else show\(\)/);
+ assert.match(page,/onerror="cvShowEngineError\(\)"/);
+ assert.match(page,/catch \(error\) \{[\s\S]*?cvShowEngineError\(\);/);
+});
+test('mobile engine failure and contingency notices are layered above the game canvas',()=>{
+ const page=read(api+'Pages/Game.cshtml');
+ assert.match(page,/#cvLocalEngineError:not\(\[hidden\]\) \{ position: relative; z-index: 1060;/);
+ assert.match(page,/#cvLocalEngineError:not\(\[hidden\]\) \{ position: fixed;/);
+ assert.match(page,/#cvEngineCdnNotice \{ position: relative; z-index: 1047;/);
+ assert.match(page,/id="cvEngineCdnNotice"/);
+});
