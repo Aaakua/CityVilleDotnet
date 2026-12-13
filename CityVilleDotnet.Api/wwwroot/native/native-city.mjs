@@ -1,3 +1,4 @@
+import {compositionPlan,compositionFrame} from './composition-preview.mjs';
 import {localPng,atlasGrid,frameRect,previewFit,pngDimensions,staticMapSprite,staticMapRect,originalPngResponse,atlasPlaybackFrame,overlapsViewport,pointBounds,selectSpriteDemand,animatedMapSprite,mapSpriteFrame,declaredAtlasFps} from './sprite-preview.mjs';
 import {project,depthOrder,zoomAt,hitDiamond,validateSnapshot,TILE_WIDTH,TILE_HEIGHT,footprintCorners,hitFootprint,fitCity,cityBounds,focusBounds,resizeView,dragResult,pickObject,indexVisualItems,restoreSelection,constructionProgress,infrastructureStatus,buildObjectSearchIndex,searchObjectIndex,summarizeCityDiagnostics,terrainPlan,visibleTerrainPolygon,focusObject,declaredRequirements,indexMaterialCounts} from './iso-core.mjs';
 const canvas=document.querySelector('#city'), ctx=canvas.getContext('2d');
@@ -258,6 +259,52 @@ async function previewLayer(path,layer,output){
     }catch(e){if(id===previewSequence&&output.isConnected)output.textContent='No disponible: '+(e.name==='AbortError'?'Tiempo de espera agotado':e.message);}
     finally{clearTimeout(timeout);if(previewController===controller)previewController=null;bitmap?.close();}
 }
+async function previewComposition(plan,output){
+    clearAtlasPlayer();
+    const id=++previewSequence;previewController?.abort();const controller=new AbortController();previewController=controller;
+    const timeout=setTimeout(()=>controller.abort(),20000);
+    const images=[];let pixels=0,bytes=0;
+    output.replaceChildren();output.textContent='Cargando capas originales…';
+    try{
+        for(const layer of plan){
+            const url=new URL(layer.path,new URL('.',new URL(canvas.dataset.snapshotUrl,location.href)));
+            if(url.origin!==location.origin||!localPng(layer.path))throw Error('Ruta no local');
+            const response=await fetch(url,{credentials:'same-origin',cache:'no-store',redirect:'error',signal:controller.signal});
+            if(!response.ok||!originalPngResponse(response.headers.get('content-type'),response.headers.get('X-CityVille-Asset'))||!response.body)throw Error('Capa original no disponible: '+layer.path);
+            const reader=response.body.getReader(),chunks=[];let size=0;
+            try{for(;;){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;bytes+=value.byteLength;if(size>4*1024*1024||bytes>16*1024*1024){await reader.cancel();throw Error('Presupuesto de archivos superado');}chunks.push(value);}}
+            finally{reader.releaseLock();}
+            const blob=new Blob(chunks,{type:'image/png'}),d=pngDimensions(new Uint8Array(await blob.slice(0,33).arrayBuffer()));
+            if(!d||d.width*d.height>2_000_000||pixels+d.width*d.height>8_000_000)throw Error('Presupuesto de imágenes superado');
+            const bitmap=await createImageBitmap(blob);
+            images.push(bitmap);pixels+=d.width*d.height;
+            if(bitmap.width!==d.width||bitmap.height!==d.height)throw Error('Dimensiones inconsistentes');
+            if(id!==previewSequence||controller.signal.aborted||!output.isConnected)return;
+        }
+        const first=compositionFrame(plan,images,0);
+        if(!first)throw Error('Geometría de capas incompatible');
+        const fit=previewFit(first.width,first.height,360),surface=document.createElement('canvas');
+        surface.width=fit.width;surface.height=fit.height;surface.className='sprite-preview';
+        const context=surface.getContext('2d'),scale=Math.min(fit.width/first.width,fit.height/first.height);
+        const note=document.createElement('p');note.textContent='Composición diagnóstica · '+first.width+' × '+first.height+' px · orden XML y offsets; anclaje Flash no reproducido.';
+        const play=document.createElement('button');play.type='button';play.textContent='Reproducir';play.disabled=!plan.some(l=>l.atlas);
+        output.replaceChildren(note,play,surface);
+        let running=false,disposed=false,handle=0,start=0,elapsed=0,last=-Infinity;
+        function paint(ms){
+            const next=compositionFrame(plan,images,ms);if(!next)return;
+            context.clearRect(0,0,fit.width,fit.height);
+            next.layers.forEach((l,i)=>context.drawImage(images[i],l.cell.x,l.cell.y,l.cell.width,l.cell.height,l.x*scale,l.y*scale,l.cell.width*scale,l.cell.height*scale));
+        }
+        function pause(){running=false;if(handle)cancelAnimationFrame(handle);handle=0;play.textContent='Reproducir';}
+        function tick(now){handle=0;if(!running||disposed)return;if(document.hidden||!output.isConnected||output.closest('details')?.open===false){pause();return;}
+            elapsed=Math.max(0,now-start);if(now-last>=1000/24){paint(elapsed);last=now;}handle=requestAnimationFrame(tick);}
+        play.onclick=()=>{if(running){pause();return;}if(disposed||document.hidden)return;running=true;start=performance.now()-elapsed;last=-Infinity;play.textContent='Pausar';handle=requestAnimationFrame(tick);};
+        paint(0);
+        atlasPlayer={pause,dispose(){if(disposed)return;disposed=true;pause();images.forEach(b=>b.close());play.disabled=true;}};
+    }catch(e){if(id===previewSequence&&output.isConnected)output.textContent='Composición no disponible: '+e.message;}
+    finally{clearTimeout(timeout);if(previewController===controller)previewController=null;if(id!==previewSequence||!atlasPlayer)images.forEach(b=>b.close());}
+}
+
 function renderGovernorCampaign(campaign){
     const panel=document.querySelector('#governor-campaign');panel.replaceChildren();
     if(!campaign){panel.textContent='Definición no disponible.';return;}
@@ -370,6 +417,8 @@ function inspectVisuals(object){
         const details=document.createElement('details'), title=document.createElement('summary');
         title.textContent=(group.name??'Sin estado')+' / '+(group.direction??'Sin orientación')+' · '+(group.width??'?')+' × '+(group.height??'?')+' · '+group.layers.length+' capas'+(group.phase?' · Fase '+group.phase:'')+(group.hotspots?.length?' · '+group.hotspots.length+' puntos interactivos declarados':'');
         details.append(title);
+        const composite=compositionPlan(group);
+        if(composite){const button=document.createElement('button'),output=document.createElement('div');button.type='button';button.textContent='Componer capas originales';button.onclick=()=>previewComposition(composite,output);details.append(button,output);}
         const list=document.createElement('ul');
         for(const layer of group.layers){
             const li=document.createElement('li');
