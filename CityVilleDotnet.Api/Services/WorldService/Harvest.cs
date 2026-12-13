@@ -62,6 +62,10 @@ internal sealed class Harvest(CityVilleDbContext context, ILogger<Harvest> logge
         if (gameItem is null)
             return new CityVilleResponse().Error(GameErrorType.InvalidData);
 
+        var baseItem = GameSettingsManager.Instance.GetItem(obj.ItemName);
+        if (baseItem is null)
+            return new CityVilleResponse().Error(GameErrorType.InvalidData);
+
         var className = obj.GetClassName();
 
         var isFranchiseHarvest = obj.IsFranchiseSupplied();
@@ -115,7 +119,7 @@ internal sealed class Harvest(CityVilleDbContext context, ILogger<Harvest> logge
                 world.CountCruiseUpgradeActions(obj, contractName);
         }
 
-        user.RollPreySpawns(world, GameSettingsManager.Instance.GetItem(obj.ItemName) ?? throw new Exception($"Can't find game item for {obj.ItemName}"), experiments);
+        user.RollPreySpawns(world, baseItem, experiments);
 
         if (logger.IsEnabled(LogLevel.Debug))
             logger.LogDebug("Secure rands {Join}", string.Join(",", secureRands));
