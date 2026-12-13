@@ -235,3 +235,5 @@ With AI assistance I corrected harvest quest refresh: when active quests exist, 
 ### Lab 33 — quest objective isolation
 
 With AI assistance I guarded quest evaluation against missing class/name/keyword/capture context and invalid or timed-out regular expressions. Existing progress is preserved and unrelated objectives continue; no artificial completion. Mixed synthetic regression. I also ported 63 routes and tests from Classic 23, approved before and after integration; these are not independent new repairs. CI and client validation pending.
+
+Lab 33 follow-up: CI found a domain regression expecting an exception for an unknown item. I replaced that expectation with preserved progress and a subsequent valid action. Finish checks positive client ID against the coordinate and includes full quest history; omitted IDs retain existing behavior. Added a material preservation regression. CI pending.
