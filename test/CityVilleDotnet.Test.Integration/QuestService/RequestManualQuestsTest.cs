@@ -152,7 +152,7 @@ public class RequestManualQuestsTest(DatabaseFixture fixture) : IntegrationTest(
         Context.ChangeTracker.Clear();
         var saved=await Context.Set<Player>().Include(p=>p.Quests).Include(p=>p.InventoryItems)
             .SingleAsync(p=>p.Id==user.Id,TestContext.Current.CancellationToken);
-        Assert.Single(saved.Quests.Where(q=>q.Name=="qm_visitor_center"));
+        Assert.Single(saved.Quests,q=>q.Name=="qm_visitor_center");
         Assert.Equal(1,saved.CountInventoryItem("mun_visitorcenter"));
     }
 
