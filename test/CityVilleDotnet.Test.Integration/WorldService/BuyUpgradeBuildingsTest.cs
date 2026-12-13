@@ -342,4 +342,29 @@ public class BuyUpgradeBuildingsTest(DatabaseFixture fixture) : IntegrationTest(
         Assert.Equal("test_mun_cash_upgradable", stored.GetWorld().GetBuildingById(5)!.ItemName);
         Assert.Equal("test_mun_cash_self_upgrade", stored.GetWorld().GetBuildingById(6)!.ItemName);
     }
+
+    [Fact]
+    public async Task BuyUpgradeBuildings_RejectsSentinelBeforeQuery()
+    {
+        var response=await new BuyUpgradeBuildings(Context).HandlePacket(CreateRequest(-1),Guid.Empty,TestContext.Current.CancellationToken);
+        Assert.Equal((int)GameErrorType.InvalidData,Convert.ToInt32(response["errorType"]));
+        Assert.False(new BuyUpgradeBuildingsRequestValidator().TestValidate(CreateRequest(-1)).IsValid);
+    }
+
+    [Fact]
+    public async Task BuyUpgradeBuildings_AmbiguousClientIdPreservesCashAndBuildings()
+    {
+        var first=Faker.WorldObject(itemName:"test_mun_cash_upgradable",className:BuildingClassType.Municipal,worldFlatId:5,tempId:6);
+        var second=Faker.WorldObject(itemName:"test_mun_cash_upgradable",className:BuildingClassType.Municipal,worldFlatId:6);
+        var player=Faker.Player(world:Faker.World(objects:[first,second]));
+        player.SetCash(100);
+        await Context.AddAsync(player,TestContext.Current.CancellationToken);
+        await Context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        Context.ChangeTracker.Clear();
+        var response=await new BuyUpgradeBuildings(Context).HandlePacket(CreateRequest(6),player.Id,TestContext.Current.CancellationToken);
+        Assert.Equal((int)GameErrorType.InvalidData,Convert.ToInt32(response["errorType"]));
+        var saved=await LoadPlayerAsync(player.Id);
+        Assert.Equal(100,saved.Cash);
+        Assert.All(saved.GetWorld().Objects,o=>Assert.Equal("test_mun_cash_upgradable",o.ItemName));
+    }
 }
