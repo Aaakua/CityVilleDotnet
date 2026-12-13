@@ -571,6 +571,19 @@
             </itemRewards>
         </item>
         <item name="test_permits" type="decoration" buyable="false" placeable="false"/>
+        <item name="macro_keys_dubai" type="keys_island" className="MechanicMapResource"><sizeX>10</sizeX><sizeY>10</sizeY><gates><gate type="upgrade_inventory" name="pre_upgrade"><key name="material_keys_arcade_buttons" amount="10"/><key name="material_keys_chocolate_fountain" amount="10"/><key name="material_keys_light_sculpture" amount="10"/><key name="material_keys_lounge_chair" amount="10"/><key name="material_keys_outdoor_light" amount="10"/></gate></gates><mechanics><gameEventMechanics gameMode="GMPlay"><mechanic type="macroObject" className="ExplodableMacroObjectMechanic" explodeToRect="macro_dubai_rect" macroPrefix="macro_fishing_rect" gateName="pre_upgrade"/></gameEventMechanics></mechanics></item>
+        <item name="material_keys_arcade_buttons" type="neighborhood_part" buyable="false" market="cash" requestable="true"><cash>4</cash><inventoryLimit>10</inventoryLimit></item>
+        <item name="material_keys_chocolate_fountain" type="neighborhood_part" buyable="false" market="cash" requestable="true"><cash>4</cash><inventoryLimit>10</inventoryLimit></item>
+        <item name="material_keys_light_sculpture" type="neighborhood_part" buyable="false" market="cash" requestable="true"><cash>4</cash><inventoryLimit>10</inventoryLimit></item>
+        <item name="material_keys_lounge_chair" type="neighborhood_part" buyable="false" market="cash" requestable="true"><cash>4</cash><inventoryLimit>10</inventoryLimit></item>
+        <item name="material_keys_outdoor_light" type="neighborhood_part" buyable="false" market="cash" requestable="true"><cash>4</cash><inventoryLimit>10</inventoryLimit></item>
+        <item name="bus_key_dubai_coaster" type="timed_business"><sizeX>1</sizeX><sizeY>1</sizeY></item>
+        <item name="bus_key_dubai_two" type="timed_business"><sizeX>1</sizeX><sizeY>1</sizeY></item>
+        <item name="bus_key_dubai_casino" type="municipal"><sizeX>1</sizeX><sizeY>1</sizeY></item>
+        <item name="res_key_dubai_apt" type="residence"><sizeX>1</sizeX><sizeY>1</sizeY></item>
+        <item name="deco_key_dubai_anim" type="decoration"><sizeX>1</sizeX><sizeY>1</sizeY></item>
+        <item name="bus_key_dubai_one" type="timed_business"><sizeX>1</sizeX><sizeY>1</sizeY></item>
+        <item name="deco_keys_dubai_bg" type="basePier"><sizeX>1</sizeX><sizeY>1</sizeY></item>
         <item name="test_island_macro" giftable="false" type="keys_island" className="MechanicMapResource" storable="true" buyable="false" placeable="true" sellSendsToInventory="true" persistent="true" placeableOn="land">
             <requiredLevel>30</requiredLevel>
             <cost>780600</cost>
@@ -1566,6 +1579,7 @@
                 <object id="roadA" itemName="road" direction="0" x="0" y="0"/>
             </objects>
         </worldRect>
+        <worldRect name="macro_dubai_rect"><width>10</width><height>10</height><objects><object id="wr0_item" itemName="bus_key_dubai_coaster" direction="0" x="6" y="6"/><object id="wr1_item" itemName="bus_key_dubai_two" direction="0" x="6" y="5"/><object id="wr2_municipal" itemName="bus_key_dubai_casino" direction="0" x="6" y="0"/><object id="wr3_residence" itemName="res_key_dubai_apt" direction="0" x="4" y="6"/><object id="wr4_decoration" itemName="deco_key_dubai_anim" direction="0" x="0" y="1"/><object id="wr5_item" itemName="bus_key_dubai_one" direction="0" x="0" y="1"/><object id="wr6_item" itemName="deco_keys_dubai_bg" direction="0" x="0" y="0"/></objects></worldRect>
         <worldRect name="test_island_rect">
             <width>10</width>
             <height>10</height>
