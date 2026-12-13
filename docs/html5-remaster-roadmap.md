@@ -151,3 +151,8 @@ With AI assistance, I added a saved-city summary for construction gates, invalid
 ### HTML5 batch 20 — incremental metadata playback
 
 With AI assistance, I retained an event cursor for forward playback, rebuilt on rewind/loop and returned independent samples. I bounded DOM output to 250 visible layers and 100 recent labels with counts, skipped parsing superseded files, and paused hidden playback. Four Node regression cases. This does not render SWF geometry or execute ActionScript or modify saves. Real performance measurement remains pending.
+
+
+### HTML5 batch 21 — declared evolution paths
+
+With AI assistance, I added authenticated read-only lookup of explicit upgrade targets for saved buildings, starting from the saved item. I bounded chains to 32 steps and reported cycles and missing targets, retained raw prices and exposed the path in the inspector. Four synthetic cases include a 20-level chain. This does not infer absolute level, eligibility, random or inherited upgrades.
