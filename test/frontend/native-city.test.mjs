@@ -218,3 +218,42 @@ test('diagnostic summary uses recorded energy only, excludes ambiguous and inval
 test('empty city has zero diagnostic counts and no inferred states',()=>{
  assert.ok(Object.values(summarizeCityDiagnostics([])).every(n=>n===0));
 });
+
+test('invalid snapshot rows and unsafe dimensions fail with the contract error',()=>{
+ const valid={version:1,sizeX:36,sizeY:36,rects:[],objects:[{id:1,x:0,y:0,z:0,direction:0,itemName:'road'}]};
+ for(const patch of [{objects:[null]},{objects:[{...valid.objects[0],itemName:''}]},{rects:[null]},
+  {sizeX:-1},{sizeY:1.5},{rects:[{x:Number.MAX_SAFE_INTEGER,y:0,width:1,height:1}]}]){
+  assert.throws(()=>validateSnapshot({...valid,...patch}),/Contrato de ciudad incompatible/);
+ }
+});
+test('invalid camera input never moves or selects a city object',()=>{
+ const v={x:10,y:20,zoom:1}, o={id:1,x:0,y:0,z:0};
+ for(const factor of [0,-1,NaN,Infinity]) assert.equal(zoomAt(v,factor,0,0),v);
+ assert.equal(zoomAt(v,2,NaN,0),v);
+ assert.equal(hitDiamond(0,0,0,0,-1),false);
+ assert.equal(hitFootprint({...o,footprintWidth:1,footprintHeight:1}, {...v,zoom:0},0,0),false);
+ assert.equal(pickObject([o],v,NaN,0),null);
+ assert.equal(pickObject([o],{...v,zoom:NaN},0,0),null);
+ assert.equal(resizeView(v,800,400,NaN,600),v);
+ const drag={start:{x:0,y:0},view:v,moved:false};
+ assert.deepEqual(dragResult(drag,{x:NaN,y:0}),{moved:false,view:v});
+});
+test('unsafe footprint sums fall back without corrupting geometry',()=>{
+ const o={x:Number.MAX_SAFE_INTEGER,y:0,z:0,footprintWidth:1,footprintHeight:1};
+ assert.equal(footprintCorners(o),null);
+ assert.equal(hitFootprint(o,{x:0,y:0,zoom:1},0,0),null);
+});
+test('fit ignores nonfinite points and protects invalid viewport and bounds',()=>{
+ const valid=[{x:10,y:20},{x:30,y:40}];
+ assert.deepEqual(fitCity([...valid,null,{x:NaN,y:1}],800,400),fitCity(valid,800,400));
+ assert.deepEqual(fitCity(valid,NaN,400),{x:0,y:200,zoom:.65});
+ assert.deepEqual(fitCity([{x:NaN,y:0}],800,400),{x:400,y:200,zoom:.65});
+ assert.deepEqual(fitCity(valid,800,400,NaN),fitCity(valid,800,400));
+ const plan=terrainPlan([{x:0,y:0,width:1,height:1}])[0];
+ assert.equal(visibleTerrainPolygon(plan,{x:0,y:0,zoom:0},800,400),null);
+});
+test('picking refuses a duplicated ID rather than opening the wrong saved object',()=>{
+ const a={id:1,x:0,y:0,z:0}, b={id:1,x:50,y:50,z:0};
+ assert.equal(pickObject([a,b],{x:0,y:0,zoom:1},0,0),null);
+ assert.equal(pickObject([a],{x:0,y:0,zoom:1},0,0),a);
+});
