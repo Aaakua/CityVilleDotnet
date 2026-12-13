@@ -1299,6 +1299,10 @@
             <sizeX>2</sizeX><sizeY>2</sizeY><coinYield>20</coinYield><growTime>0.0001</growTime><gates/>
         </item>
         <!-- Synthetic power station for construction regression, not original asset metadata. -->
+
+        <item name="test_mun_bad_harvest_energy" type="municipal" className="Municipal"><sizeX>2</sizeX><sizeY>2</sizeY><coinYield>20</coinYield><growTime>0.0001</growTime><energyCost harvest="-1"/><gates/></item>
+        <item name="test_mun_invalid_harvest_energy" type="municipal" className="Municipal"><sizeX>2</sizeX><sizeY>2</sizeY><coinYield>20</coinYield><growTime>0.0001</growTime><energyCost harvest="invalid"/><gates/></item>
+        <item name="test_mun_overflow_harvest_energy" type="municipal" className="Municipal"><sizeX>2</sizeX><sizeY>2</sizeY><coinYield>20</coinYield><growTime>0.0001</growTime><energyCost harvest="2147483648"/><gates/></item>
         <item name="test_power_station" type="powerstation" className="PowerStation"><sizeX>2</sizeX><sizeY>2</sizeY><construction>construction_3x3_2stage</construction><gates/><positiveStreak>5</positiveStreak><negativeStreak>2</negativeStreak><mechanics><gameEventMechanics gameMode="test_supply"><mechanic type="streakData" activeDuration="3600" inactiveDuration="3600" maxStreakLength="3" consumableType="goods" consumableQuantity="10"/></gameEventMechanics></mechanics></item>
         <!-- Synthetic upgrade validation definitions. -->
         <item name="test_upgrade_bad_price" type="municipal"><sizeX>2</sizeX><sizeY>2</sizeY><gates/><upgrade item="test_mun_cash_upgradable_2" cashcost="-5"/></item>
