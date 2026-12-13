@@ -1,8 +1,8 @@
 import {compositionPlan,compositionFrame} from './composition-preview.mjs';
 import {indexMacros,inspectMacro} from './macro-integrity.mjs';
 import {buildRenderCache,cachedRenderSource} from './render-cache.mjs';
-import {localPng,atlasGrid,frameRect,previewFit,pngDimensions,staticMapSprite,staticMapRect,originalPngResponse,atlasPlaybackFrame,overlapsViewport,pointBounds,selectSpriteDemand,animatedMapSprite,mapSpriteFrame,declaredAtlasFps,visibleAnimationChanged,animationSampleKey,canvasBudget} from './sprite-preview.mjs';
-import {project,depthOrder,zoomAt,hitDiamond,validateSnapshot,TILE_WIDTH,TILE_HEIGHT,footprintCorners,hitFootprint,fitCity,cityBounds,focusBounds,resizeView,dragResult,pickObject,indexVisualItems,restoreSelection,constructionProgress,infrastructureStatus,buildObjectSearchIndex,searchObjectIndex,summarizeCityDiagnostics,terrainPlan,visibleTerrainPolygon,focusObject,declaredRequirements,indexMaterialCounts,powerClock} from './iso-core.mjs';
+import {localPng,atlasGrid,frameRect,previewFit,pngDimensions,staticMapSprite,staticMapRect,originalPngResponse,atlasPlaybackFrame,overlapsViewport,pointBounds,selectSpriteDemand,animatedMapSprite,mapSpriteFrame,declaredAtlasFps,visibleAnimationChanged,animationSampleKey,parkMapSprite,canvasBudget} from './sprite-preview.mjs';
+import {project,depthOrder,zoomAt,hitDiamond,validateSnapshot,TILE_WIDTH,TILE_HEIGHT,footprintCorners,hitFootprint,fitCity,cityBounds,focusBounds,resizeView,dragResult,pickObject,indexVisualItems,restoreSelection,constructionProgress,infrastructureStatus,buildObjectSearchIndex,searchObjectIndex,summarizeCityDiagnostics,terrainPlan,visibleTerrainPolygon,focusObject,declaredRequirements,indexMaterialCounts,powerClock,harvestClock} from './iso-core.mjs';
 const canvas=document.querySelector('#city'), ctx=canvas.getContext('2d');
 const status=document.querySelector('#status'), selection=document.querySelector('#selection');
 let visualItems=new Map(), previewSequence=0, atlasPlayer=null;
@@ -74,7 +74,7 @@ function syncAnimationClock(){
 }
 function rebuildSpritePlans(){
     resetSprites();spritePlans.clear();
-    for(const o of objects){const item=visualItems.get(o.effectiveItemName??o.itemName);const plan=staticMapSprite(o,item)??(animateSprites?animatedMapSprite(o,item):null);if(plan)spritePlans.set(o.id,plan);}
+    for(const o of objects){const item=visualItems.get(o.effectiveItemName??o.itemName);const plan=staticMapSprite(o,item)??(animateSprites?animatedMapSprite(o,item):null)??parkMapSprite(o);if(plan)spritePlans.set(o.id,plan);}
 }
 const moneyFormatter=new Intl.NumberFormat('es-CO');
 const money=n=>moneyFormatter.format(n);
@@ -106,6 +106,7 @@ function draw(){
                 if(key!==null&&!sampledAnimations.has(key)){sampledAnimations.add(key);visibleAnimations.push({plan,bitmap,source});}
             }
             ctx.drawImage(bitmap,source.x,source.y,source.width,source.height,rect.x,rect.y,rect.width,rect.height);
+            if(plan?.approximate){ctx.save();ctx.font='11px sans-serif';ctx.fillStyle='#fff';ctx.strokeStyle='#263238';ctx.lineWidth=3;ctx.strokeText('Ref. N1 SE',rect.x,rect.y+12);ctx.fillText('Ref. N1 SE',rect.x,rect.y+12);ctx.restore();}
             if(o.id===selected){if(corners){ctx.beginPath();corners.forEach((q,i)=>i?ctx.lineTo(q.x,q.y):ctx.moveTo(q.x,q.y));ctx.closePath();ctx.strokeStyle='#fff';ctx.stroke();}else diamond(p,'rgba(255,255,255,.15)','#fff');}
             continue;
         }
@@ -397,6 +398,22 @@ function inspectVisuals(object){
         }
     }
     const item=visualItems.get(object.effectiveItemName??object.itemName)??visualItems.get(object.itemName);
+    const harvest=harvestClock(object,city?.serverTimeMs);
+    if(harvest){
+        const p=document.createElement('p');
+        const labels={'recorded-grown':'maduro guardado','estimated-ready':'listo estimado',growing:'en crecimiento',unknown:'sin reloj válido','future-timestamp':'fecha futura',invalid:'regla inválida'};
+        const seconds=ms=>Number.isFinite(ms)?(ms/1000).toFixed(3)+' s':'?';
+        p.textContent='Cosecha al consultar: '+(labels[harvest.status]??'?')+
+            (harvest.durationMs==null?'':' · Ciclo '+seconds(harvest.durationMs))+
+            (harvest.remainingMs==null?'':' · Restante '+seconds(harvest.remainingMs))+
+            ' · Energía declarada '+(harvest.energyCost??'?')+' · Monedas base '+(harvest.baseCoinYield??'?')+' · No incluye modificadores ni autoriza cobro.';
+        target.append(p);
+    }
+    if(parkMapSprite(object)?.approximate){
+        const p=document.createElement('p');
+        p.textContent='Oficina del parque: referencia visual provisional del nivel 1 SE disponible en el ZIP. No representa el nivel u orientación exactos ni reproduce la bandera shader.';
+        target.append(p);
+    }
     const timing=powerClock(object,item?.powerRule,city?.serverTime);
     if(timing){
         const detail=document.createElement('p');
