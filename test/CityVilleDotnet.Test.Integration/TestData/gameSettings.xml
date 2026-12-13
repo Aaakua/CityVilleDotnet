@@ -1289,7 +1289,7 @@
         <!-- Synthetic whale rescue contract fixture, not shipped game metadata. -->
         <item name="deco_whale_rescue_mama_1" type="rainbowDecoration" className="RainbowDecoration">
             <sizeX>2</sizeX><sizeY>2</sizeY>
-            <gates><gate name="build" type="multigate"><key name="material_whalerescue_spyglass" amount="12" viral="feed" removeAllOnComplete="true"/></gate></gates>
+            <gates><gate name="build" type="multigate"><gateList><key name="time_unlock" amount="1"/><key name="pre_upgrade" amount="1"/></gateList></gate><gate name="time_unlock" type="timed" time="09/05/2012 00:00:00 PDT" cashCost="10"/><gate name="pre_upgrade" type="inventory"><key name="material_whalerescue_spyglass" amount="12" viral="feed" removeAllOnComplete="true"/></gate></gates>
             <upgrade item="deco_whale_rescue_mama_2" cashcost="50"/>
         </item>
         <item name="deco_whale_rescue_mama_2" type="rainbowDecoration" className="RainbowDecoration">
@@ -1297,7 +1297,7 @@
         </item>
         <item name="deco_whale_rescue_mama_7" type="rainbowDecoration" className="RainbowDecoration">
             <sizeX>2</sizeX><sizeY>2</sizeY>
-            <gates><gate name="build" type="multigate"><key name="Theme_Whale_Rescue_Baby" amount="4"/></gate></gates>
+            <gates><gate name="build" type="multigate"><gateList><key name="time_unlock" amount="1"/><key name="upgrade_aoe" amount="1"/></gateList></gate><gate name="time_unlock" type="timed" time="06/25/2012 00:00:00 PDT" cashCost="10"/><gate name="upgrade_aoe" type="aoe"><key name="Theme_Whale_Rescue_Baby" amount="4"/></gate></gates>
             <upgrade item="deco_whale_rescue_mama_8" cashcost="50"/>
         </item>
         <item name="deco_whale_rescue_mama_8" type="rainbowDecoration" className="RainbowDecoration">
