@@ -29,6 +29,7 @@ on:
       - validation-2012-classic-health
       - validation-2012-classic-batch-01
       - validation-2012-classic-batch-15-selective
+      - validation-2012-classic-batch-16-portraits
   pull_request:
     branches:
       - main
