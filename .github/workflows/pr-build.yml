@@ -34,6 +34,7 @@ on:
       - validation-2012-classic-batch-18-diagnostics
       - validation-2012-classic-batch-19-media-audit
       - validation-2012-classic-batch-20-archive-audit
+      - validation-2012-classic-batch-21-archive-aliases
   pull_request:
     branches:
       - main
