@@ -55,6 +55,7 @@ on:
       - validation-2012-html5-batch-23-media-probe
       - validation-2012-html5-batch-24-governor-saga
       - validation-2012-html5-batch-25-archive-catalog
+      - validation-2012-html5-batch-26-atlas-clock
   pull_request:
     branches:
       - main
