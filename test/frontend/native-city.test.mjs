@@ -306,3 +306,25 @@ test('power clock refuses unknown dates, malformed metadata and ambiguous declar
  assert.equal(powerClock(savedPower,{status:'ambiguous'},100).status,'ambiguous');
  assert.equal(powerClock(savedPower,null,100),null);
 });
+
+import {indexMacros,inspectMacro} from '../../CityVilleDotnet.Api/wwwroot/native/macro-integrity.mjs';
+test('macro integrity compares exact visible child names including construction targets',()=>{
+ const objects=[{id:1,itemName:'a',parentMacroObjectId:'m'},{id:2,itemName:'site',targetBuildingName:'a',parentMacroObjectId:'m'},{id:3,itemName:'c',parentMacroObjectId:'m'}];
+ const layout={status:'declared',children:[{itemName:'a'},{itemName:'a'},{itemName:'b'}]};
+ const result=inspectMacro(indexMacros([{name:'m',childIds:[1,2,3]}],objects),'m',layout);
+ assert.equal(result.children.length,3);
+ assert.deepEqual(result.missingItems,[{item:'b',count:1}]);
+ assert.deepEqual(result.extraItems,[{item:'c',count:1}]);
+ assert.equal(objects[1].itemName,'site');
+});
+test('macro integrity reports ambiguous parents and children, duplicate and wrong links',()=>{
+ const objects=[{id:1,parentMacroObjectId:'m'},{id:1,parentMacroObjectId:'m'},{id:2,parentMacroObjectId:'other'},{id:3,parentMacroObjectId:'m'}];
+ const record={name:'m',childIds:[1,1,2,9,null]};
+ const index=indexMacros([record],objects);
+ const r=inspectMacro(index,'m',null);
+ assert.deepEqual(r.duplicateIds,[1]);assert.deepEqual(r.ambiguousIds,[1]);
+ assert.deepEqual(r.wrongParentIds,[2]);assert.deepEqual(r.missingIds,[9]);assert.deepEqual(r.invalidIds,[null]);assert.deepEqual(r.unlistedIds,[3]);
+ assert.equal(r.comparable,false);
+ assert.equal(inspectMacro(index,'absent',null).status,'missing-parent');
+ assert.equal(inspectMacro(indexMacros([record,record],objects),'m',null).status,'ambiguous-parent');
+});
