@@ -261,6 +261,19 @@
             <questRewards item="test_reward_item"/>
         </resourceModifiers>
     </quest>
+    <quest name="qm_test_invalid_tasks" delay="1" visible="true" spawns_from="_manual" level_block="99">
+        <tasks>
+            <task action="getExpansionByCoord" type="x" total="1"/>
+            <task action="getExpansionByCoord" type="2147483648,1" total="1"/>
+            <task action="getExpansionByCoord" type="1,2,main,extra" total="1"/>
+            <task action="checkThemeparkSlots" type="test_bus" slots="1,broken" total="1"/>
+            <task action="countPlayerCropMasteryByType" type=", ," total="1"/>
+            <task action="haveEachCar" type=", ," total="1"/>
+            <task action="haveEnergyBonus" type="0" total="1"/>
+            <task action="haveEnergyBonus" type="-1" total="1"/>
+            <task action="haveEnergyBonus" type="12" total="1"/>
+        </tasks>
+    </quest>
     <quest name="qm_test_energy_bonus_refresh" delay="1" visible="true" spawns_from="_manual" level_block="99">
         <tasks>
             <task action="haveEnergyBonus" type="12" total="1"/>
