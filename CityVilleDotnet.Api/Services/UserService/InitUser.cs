@@ -71,6 +71,7 @@ internal sealed class InitUser(CityVilleDbContext context, ILogger<InitUser>? lo
         {
             trackedUser.RefreshPowerTimers();
             trackedUser.RefreshEnergyBonusObjectives();
+            trackedUser.RefreshCitySignObjective();
         }
         trackedUser.ResumeGovernorVampireFourth();
         

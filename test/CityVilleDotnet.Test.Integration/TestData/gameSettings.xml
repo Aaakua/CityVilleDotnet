@@ -26,6 +26,19 @@
     </citysim>
 
     <items>
+        <!-- Original stage-four gate shape; no art is distributed in this fixture. -->
+        <item name="citySign_2x12_lvl4" type="citySign">
+            <sizeX>2</sizeX><sizeY>12</sizeY>
+            <gates><gate type="upgrade_inventory" name="pre_upgrade">
+                <key name="material_citysign_letter_stands" amount="12" removeAllOnComplete="true"/>
+                <key name="material_citysign_brace" amount="8" removeAllOnComplete="true"/>
+                <key name="material_citysign_steel_letters" amount="6" removeAllOnComplete="true"/>
+                <key name="material_citysign_steel_outlines" amount="20" removeAllOnComplete="true"/>
+            </gate></gates>
+            <upgrade item="citySign_2x12_lvl5" cashcost="9999"><requirements/><rewards/></upgrade>
+        </item>
+        <item name="citySign_2x12_lvl5" type="citySign"><sizeX>2</sizeX><sizeY>12</sizeY><gates/></item>
+
         <item name="test_kw_item" type="decoration" buyable="false">
             <keyword>test_kw_a</keyword>
             <keyword>test_kw_b</keyword>

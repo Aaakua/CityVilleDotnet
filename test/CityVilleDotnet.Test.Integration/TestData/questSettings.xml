@@ -1,5 +1,13 @@
 <?xml version="1.0"?>
 <quests>
+    <quest name="qf_elder_citysign" spawns_from="_manual" visible="true" delay="1" level_block="60" worlds="world_main,world_downtown">
+      <tasks>
+        <task action="seenQuest" type="qf_elder_citysign" total="1"/>
+        <task action="countWorldObjectByName" type="citySign_2x12_lvl5" total="1"/>
+        <task action="consumeItemsAtInit" type="quest_item_elder_citysign_autographs" total="20"/>
+        <task action="harvestByKeyword" type="Premium" total="25"/>
+      </tasks>
+    </quest>
     <quest name="qm_test_resilient_actions" spawns_from="_manual" visible="true" delay="1"><tasks>
         <task action="harvestByClass" type="Residence" total="2"/>
         <task action="harvestItemByName" type="res_cottage3" total="2"/>

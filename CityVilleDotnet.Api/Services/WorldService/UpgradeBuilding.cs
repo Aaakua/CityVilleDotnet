@@ -38,7 +38,8 @@ internal sealed class UpgradeBuilding(CityVilleDbContext context) : AmfService<U
 
         var obj = world.GetBuildingByCoord(request.Building.Position.X, request.Building.Position.Y, request.Building.Position.Z);
         if (obj is null) return new CityVilleResponse().Error(GameErrorType.ForceReload);
-        if (request.Building.Id > 0 && request.Building.Id != obj.WorldFlatId)
+        if (request.Building.Id > 0 && ((request.Building.Id != obj.WorldFlatId && request.Building.Id != obj.TempId) ||
+            world.Objects.Count(o => o.WorldFlatId == request.Building.Id || o.TempId == request.Building.Id) != 1))
             return new CityVilleResponse().Error(GameErrorType.ForceReload);
         var gameItem = GameSettingsManager.Instance.GetItem(obj.ItemName);
 
@@ -96,6 +97,21 @@ internal sealed class UpgradeBuilding(CityVilleDbContext context) : AmfService<U
              (partnerBuild && gameItem.GetGates().Any(g => g.Name == "pre_upgrade")) ? "pre_upgrade" : null);
         if (upgradeGateName is not null && !gameItem.HasValidUpgradeGateGraph(upgradeGateName))
             return new CityVilleResponse().Error(GameErrorType.InvalidData);
+        // The original sign uses an explicit pre_upgrade inventory gate at every
+        // nonterminal stage. Never turn a lost inherited gate into a 9999 cash charge.
+        if (obj.ClassName == BuildingClassType.CitySign &&
+            (obj.ItemName == "citySign_2x12" || obj.ItemName is "citySign_2x12_lvl2" or "citySign_2x12_lvl3" or "citySign_2x12_lvl4" or "citySign_2x12_lvl5"))
+        {
+            var stage = obj.ItemName == "citySign_2x12" ? 1 : obj.ItemName[^1]-'0';
+            if (stage == 5) return new CityVilleResponse().Error(GameErrorType.InvalidState);
+            var gates = gameItem.GetGates().Where(g => g.Name == "pre_upgrade").ToArray();
+            if (gates.Length != 1 || gates[0].Type != "upgrade_inventory" || gates[0].Keys.Count != 4 ||
+                gates[0].Keys.Any(k => k is null || string.IsNullOrWhiteSpace(k.Name) || k.Amount <= 0) ||
+                gates[0].Keys.OfType<CityVilleDotnet.Common.Settings.GameSettings.GateKey>().Select(k => k.Name).Distinct(StringComparer.Ordinal).Count() != 4 ||
+                gameItem.Upgrade.IsRandom || gameItem.Upgrade.Name != $"citySign_2x12_lvl{stage+1}")
+                return new CityVilleResponse().Error(GameErrorType.InvalidData);
+            upgradeGateName = "pre_upgrade";
+        }
         var gateKeyCount = upgradeGateName is null ? 0 : gameItem.GetInventoryGateKeys(upgradeGateName).Count;
 
         if (partnerBuild && upgradeGateName is not null)
@@ -162,6 +178,7 @@ internal sealed class UpgradeBuilding(CityVilleDbContext context) : AmfService<U
 
         player.GiveUpgradeRewards(gameItem.Upgrade?.Rewards?.Rewards ?? []);
 
+        player.RefreshCitySignObjective();
         player.RefreshGlassFactoryObjectives();
         player.RefreshEnergyBonusObjectives();
         await context.SaveChangesAsync(cancellationToken);
