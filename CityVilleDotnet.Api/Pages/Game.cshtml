@@ -32,6 +32,13 @@
         const cvSafe = cvOptions.get("safe") === "1";
         const cvRenderer = cvOptions.get("renderer");
         const cvQuality = cvOptions.get("quality");
+        function cvShowEngineError() {
+            const show = () => {
+                cvShowEngineError();
+            };
+            if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", show, {once:true});
+            else show();
+        }
 	window.RufflePlayer = window.RufflePlayer || {};
 	window.RufflePlayer.config = {
 		allowScriptAccess: true,
@@ -124,12 +131,18 @@
 	}
 	else
 	{
-		<script type="text/javascript" src="@Model.RuffleModule" referrerpolicy="no-referrer" onerror="document.addEventListener('DOMContentLoaded',()=>{document.getElementById('cvLocalEngineError').hidden=false;},{once:true})"></script>
+		<script type="text/javascript" src="@Model.RuffleModule" referrerpolicy="no-referrer" onerror="cvShowEngineError()"></script>
 	}
 
 	<style>
 		#cvGame { width: 960px; height: 756px; }
 		#cvRotate, .cv-overlay-btn { display: none; }
+        #cvLocalEngineError:not([hidden]) { position: relative; z-index: 1060; }
+        #cvEngineCdnNotice { position: relative; z-index: 1047; }
+        @@media (pointer: coarse) {
+            #cvLocalEngineError:not([hidden]) { position: fixed; top: 48px; left: 8px; right: 8px; max-height: calc(100dvh - 64px); overflow: auto; }
+            #cvEngineCdnNotice { position: fixed; bottom: 8px; left: 48px; right: 8px; margin: 0; }
+        }
 
 		@@media (pointer: coarse) {
 			html, body { overflow: hidden; }
@@ -179,7 +192,7 @@
 </div>
 @if (Model.UseEngineCdn)
 {
-    <div class="alert alert-warning" role="status">Contingencia CDN activa: se carga código externo del emulador.
+    <div id="cvEngineCdnNotice" class="alert alert-warning" role="status">Contingencia CDN activa: se carga código externo del emulador.
         <a href="@(useSwf2es ? "?player=swf2es" : "?player=ruffle")">Volver al motor local</a>.
     </div>
 }
