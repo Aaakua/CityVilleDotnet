@@ -55,11 +55,24 @@ public sealed class NativeVisualCatalog
                     }).ToArray() ?? [],
                 UpgradeTarget = (string?)element.Element("upgrade")?.Attribute("item"),
                 UpgradePrice = (string?)element.Element("upgrade")?.Attribute("cashcost"),
+                PowerRule=ReadPowerRule(element),
                 MacroLayout=ReadMacroLayout(element,rects),
                 CompositePreview=name=="macro_keys_dubai"?"assets/keys/key_dubaiisland/key_dubaiisland_SW.png":null
             });
         }
         return new NativeVisualCatalog(items);
+    }
+
+    private static NativePowerRule? ReadPowerRule(XElement item)
+    {
+        var mechanics=item.Elements("mechanics").Elements("gameEventMechanics")
+            .Where(g=>(string?)g.Attribute("gameMode")=="load").Elements("mechanic")
+            .Where(m=>(string?)m.Attribute("type")=="streakData").ToArray();
+        if(mechanics.Length==0)return null;
+        if(mechanics.Length!=1)return new NativePowerRule("ambiguous",null,null,null,null,null);
+        var m=mechanics[0];
+        return new NativePowerRule("declared",(string?)m.Attribute("activeDuration"),(string?)m.Attribute("inactiveDuration"),
+            (string?)m.Attribute("maxStreakLength"),(string?)m.Attribute("consumableType"),(string?)m.Attribute("consumableQuantity"));
     }
 
     // The original XML declares the layout independently of the saved island.
@@ -131,9 +144,11 @@ public sealed record NativeVisualItem(string Name,string? Extends,string? SizeX,
     public NativeGate[] Gates { get; init; } = [];
     public string? UpgradeTarget { get; init; }
     public string? UpgradePrice { get; init; }
+    public NativePowerRule? PowerRule { get; init; }
     public NativeMacroLayout? MacroLayout { get; init; }
     public string? CompositePreview { get; init; }
 }
+public sealed record NativePowerRule(string Status,string? ActiveDuration,string? InactiveDuration,string? MaxStreakLength,string? ConsumableType,string? ConsumableQuantity);
 public sealed record NativeGate(string? Name,string? Type,string? Data,NativeGateKey[] Keys)
 {
     public NativeGateReference[] References { get; init; } = [];
