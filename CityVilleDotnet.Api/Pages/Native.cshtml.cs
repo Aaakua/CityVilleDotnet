@@ -53,7 +53,7 @@ public sealed class NativeModel(UserManager<ApplicationUser> users, CityVilleDbC
         var names = snapshot.Objects.SelectMany(o => new[] { o.ItemName, o.EffectiveItemName ?? o.ItemName, o.TargetBuildingName ?? o.ItemName }).Distinct(StringComparer.Ordinal).ToArray();
         var catalog = settings.NativeVisuals.Value;
         var visualItems = catalog.ForItems(names);
-        return new JsonResult(snapshot with { VisualItems = visualItems, MaterialCounts = NativeMaterialCount.ForGates(visualItems, player.InventoryItems), UpgradeChains = catalog.ForUpgradeChains(names), QuestDiagnostics = NativeQuestDiagnostic.From(QuestSettingsManager.Instance.GetAllQuests(),player.Quests) },
+        return new JsonResult(snapshot with { VisualItems = visualItems, MaterialCounts = NativeMaterialCount.ForGates(visualItems, player.InventoryItems), UpgradeChains = catalog.ForUpgradeChains(names), QuestDiagnostics = NativeQuestDiagnostic.From(QuestSettingsManager.Instance.GetAllQuests(),player.Quests), GovernorCampaign = settings.GovernorSaga.Value?.Inspect(QuestSettingsManager.Instance.GetAllQuests(),player.Quests) },
             new JsonSerializerOptions(JsonSerializerDefaults.Web));
     }
 }
@@ -65,6 +65,7 @@ public sealed record NativeCitySnapshot(int Version, string CityName, int Level,
     public NativeVisualItem[] VisualItems { get; init; } = [];
     public NativeUpgradeChain[] UpgradeChains { get; init; } = [];
     public NativeQuestDiagnostic[] QuestDiagnostics { get; init; } = [];
+    public NativeCampaign? GovernorCampaign { get; init; }
     public NativeMaterialCount[] MaterialCounts { get; init; } = [];
 
     public static NativeCitySnapshot From(Player player, World world, Func<WorldObject, (int Width, int Height)>? footprint = null) => new(1, world.WorldName, player.Level,
