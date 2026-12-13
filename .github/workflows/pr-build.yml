@@ -3,6 +3,7 @@ name: Build & test
 on:
   push:
     branches:
+      - validation-2012-html5-batch-33-input-safety
       - validation-2012-html5-batch-32-archive-art
       - validation-2012-html5-batch-31-mission-assets
       - main
