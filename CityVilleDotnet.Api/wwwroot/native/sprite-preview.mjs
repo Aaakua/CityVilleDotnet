@@ -59,6 +59,18 @@ export function staticMapSprite(object,item){
     return {path};
 }
 
+// The supplied original archive retains only the level-one SE building art.
+// Never alias that file to a higher level or invent a flag shader. This
+// opt-in overlay is explicitly marked as a lower-stage visual reference.
+export function parkMapSprite(object){
+    if(!object||String(object.className).toLowerCase()!=='municipal'||object.targetBuildingName||
+       object.constructionState!=null||object.contractName||![0,1].includes(object.direction)||
+       !['static','planted','grown'].includes(object.state)||
+       !/^mun_national_park_hq_[1-4]$/.test(object.itemName))return null;
+    return {path:'assets/municipals/mun_national_park_hq/mun_national_park_hq_lv1_SE.png',
+        approximate:object.itemName!=='mun_national_park_hq_1'||object.direction!==1};
+}
+
 // Approximate bottom-center placement above the projected footprint. This is
 // not the original Flash anchor transform. No image is stretched to its tile.
 export function staticMapRect(points,width,height,zoom){
