@@ -1197,12 +1197,16 @@ public partial class Player
         if (!item.Commodity.Any(x => x.Name == "goods")) desiredGoodType = "premium_goods";
 
         var toPay = leftToPay ?? commodityReq.Value;
-        var leftGoods = toPay - GetGoodsByType(desiredGoodType);
+        if (toPay < 0) throw new DomainException(GameErrorType.InvalidData);
+        var available = Math.Max(0, GetGoodsByType(desiredGoodType));
+        var leftGoods = toPay - available;
 
         if (leftGoods > 0)
         {
             if (desiredGoodType == "premium_goods" || !item.Commodity.Any(x => x.Name == "premium_goods")) throw new DomainException(GameErrorType.NotEnoughMoney);
 
+            // Preflight both balances before touching tracked inventory.
+            if (PremiumGoods < leftGoods) throw new DomainException(GameErrorType.NotEnoughMoney);
             var toRemove = toPay - leftGoods;
 
             if (toRemove > 0)
