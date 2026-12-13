@@ -114,4 +114,27 @@ public sealed class NativeVisualCatalogTests
         Assert.Equal("limit",chain.Status);
         Assert.Equal(32,chain.Steps.Length);
     }
+
+    [Fact]
+    public void PreservesRealArchiveInheritancePhasesFrameRatesAndMacroRectangles()
+    {
+        const string xml="""
+        <settings><items><item name="macro_keys_dubai" derivesFrom="base"><image name="static" direction="ALL" phase="test">
+        <hotspots><hotspot x="0.6" y="0.2"/></hotspots><image type="building" className="AnimatedBitmap" frameWidth="206.0" frameHeight="130.0" numFrames="30" fps="18"><asset name="base" url="assets/atlas.png"/></image></image>
+        <mechanics><gameEventMechanics gameMode="GMPlay"><mechanic type="macroObject" explodeToRect="macro_dubai_rect" macroPrefix="macro_fishing_rect" gateName="pre_upgrade"/></gameEventMechanics></mechanics></item></items>
+        <worldRects><worldRect name="macro_dubai_rect"><width>10</width><height>10</height><objects><object id="wr0_item" itemName="bus_key_dubai_coaster" x="6" y="6" direction="0"/></objects></worldRect></worldRects></settings>
+        """;
+        var item=Assert.Single(NativeVisualCatalog.Read(Encoding.UTF8.GetBytes(xml)).ForItems(["macro_keys_dubai"]));
+        Assert.Equal("base",item.Extends);
+        var group=Assert.Single(item.Groups);Assert.Equal("test",group.Phase);
+        Assert.Equal("0.6",Assert.Single(group.Hotspots).X);
+        var layer=Assert.Single(group.Layers);Assert.Equal("18",layer.Fps);Assert.Equal("building",layer.Type);
+        Assert.Equal("base",Assert.Single(layer.AssetRoles).Name);
+        var macro=Assert.IsType<NativeMacroLayout>(item.MacroLayout);
+        Assert.Equal("declared",macro.Status);Assert.Equal("10",macro.Width);Assert.Equal("pre_upgrade",macro.Gate);
+        Assert.Equal("macro_fishing_rect",macro.Prefix);
+        Assert.Equal("bus_key_dubai_coaster",Assert.Single(macro.Children).ItemName);
+        Assert.Equal("6",macro.Children[0].X);
+        Assert.Equal("assets/keys/key_dubaiisland/key_dubaiisland_SW.png",item.CompositePreview);
+    }
 }
