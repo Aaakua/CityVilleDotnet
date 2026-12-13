@@ -1,3 +1,4 @@
+using CityVilleDotnet.Common.Enums;
 using CityVilleDotnet.Api.Common.Amf;
 using CityVilleDotnet.Api.Features.Gateway.Endpoint;
 using CityVilleDotnet.Common.Settings;
@@ -37,13 +38,18 @@ public class Explode(CityVilleDbContext context) : AmfService<ExplodeRequest>
         var worldRect = GameSettingsManager.Instance.GetWorldRect(mechanic.ExplodeToRect)
                         ?? throw new Exception($"Can't find world rect {mechanic.ExplodeToRect}");
 
+        if (!ExplodePreflight.TryPrepare(world,owner,worldRect,request.Params?.TempIds,out var tempIds))
+            return new CityVilleResponse().Error(GameErrorType.InvalidData);
+
         if (mechanic.GateName is not null)
         {
+            if (!player.CanConsumeInventoryGate(gameItem,mechanic.GateName))
+                return new CityVilleResponse().Error(GameErrorType.InvalidState);
             foreach (var consumed in player.ConsumeInventoryGate(gameItem, mechanic.GateName))
                 context.Set<InventoryItem>().Remove(consumed);
         }
 
-        world.Explode(owner, worldRect, request.Params.TempIds.ToDictionary(x => x.Key, x => Convert.ToInt32(x.Value)));
+        world.Explode(owner, worldRect, tempIds);
         context.Remove(owner);
 
         world.CalculatePopulation();
