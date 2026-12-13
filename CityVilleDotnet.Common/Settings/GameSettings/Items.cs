@@ -661,7 +661,7 @@ public class GatesItem
     [XmlAttribute("data")] public string? Data { get; set; }
     [XmlAttribute("masteryLevel")] public int MasteryLevel { get; set; }
     [XmlAttribute("dynamicTuning")] public string? DynamicTuning { get; set; }
-    [XmlElement("key")] public required List<GateKey?> Keys { get; set; }
+    [XmlElement("key")] public required List<GateKey?> Keys { get; set; } = [];
     [XmlArray("gateList")]
     [XmlArrayItem("key")] public List<GateKey?> GateReferences { get; set; } = [];
 }
