@@ -28,14 +28,14 @@ internal sealed class Harvest(CityVilleDbContext context, ILogger<Harvest> logge
         var user = await context.Set<Player>()
             .AsSplitQuery()
             .Include(x => x.Worlds.Where(w => w.Type == w.Player!.LastPlayedWorldType))
-            .ThenInclude(x => x.Objects.Where(o => (o.X == request.Building.Position.X && o.Y == request.Building.Position.Y) || globalTableProviders.Contains(o.ItemName) || hubNames.Contains(o.ItemName) || o.ClassName == BuildingClassType.DockHouse || o.ClassName == BuildingClassType.Pier || o.EnergyModifier > 0))
+            .ThenInclude(x => x.Objects.Where(o => (o.X == request.Building.Position.X && o.Y == request.Building.Position.Y) || globalTableProviders.Contains(o.ItemName) || hubNames.Contains(o.ItemName) || o.ClassName == BuildingClassType.DockHouse || o.ClassName == BuildingClassType.Pier || o.EnergyModifier > 0 || o.ActivationTime != null || o.InactiveTime != null))
             .ThenInclude(x => x.FranchiseLocation)
             .Include(x => x.Worlds.Where(w => w.Type == w.Player!.LastPlayedWorldType))
-            .ThenInclude(x => x.Objects.Where(o => (o.X == request.Building.Position.X && o.Y == request.Building.Position.Y) || globalTableProviders.Contains(o.ItemName) || hubNames.Contains(o.ItemName) || o.ClassName == BuildingClassType.DockHouse || o.ClassName == BuildingClassType.Pier || o.EnergyModifier > 0))
+            .ThenInclude(x => x.Objects.Where(o => (o.X == request.Building.Position.X && o.Y == request.Building.Position.Y) || globalTableProviders.Contains(o.ItemName) || hubNames.Contains(o.ItemName) || o.ClassName == BuildingClassType.DockHouse || o.ClassName == BuildingClassType.Pier || o.EnergyModifier > 0 || o.ActivationTime != null || o.InactiveTime != null))
             .ThenInclude(x => x.Workers)
             .Include(x => x.InventoryItems)
             .Include(x => x.SeenFlags)
-            .Include(x => x.Quests.Where(q => q.QuestType == QuestType.Active))
+            .Include(x => x.Quests)
             .Include(x => x.Collections)
             .ThenInclude(x => x.Items)
             .Include(x => x.Masteries)
@@ -48,8 +48,13 @@ internal sealed class Harvest(CityVilleDbContext context, ILogger<Harvest> logge
 
         var world = user.GetWorld();
 
-        var obj = world.GetBuildingByCoord(request.Building.Position.X, request.Building.Position.Y, request.Building.Position.Z);
-        if (obj is null)
+        var pos = request.Building.Position;
+        var candidates = world.Objects.Where(o => o.StoredInId is null && !o.Deleted &&
+            o.X == pos.X && o.Y == pos.Y && (o.Z ?? 0) == pos.Z).ToArray();
+        if (candidates.Length != 1)
+            return new CityVilleResponse().Error(GameErrorType.ForceReload);
+        var obj = candidates[0];
+        if (request.Building.Id > 0 && obj.WorldFlatId != request.Building.Id && obj.TempId != request.Building.Id)
             return new CityVilleResponse().Error(GameErrorType.ForceReload);
 
         var itemName = obj.GetItemName();
@@ -112,7 +117,14 @@ internal sealed class Harvest(CityVilleDbContext context, ILogger<Harvest> logge
             if (workerBonus?.Field == "premium_goods" && obj.Workers.Count > 0)
                 premiumGoodsMultiplier += obj.Workers.Count * workerBonus.PercentModifier / 100.0;
 
-            (coinYield, cashYield) = obj.Harvest(ServerUtils.GetActionTime(request.ClientEnqueueTime));
+            // The original National Park HQ has 1–2.3 second cycles. Backdating
+            // its next cycle by up to 60 seconds can make it immediately ready.
+            // Keep the original XML duration and rewards; start the next cycle
+            // at server receipt, not an earlier queued client timestamp.
+            var park = obj.ItemName is "mun_national_park_hq_1" or "mun_national_park_hq_2" or
+                "mun_national_park_hq_3" or "mun_national_park_hq_4";
+            var nextCycle = park ? ServerUtils.GetCurrentTime() : ServerUtils.GetActionTime(request.ClientEnqueueTime);
+            (coinYield, cashYield) = obj.Harvest(nextCycle);
             secureRands = user.CollectDoobersRewards(itemName, coinMultiplier: coinMultiplier, premiumGoodsMultiplier: premiumGoodsMultiplier);
 
             if (obj.ClassName == BuildingClassType.HarvestableShip && contractName is not null)
@@ -125,12 +137,12 @@ internal sealed class Harvest(CityVilleDbContext context, ILogger<Harvest> logge
             logger.LogDebug("Secure rands {Join}", string.Join(",", secureRands));
         logger.LogDebug("Secure rands {SecureRandsCount}", secureRands.Count);
 
-        // Recount objectives only against the complete object set and quest history.
+        // Recount objectives only against the complete object set; quest history was loaded above.
         // The initial filtered query is deliberately small for ordinary harvests.
         if (user.Quests.Any(q=>q.QuestType==QuestType.Active))
         {
             await context.Entry(world).Collection(w=>w.Objects).Query().LoadAsync(cancellationToken);
-            await context.Entry(user).Collection(p=>p.Quests).Query().LoadAsync(cancellationToken);
+            user.RefreshPowerTimers();
         }
 
         // Mastery is part of this harvest; count it before recalculating snapshot objectives.
@@ -161,6 +173,7 @@ internal sealed class Harvest(CityVilleDbContext context, ILogger<Harvest> logge
             user.HandleQuestsProgress("harvestBusinessByKeyword", itemName: itemName);
         }
 
+        user.RefreshEnergyBonusObjectives();
         if (user.HasActiveGlassFactoryQuest())
             user.RefreshGlassFactoryObjectives();
 
@@ -189,4 +202,5 @@ public class HarvestRequest
 public class BuildingHarvestRequest
 {
     [AmfParam("position")] public PerformActionPositionRequest Position { get; set; } = new();
+    [AmfParam("id")] public int Id { get; set; }
 }
