@@ -179,4 +179,32 @@ public class EnergyQuestRefreshTests(DatabaseFixture fixture) : IntegrationTest(
         player.HandleQuestsProgress("harvestItemByName",itemName:"res_cottage3");
         Assert.Equal(new[]{0,1,0,0,0,1,0,1},quest.Progress);
     }
+
+    [Fact]
+    public void DuplicateActiveInitQuestsDoNotChargeMaterials()
+    {
+        var player=Faker.Player();
+        player.AddItem("test_pamphlet",10);
+        var first=Quest.Create("qm_test_consume_items",2,QuestType.Active);
+        var second=Quest.Create(first.Name,2,QuestType.Active);
+        player.Quests.Add(first);player.Quests.Add(second);
+        Assert.Empty(player.ConsumeQuestInitItems());
+        Assert.Equal(10,player.CountInventoryItem("test_pamphlet"));
+        Assert.Equal(0,first.Progress[0]);Assert.Equal(0,second.Progress[0]);
+    }
+
+    [Theory]
+    [InlineData(-1,0)]
+    [InlineData(0,-1)]
+    public void InvalidInitCountersDoNotChargeMaterials(int progress,int purchased)
+    {
+        var player=Faker.Player();
+        player.AddItem("test_pamphlet",10);
+        var quest=Quest.Create("qm_test_consume_items",2,QuestType.Active);
+        quest.Progress[0]=progress;quest.Purchased[0]=purchased;
+        player.Quests.Add(quest);
+        Assert.Empty(player.ConsumeQuestInitItems());
+        Assert.Equal(10,player.CountInventoryItem("test_pamphlet"));
+        Assert.Equal(progress,quest.Progress[0]);Assert.Equal(purchased,quest.Purchased[0]);
+    }
 }
