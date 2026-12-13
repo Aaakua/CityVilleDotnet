@@ -242,49 +242,44 @@ public class GameItem
         return GetGates().FirstOrDefault(x => x.Name == gateName && x.Type == "status");
     }
 
-    // Composite gates only reference their sub gates by name (CompositeGate::takeKeys)
+    // Traverse composite gate references iteratively. Track only the active
+    // path, so a shared child keeps its original multiplicity and order.
+    private IEnumerable<GatesItem> ResolveGateLeaves(string gateName, Func<GatesItem,bool> composite)
+    {
+        var gates = GetGates();
+        var active = new HashSet<string>(StringComparer.Ordinal);
+        var pending = new Stack<(string Name,bool Exit)>();
+        pending.Push((gateName,false));
+        while (pending.TryPop(out var entry))
+        {
+            if (entry.Exit) { active.Remove(entry.Name); continue; }
+            var gate = gates.FirstOrDefault(x => x.Name == entry.Name);
+            if (gate is null) continue;
+            if (!composite(gate)) { yield return gate; continue; }
+            if (!active.Add(entry.Name))
+                throw new InvalidOperationException($"Cyclic composite gate {Name}/{entry.Name}");
+            pending.Push((entry.Name,true));
+            for (var i=gate.Keys.Count-1;i>=0;i--)
+                if (gate.Keys[i] is { } key) pending.Push((key.Name,false));
+        }
+    }
+
+    // CompositeGate::takeKeys
     public List<GateKey> GetInventoryGateKeys(string gateName)
     {
-        var gate = GetGates().FirstOrDefault(x => x.Name == gateName);
-
-        if (gate is null) return [];
-
-        var keys = gate.Keys.Where(x => x is not null).Select(x => x!);
-
-        if (gate.Type == "composite")
-            return keys.SelectMany(x => GetInventoryGateKeys(x.Name)).ToList();
-
-        // if null => inventory by default
-        // PartnerBuild feed/grind gates are inventory-backed, not per-object counters.
-        if (!string.IsNullOrEmpty(gate.Type) && gate.Type is not ("inventory" or "upgrade_inventory") &&
-            !(gate.Type == "mechanic_inventory" && gate.Data == "currentInventory")) return [];
-
-        return keys.ToList();
+        return ResolveGateLeaves(gateName,g => g.Type == "composite")
+            .Where(g => string.IsNullOrEmpty(g.Type) || g.Type is "inventory" or "upgrade_inventory" ||
+                (g.Type == "mechanic_inventory" && g.Data == "currentInventory"))
+            .SelectMany(g => g.Keys.OfType<GateKey>()).ToList();
     }
 
     // InventoryGate::addGlobalTable
     public List<QuestOverrideTable> GetGateOverrideTables(string gateName)
     {
-        var gate = GetGates().FirstOrDefault(x => x.Name == gateName);
-
-        if (gate is null)
-        {
-            return [];
-        }
-
-        var keys = gate.Keys.OfType<GateKey>();
-
-        if (gate.Type is "composite" or "composite_recipe")
-        {
-            return keys.SelectMany(x => GetGateOverrideTables(x.Name)).ToList();
-        }
-
-        if (!string.IsNullOrEmpty(gate.Type) && gate.Type is not ("inventory" or "upgrade_inventory" or "recipe_gate" or "mechanic_inventory" or "crinventory"))
-        {
-            return [];
-        }
-
-        return keys.Where(x => x.Viral == "grindable").SelectMany(x => x.OverrideTables).ToList();
+        return ResolveGateLeaves(gateName,g => g.Type is "composite" or "composite_recipe")
+            .Where(g => string.IsNullOrEmpty(g.Type) || g.Type is "inventory" or "upgrade_inventory" or "recipe_gate" or "mechanic_inventory" or "crinventory")
+            .SelectMany(g => g.Keys.OfType<GateKey>())
+            .Where(k => k.Viral == "grindable").SelectMany(k => k.OverrideTables).ToList();
     }
 
     public RemodelDefinitionItem? GetRemodelDefinitionByName(string itemName)
@@ -388,16 +383,20 @@ public class GameItem
 
     public GameItem GetFirstDeriveItem(GameItem item)
     {
-        if (item.DerivesFrom is not null)
+        return ResolveDerivationRoot(item, name => GameSettingsManager.Instance.GetItem(name));
+    }
+
+    public static GameItem ResolveDerivationRoot(GameItem item, Func<string, GameItem?> find)
+    {
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        while (true)
         {
-            var parentItem = GameSettingsManager.Instance.GetItem(item.DerivesFrom);
-
-            if (parentItem is null) return item;
-
-            return GetFirstDeriveItem(parentItem);
+            if (!seen.Add(item.Name))
+                throw new InvalidOperationException($"Cyclic item derivation at {item.Name}");
+            if (item.DerivesFrom is not { } parent || find(parent) is not { } next)
+                return item;
+            item = next;
         }
-
-        return item;
     }
 
     public string? GetDefaultCommodityName()
