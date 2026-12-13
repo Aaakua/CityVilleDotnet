@@ -199,6 +199,16 @@
                 </rewards>
             </upgrade>
         </item>
+        <item name="test_mun_cash_self_upgrade" type="municipal" buyable="true">
+            <population cap="100"/>
+            <sizeX>3</sizeX>
+            <sizeY>3</sizeY>
+            <gates/>
+            <upgrade item="test_mun_cash_self_upgrade" cashcost="80">
+                <requirements/>
+                <rewards><reward type="coin" value="100"/></rewards>
+            </upgrade>
+        </item>
         <item name="test_mun_cash_upgradable_2" type="municipal" buyable="false">
             <population cap="300"/>
             <sizeX>3</sizeX>
