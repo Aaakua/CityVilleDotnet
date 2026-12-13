@@ -806,8 +806,14 @@ public partial class Player
         {
             foreach (var function in questItem.Init.Functions.Where(f => f.Name == "grantItemOnInit"))
             {
-                AddItem(function.ItemName);
                 granted = true;
+                if (function.ItemName == "macro_keys_land_hillside" && questItem.Name == "q_keys_hillside" &&
+                    (HasSeenFlag("grantHillside2012") || InventoryItems.Any(i => i.Name == function.ItemName) ||
+                     Worlds.Any(w => w.MacroObjects.Any(m => m.ParentItemName == function.ItemName) ||
+                         w.Objects.Any(o => o.ItemName is "macro_keys_land_hillside" or "deco_keys_hillside_bg" or
+                             "deco_key_hillside_anim" || o.ItemName.StartsWith("res_key_hillside_house", StringComparison.Ordinal)))))
+                    continue;
+                AddItem(function.ItemName);
             }
         }
 

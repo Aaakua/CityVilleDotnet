@@ -845,6 +845,7 @@ public static class CompatibleGameSettings
         RepairEuroStadiumOverlays(doc, exact, logger);
         RepairGlassDanceClubOverlays(doc, exact, logger);
         RepairArea51AndWeddingOverlays(doc, exact, logger);
+        LocalArtwork.FilterMissingEffects(doc, exact);
         RepairBridgeVisualPairs(doc, exact, logger);
         logger.LogInformation("Visual compatibility XML: repaired {Count} animation references ({Angles} alternate orientations)", changed, otherAngles);
         using var stream = new MemoryStream();

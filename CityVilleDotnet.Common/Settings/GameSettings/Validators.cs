@@ -55,6 +55,9 @@ public class ValidateGroup
 [Serializable]
 public class ValidateFunc
 {
+    [XmlAttribute("experiment")] public string? Experiment { get; set; }
+    [XmlAttribute("variant")] public string? VariantText { get; set; }
+    [XmlIgnore] public int? Variant => int.TryParse(VariantText, out var n) ? n : null;
     [XmlAttribute("_class")] public string? Class { get; set; }
     [XmlAttribute("_name")] public string? Name { get; set; }
     [XmlAttribute("level")] public int Level { get; set; }

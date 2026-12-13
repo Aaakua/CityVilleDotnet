@@ -7,6 +7,7 @@ namespace CityVilleDotnet.Common.Settings;
 
 public class GameSettingsManager
 {
+    public IReadOnlyList<DistrictItem> DistrictItems { get; private set; } = [];
     private static GameSettingsManager? _instance;
     private static readonly object Lock = new();
     public static readonly HashSet<string> GlobalTableModifierTypes = [];
@@ -197,6 +198,11 @@ public class GameSettingsManager
                     _tieredValues[tieredValue.Name] = tieredValue;
                 }
             }
+
+            DistrictItems = gameSettings.GrantItems
+                .Where(g => g is { Key: "grantSolarMall", Names: "mall_solar", Validator: "mall_solarValidator" }
+                    or { Key: "grantBroadway", Names: "macro_broadway", Validator: "broadwayValidation" })
+                .GroupBy(g => g.Key).Where(g => g.Count() == 1).Select(g => g.Single()).ToList();
 
             if (gameSettings.Validators is not null)
             {

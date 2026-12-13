@@ -1,0 +1,9 @@
+# Local art and recovery tests
+
+I use the surviving 2012 XML, the local archive and AI assistance for implementation, testing, translation, documentation and these new visual approximations. I keep GPL-3.0 and original credits. I publish no art, player data, logs or keys.
+
+I let original paths and case recovery win. I stage optional local PNGs under the ignored wwwroot/local-art-v1 folder, mirrored below the assets prefix. The manifest.json array records path, width, height, sha256 (uppercase) and source (generated-local). I require a matching hash and decoded size and return X-CityVille-Asset generated-local with no-store. I remove unavailable single-atlas animated layers for the hill and Broadway in compatible XML only. Restart the API after changing the pack. Moving the optional directory out restores the prior static fallback. I probe SQL master before migrations and never retry a migration.
+
+I test the park clock and sign upgrade together in Lab. I require the original grantItems and validated level for the mall and a positive configured Broadway variant for the theater. Unknown conditions block delivery. Existing inventory, construction targets, transformed objects, other worlds and persisted grant flags prevent repeated recovery. I leave purchase rules and rewards intact. I check a second login, the sign material boundary and the hill's seven objects separately.
+
+In Native I keep the snapshot read-only. I display saved sign text only for long signs and compose provisional map layers using each saved position. Generated files are allowed on the map only. I keep the original-art inspector strict. Active FPS measures redraws and the peak image estimate counts decoded RGBA pixels, not process memory. I treat missing timelines, approximate anchors and experimental variants as unverified until tested in the client.

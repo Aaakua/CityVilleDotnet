@@ -16,6 +16,9 @@ internal sealed class InitUser(CityVilleDbContext context, ILogger<InitUser>? lo
 {
     public override async Task<ASObject> HandlePacket(object[] @params, Guid playerId, CancellationToken cancellationToken)
     {
+        // The existing player update serializes simultaneous logins until inventory and flags are saved.
+        await using var login = context.Database.CurrentTransaction is null && context.Database.IsSqlServer()
+            ? await context.Database.BeginTransactionAsync(cancellationToken) : null;
         // Always start at the main world when loading the game
         // Also avoid an issue with bitmap size between worlds (GameWorld.as:2840)
         await context.Set<Player>()
@@ -40,6 +43,7 @@ internal sealed class InitUser(CityVilleDbContext context, ILogger<InitUser>? lo
         var trackedUser = await context.Set<Player>()
             .AsSplitQuery()
             .Include(x => x.Quests)
+            .Include(x => x.SeenFlags)
             .Include(x => x.InventoryItems)
             .Include(x => x.Worlds.Where(w => w.Type == w.Player!.LastPlayedWorldType))
             .ThenInclude(x => x!.Objects)
@@ -72,11 +76,26 @@ internal sealed class InitUser(CityVilleDbContext context, ILogger<InitUser>? lo
             trackedUser.RefreshPowerTimers();
             trackedUser.RefreshEnergyBonusObjectives();
             trackedUser.RefreshCitySignObjective();
+            if (trackedUser.Level >= 20 && trackedUser.Quests.Any(q => q.QuestType == QuestType.Active &&
+                q.Name is "q_mall_solar" or "qf_broadway_fantasm" or "q_keys_hillside"))
+            {
+                var worlds = context.Set<Player>().Where(p => p.Id == playerId).SelectMany(p => p.Worlds);
+                var objects = await worlds.SelectMany(w => w.Objects)
+                    .Select(o => new { o.ItemName, o.TargetBuildingName }).ToListAsync(cancellationToken);
+                var owned = objects.SelectMany(o => new[] { o.ItemName, o.TargetBuildingName ?? "" }).ToHashSet();
+                owned.UnionWith(await worlds.SelectMany(w => w.MacroObjects)
+                    .Select(m => m.ParentItemName).ToListAsync(cancellationToken));
+                var variants = ServiceProvider?.GetService<IConfiguration>()?.GetSection("experiments")
+                    .Get<List<CityVilleDotnet.Api.Pages.Experiment>>()?.Where(e => e.Name == DistrictGrants.Broadway).ToArray();
+                DistrictGrants.Apply(trackedUser, owned, variants?.Length == 1 ? variants[0].Variant : null);
+            }
         }
         trackedUser.ResumeGovernorVampireFourth();
         
 
         await context.SaveChangesAsync(cancellationToken);
+
+        if (login != null) await login.CommitAsync(cancellationToken);
 
         var user = await context.Set<Player>()
             .AsSplitQuery()

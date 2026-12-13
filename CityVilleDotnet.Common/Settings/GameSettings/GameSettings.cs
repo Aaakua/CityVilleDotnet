@@ -6,6 +6,8 @@ namespace CityVilleDotnet.Common.Settings.GameSettings;
 [XmlRoot("settings")]
 public class GameSettings
 {
+    [XmlArray("grantItems"), XmlArrayItem("item")]
+    public List<DistrictItem> GrantItems { get; set; } = [];
     [XmlElement("items")] public required ItemsContainer Items { get; set; }
 
     [XmlElement("mechanicPacks")] public MechanicPacksContainer? MechanicPacks { get; set; }
@@ -31,4 +33,10 @@ public class GameSettings
     [XmlElement("preyGroups")] public PreyGroupsContainer? PreyGroups { get; set; }
     [XmlElement("dynamicTunings")] public DynamicTuningsContainer? DynamicTunings { get; set; }
     [XmlArray("commodities"), XmlArrayItem("commodity")] public List<CommodityItem> Commodities { get; set; } = [];
+}
+public class DistrictItem
+{
+    [XmlAttribute("key")] public string Key { get; set; } = "";
+    [XmlAttribute("names")] public string Names { get; set; } = "";
+    [XmlAttribute("validator")] public string Validator { get; set; } = "";
 }
