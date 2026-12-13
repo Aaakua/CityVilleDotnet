@@ -55,6 +55,13 @@ public class FallbackAssetMiddleware(
                     return;
                 }
 
+                if (AuditedArchiveAliases.Find(env.WebRootPath, requestPath) is { } archiveDonor)
+                {
+                    context.Response.Headers["X-CityVille-Asset"] = "audited-archive-alias";
+                    await SendFallbackAsync(context, archiveDonor, "image/png");
+                    return;
+                }
+
                 if (await TryRecoverOriginalMapIconAsync(context, requestPath)) return;
 
                 var fallbackFile = GetConfiguredFallback(requestPath, logPath);
