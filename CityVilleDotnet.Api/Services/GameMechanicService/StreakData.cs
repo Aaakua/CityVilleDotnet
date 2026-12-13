@@ -18,7 +18,7 @@ internal sealed class StreakData(CityVilleDbContext context) : AmfService<Streak
             .AsSplitQuery()
             .Include(x => x.Worlds.Where(w => w.Type == w.Player!.LastPlayedWorldType))
             .ThenInclude(x => x!.Objects.Where(o => o.WorldFlatId == request.ObjectId || o.TempId == request.ObjectId ||
-                (!o.Deleted && o.StoredInId == null && o.EnergyModifier > 0)))
+                (!o.Deleted && o.StoredInId == null && (o.EnergyModifier > 0 || o.StreakLength > 0))))
             .Include(x => x.Quests.Where(q => q.QuestType == QuestType.Active))
             .FirstOrDefaultAsync(x => x.Id == playerId, cancellationToken);
 
@@ -31,20 +31,12 @@ internal sealed class StreakData(CityVilleDbContext context) : AmfService<Streak
         if (obj.Deleted || obj.StoredInId is not null)
             return new CityVilleResponse().Error(GameErrorType.InvalidState);
 
-        var gameItem = GameSettingsManager.Instance.GetItem(obj.ItemName) ?? throw new Exception($"Can't find game item for {obj.ItemName}");
-
-        if (gameItem.Mechanics is null)
-            throw new Exception("No mechanics found for this item");
-
-        var gameMode = gameItem.Mechanics.GetMechanicByGameMode(request.GameMode);
-
-        if (gameMode is null)
-            throw new Exception($"No mechanics game mode {request.GameMode} found");
-
-        var mechanic = gameMode.GetMechanicItemByType("streakData");
-
-        if (mechanic is null)
-            throw new Exception("No streakData mechanic found for this item");
+        if (string.IsNullOrWhiteSpace(request.GameMode))
+            return new CityVilleResponse().Error(GameErrorType.InvalidData);
+        var gameItem = GameSettingsManager.Instance.GetItem(obj.ItemName);
+        var mechanic = gameItem?.Mechanics?.GetMechanicByGameMode(request.GameMode)?.GetMechanicItemByType("streakData");
+        if (gameItem is null || mechanic is null || mechanic.ActiveDuration < 0 || mechanic.InactiveDuration < 0)
+            return new CityVilleResponse().Error(GameErrorType.InvalidData);
 
         if (request.ExtraData is null || !request.ExtraData.TryGetValue("action", out var rawAction) ||
             rawAction is not string action || string.IsNullOrWhiteSpace(action))
