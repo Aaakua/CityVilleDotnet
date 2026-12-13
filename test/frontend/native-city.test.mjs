@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {project,unproject,depthOrder,zoomAt,hitDiamond,validateSnapshot,footprintCorners,hitFootprint,fitCity,cityBounds,focusBounds,resizeView,dragResult,pickObject,indexVisualItems,restoreSelection,constructionProgress,infrastructureStatus,findCityObjects,focusObject,declaredRequirements,indexMaterialCounts,terrainPlan,visibleTerrainPolygon,buildObjectSearchIndex,searchObjectIndex,summarizeCityDiagnostics} from '../../CityVilleDotnet.Api/wwwroot/native/iso-core.mjs';
+import {project,unproject,depthOrder,zoomAt,hitDiamond,validateSnapshot,footprintCorners,hitFootprint,fitCity,cityBounds,focusBounds,resizeView,dragResult,pickObject,indexVisualItems,restoreSelection,constructionProgress,infrastructureStatus,findCityObjects,focusObject,declaredRequirements,indexMaterialCounts,terrainPlan,visibleTerrainPolygon,buildObjectSearchIndex,searchObjectIndex,summarizeCityDiagnostics,powerClock} from '../../CityVilleDotnet.Api/wwwroot/native/iso-core.mjs';
 test('projection origin and axes',()=>{assert.deepEqual(project(0,0),{x:0,y:0});assert.deepEqual(project(1,0),{x:32,y:16});assert.deepEqual(project(0,1),{x:-32,y:16});});
 test('inverse supports negative coordinates and elevation',()=>{for(const p of [[2,8,0],[-9,4,3],[0,-1,4]]){const q=project(...p);assert.deepEqual(unproject(q.x,q.y,p[2]),{x:p[0],y:p[1]});}});
 test('depth ordering deterministic and nonmutating',()=>{const a=[{id:2,x:3,y:1,z:0},{id:3,x:1,y:1,z:0},{id:1,x:3,y:1,z:0}];assert.deepEqual(depthOrder(a).map(o=>o.id),[3,1,2]);assert.equal(a[0].id,2);});
@@ -278,4 +278,31 @@ test('nested gate diagnostics reject assumptions about missing, ambiguous and se
  assert.match(keys[1],/referencia ambigua.*referencia repetida/);
  assert.match(keys[2],/autorreferencia/);
  assert.match(keys[4],/sin nombre/);
+});
+
+const powerRule={status:'declared',activeDuration:'43200',inactiveDuration:'86400',maxStreakLength:'7',consumableType:'goods',consumableQuantity:'600'};
+const savedPower={className:'PowerStation',streakLength:1,energyModifier:1,activationTime:100,inactiveTime:null};
+test('power clock estimates active boundary using server snapshot rather than browser time',()=>{
+ const active=powerClock(savedPower,powerRule,43299);
+ assert.equal(active.status,'active');assert.equal(active.remaining,1);assert.equal(active.quantity,600);
+ const inactive=powerClock(savedPower,powerRule,43300);
+ assert.equal(inactive.status,'inactive');assert.equal(inactive.periods,0);assert.equal(inactive.remaining,86401);
+ assert.equal(savedPower.activationTime,100);
+});
+test('power clock observes strict inactive decay boundary and multiple missed periods',()=>{
+ const inactive={...savedPower,activationTime:null,inactiveTime:100};
+ assert.equal(powerClock(inactive,powerRule,86500).periods,0);
+ assert.equal(powerClock(inactive,powerRule,86500).remaining,1);
+ assert.equal(powerClock(inactive,powerRule,86501).periods,1);
+ assert.equal(powerClock(inactive,powerRule,172901).periods,2);
+});
+test('power clock refuses unknown dates, malformed metadata and ambiguous declarations',()=>{
+ assert.equal(powerClock(savedPower,powerRule,99).status,'future-timestamp');
+ assert.equal(powerClock(savedPower,powerRule,null).status,'unknown');
+ assert.equal(powerClock({...savedPower,inactiveTime:100},powerRule,100).status,'unknown');
+ assert.equal(powerClock({...savedPower,activationTime:null},powerRule,100).status,'unrecorded');
+ assert.equal(powerClock(savedPower,{...powerRule,activeDuration:'0'},100).status,'invalid');
+ assert.equal(powerClock(savedPower,{...powerRule,consumableType:'unsupported'},100).status,'invalid');
+ assert.equal(powerClock(savedPower,{status:'ambiguous'},100).status,'ambiguous');
+ assert.equal(powerClock(savedPower,null,100),null);
 });
