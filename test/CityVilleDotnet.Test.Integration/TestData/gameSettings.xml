@@ -1294,6 +1294,11 @@
         <item name="test_upgrade_bad_price" type="municipal"><sizeX>2</sizeX><sizeY>2</sizeY><gates/><upgrade item="test_mun_cash_upgradable_2" cashcost="-5"/></item>
         <item name="test_upgrade_malformed_price" type="municipal"><sizeX>2</sizeX><sizeY>2</sizeY><gates/><upgrade item="test_mun_cash_upgradable_2" cashcost="invalid"/></item>
         <item name="test_upgrade_material_gate" type="municipal"><sizeX>2</sizeX><sizeY>2</sizeY><gates><gate name="pre_upgrade" type="inventory"><key name="test_gate_material" amount="2"/></gate></gates><upgrade item="test_mun_cash_upgradable_2" cashcost="80"/></item>
+        <!-- Synthetic purchase and construction costs, not historical game values. -->
+        <item name="test_paid_bridge" type="bridge"><cost>200</cost><sizeX>3</sizeX><sizeY>3</sizeY><construction>construction_3x3_2stage</construction><grantedExpansionType>test_expand_12_12</grantedExpansionType><grantedExpansionsOnPlace>-12|-36</grantedExpansionsOnPlace><gates/></item>
+        <item name="test_negative_bridge" type="bridge"><cost>-5</cost><sizeX>3</sizeX><sizeY>3</sizeY><construction>construction_3x3_2stage</construction><grantedExpansionType>test_expand_12_12</grantedExpansionType><grantedExpansionsOnPlace>-12|-36</grantedExpansionsOnPlace><gates/></item>
+        <item name="test_negative_work" type="constructionSite" className="ConstructionSite"><numberOfStages>2</numberOfStages><energyCostPerBuild>-1</energyCostPerBuild><sizeX>3</sizeX><sizeY>3</sizeY><gates/></item>
+        <item name="test_malformed_work" type="constructionSite" className="ConstructionSite"><numberOfStages>2</numberOfStages><energyCost build="invalid"/><sizeX>3</sizeX><sizeY>3</sizeY><gates/></item>
     </items>
 
     <validators>
