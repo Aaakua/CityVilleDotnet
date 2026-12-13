@@ -140,6 +140,13 @@
             <commodity name="goods" default="1"/>
             <gates/>
         </item>
+        <item name="test_bus_upgrade_missing_goods" type="business" buyable="true">
+            <sizeX>3</sizeX><sizeY>3</sizeY><commodityReq>10</commodityReq><gates/>
+            <upgrade item="test_bus_upgrade_missing_goods_2" cashcost="80"><requirements/><rewards><reward type="coin" value="100"/></rewards></upgrade>
+        </item>
+        <item name="test_bus_upgrade_missing_goods_2" type="business" buyable="false">
+            <sizeX>3</sizeX><sizeY>3</sizeY><gates/>
+        </item>
         <item name="test_bus_upgradable" type="business" buyable="true">
             <keyword>Business</keyword>
             <requiredLevel>1</requiredLevel>
