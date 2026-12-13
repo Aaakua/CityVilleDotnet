@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {project,unproject,depthOrder,zoomAt,hitDiamond,validateSnapshot,footprintCorners,hitFootprint,fitCity,cityBounds,focusBounds,resizeView,dragResult,pickObject,indexVisualItems,restoreSelection,constructionProgress,infrastructureStatus,findCityObjects,focusObject,declaredRequirements} from '../../CityVilleDotnet.Api/wwwroot/native/iso-core.mjs';
+import {project,unproject,depthOrder,zoomAt,hitDiamond,validateSnapshot,footprintCorners,hitFootprint,fitCity,cityBounds,focusBounds,resizeView,dragResult,pickObject,indexVisualItems,restoreSelection,constructionProgress,infrastructureStatus,findCityObjects,focusObject,declaredRequirements,indexMaterialCounts} from '../../CityVilleDotnet.Api/wwwroot/native/iso-core.mjs';
 test('projection origin and axes',()=>{assert.deepEqual(project(0,0),{x:0,y:0});assert.deepEqual(project(1,0),{x:32,y:16});assert.deepEqual(project(0,1),{x:-32,y:16});});
 test('inverse supports negative coordinates and elevation',()=>{for(const p of [[2,8,0],[-9,4,3],[0,-1,4]]){const q=project(...p);assert.deepEqual(unproject(q.x,q.y,p[2]),{x:p[0],y:p[1]});}});
 test('depth ordering deterministic and nonmutating',()=>{const a=[{id:2,x:3,y:1,z:0},{id:3,x:1,y:1,z:0},{id:1,x:3,y:1,z:0}];assert.deepEqual(depthOrder(a).map(o=>o.id),[3,1,2]);assert.equal(a[0].id,2);});
@@ -151,4 +151,16 @@ test('declared requirements do not invent unavailable quantities or gate types',
  assert.deepEqual(declaredRequirements({gates:[{name:'build',keys:[{name:'wood'},{name:'glass',amount:'invalid'},null]}]}),{gates:[{title:'build · ?',keys:['wood · cantidad declarada ?','glass · cantidad declarada invalid']}],upgrade:null});
  assert.equal(declaredRequirements({gates:null}),null);
  assert.equal(declaredRequirements(null),null);
+});
+
+test('saved material quantities show zero but never treat crew or composite references as inventory',()=>{
+ const counts=indexMaterialCounts([{name:'wood',amount:0},{name:'staff',amount:99},{name:'materials',amount:5}]);
+ const key=name=>({name,amount:'2'});
+ const result=declaredRequirements({gates:[{name:'build',type:'composite',keys:[key('materials')]},{name:'materials',type:'inventory',keys:[key('wood'),key('glass')]},{name:'crew',type:'crew',keys:[key('staff')]}]},counts);
+ assert.deepEqual(result.gates.map(g=>g.keys),[['materials · cantidad declarada 2'],['wood · cantidad declarada 2 · inventario guardado 0','glass · cantidad declarada 2 · inventario guardado ?'],['staff · cantidad declarada 2']]);
+});
+test('material counts reject negative, duplicate and noninteger quantities',()=>{
+ const map=indexMaterialCounts([{name:'a',amount:2},{name:'a',amount:3},{name:'b',amount:-1},{name:'c',amount:1.2},{name:'d',amount:null}]);
+ assert.deepEqual([...map],[['a',null],['b',null],['c',null],['d',null]]);
+ assert.equal(indexMaterialCounts(null).size,0);
 });
