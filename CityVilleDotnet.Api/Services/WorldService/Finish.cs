@@ -45,7 +45,7 @@ public sealed class Finish(CityVilleDbContext context) : AmfService<FinishReques
         var world = player.GetWorld();
 
         var obj = world.GetBuildingByCoord(request.Building.Position.X, request.Building.Position.Y, request.Building.Position.Z);
-        if (obj is null || (request.Building.Id > 0 && request.Building.Id != obj.WorldFlatId))
+        if (obj is null || (request.Building.Id > 0 && request.Building.Id != obj.WorldFlatId && request.Building.Id != obj.TempId))
             return new CityVilleResponse().Error(GameErrorType.ForceReload);
 
         if (obj.Builds is null)
