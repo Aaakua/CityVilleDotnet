@@ -52,6 +52,7 @@ on:
       - validation-2012-html5-batch-20
       - validation-2012-html5-batch-21
       - validation-2012-html5-batch-22-quest-diagnostics
+      - validation-2012-html5-batch-23-media-probe
   pull_request:
     branches:
       - main
@@ -80,7 +81,7 @@ jobs:
           dotnet-version: '11.0.x'
 
       - name: Frontend theme tests
-        run: node --test test/frontend/portal-theme.test.mjs test/frontend/native-city.test.mjs test/frontend/sprite-preview.test.mjs test/frontend/swf-timeline.test.mjs test/frontend/local-runtime.test.mjs
+        run: node --test test/frontend/portal-theme.test.mjs test/frontend/native-city.test.mjs test/frontend/sprite-preview.test.mjs test/frontend/swf-timeline.test.mjs test/frontend/local-runtime.test.mjs test/frontend/media-probe.test.mjs
 
       - name: Restore dependencies
         run: dotnet restore
