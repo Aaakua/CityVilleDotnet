@@ -175,3 +175,8 @@ With AI assistance, I found that StreakData loaded only the requested building a
 ### Lab batch 21 — power supply contract
 
 With AI assistance, I validated missing/null/blank actions, malformed reward metadata before charging and negative consumable quantity. Three SQL handler cases use synthetic metadata to check successful supply, replay, insufficient goods and null action, with persisted balance, modifier and quest progress. This is not proof of the original SWF contract or all electrical quests.
+
+
+### Lab batch 22 — collection and energy costs
+
+With AI assistance, I protected Harvest against negative, malformed and overflowing energy costs before city mutation; a missing coordinate returns ForceReload. Debug reward formatting is now conditional on Debug logging. Four SQL cases, three check persisted state even after SaveChanges. This does not establish that the park office is fixed or change original costs.
