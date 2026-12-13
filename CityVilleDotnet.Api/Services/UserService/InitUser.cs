@@ -65,6 +65,7 @@ internal sealed class InitUser(CityVilleDbContext context, ILogger<InitUser>? lo
         trackedUser.GetWorld().CleanTempIDs();
         trackedUser.SpawnEligibleQuests();
         trackedUser.RefreshGlassFactoryObjectives();
+        trackedUser.ResumeGovernorVampireFourth();
         
 
         await context.SaveChangesAsync(cancellationToken);
