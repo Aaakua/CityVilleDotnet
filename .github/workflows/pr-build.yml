@@ -3,6 +3,7 @@ name: Build & test
 on:
   push:
     branches:
+      - validation-2012-lab-batch-40-whale-gates
       - validation-2012-lab-batch-39-quest-harvest
       - validation-2012-lab-batch-38-critical
       - validation-2012-lab-batch-37-action-safety
