@@ -159,4 +159,28 @@ public sealed class WhaleRescueCompatibilityTests
         Assert.Null(item.GetWhaleRescueBuildKey());
         Assert.Empty(item.GetInventoryGateKeys("build"));
     }
+
+    [Theory]
+    [InlineData("valid",true)]
+    [InlineData("missing-root",true)]
+    [InlineData("missing-child",false)]
+    [InlineData("duplicate",false)]
+    [InlineData("cycle",false)]
+    [InlineData("self",false)]
+    [InlineData("empty",false)]
+    public void UpgradeGateGraphRejectsMalformedRecursiveReferences(string scenario,bool expected)
+    {
+        var item=Item(1,"material_whalerescue_spyglass",12);
+        var gates=item.GetGates();gates.Clear();
+        if(scenario!="missing-root")
+        {
+            var child=scenario=="self"?"root":"child";
+            gates.Add(new GatesItem{Name="root",Type="composite",Keys=scenario=="empty"?[]:[new GateKey{Name=child,Amount=1}]});
+            if(scenario!="missing-child")
+                gates.Add(new GatesItem{Name="child",Type=scenario=="cycle"?"composite":"inventory",
+                    Keys=[new GateKey{Name=scenario=="cycle"?"root":"material_whalerescue_spyglass",Amount=12}]});
+            if(scenario=="duplicate")gates.Add(new GatesItem{Name="child",Type="inventory",Keys=[]});
+        }
+        Assert.Equal(expected,item.HasValidUpgradeGateGraph("root"));
+    }
 }
