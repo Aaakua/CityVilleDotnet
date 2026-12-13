@@ -735,6 +735,55 @@ public static class CompatibleGameSettings
         }
     }
 
+    // Explicit atlas names verified against the 2012 archive, not guessed by similarity.
+    private static void RepairAuditedAtlasNames(XDocument doc, HashSet<string> exact, string root, ILogger logger)
+    {
+        (string From,string To,int Frames,int W,int H,int AtlasW,int AtlasH)[] rules = [
+            ("assets/NPC/NPC_lumberjack/NE_lumber_walk_sprite31x36_31x36.png","assets/NPC/NPC_lumberjack/NE_lumber_walk_sprite31x36.png",24,31,36,155,180),
+            ("assets/businesses/bus_advancedskihill/bus_advancedskihill_SE_animB_14_174x220.png","assets/businesses/bus_advancedskihill/bus_advancedskihill_SE_animB_174x220.png",14,174,220,1392,1760),
+            ("assets/businesses/bus_advancedskihill/bus_advancedskihill_SE_animA_7_264x232.png","assets/businesses/bus_advancedskihill/bus_advancedskihill_SE_animA_264x232.png",7,264,232,2112,1624),
+            ("assets/municipals/mun_soccerstadium/mun_soccerstadium_anim_flash_SW_8_268x92.png","assets/municipals/mun_soccerstadium/mun_soccerstadium_anim_flash_SW_268x92.png",8,268,92,1608,460),
+            ("assets/municipals/mun_soccerstadium/mun_soccerstadium_anim_flash_SE_8_268x92.png","assets/municipals/mun_soccerstadium/mun_soccerstadium_anim_flash_SE_268x92.png",8,268,92,1608,460),
+            ("assets/municipals/mun_birdsanctuary/SW_deco_birdsanctuary02_anim_15_176x140.png","assets/municipals/mun_birdsanctuary/SW_deco_birdsanctuary02_anim_30_176x140.png",15,176,140,1056,700),
+        ];
+        var byPath=rules.ToDictionary(r=>r.From,StringComparer.OrdinalIgnoreCase);
+        foreach(var layer in doc.Descendants("image").Where(i=>(string?)i.Attribute("className") is "AnimatedBitmap" or "AniamtedBitmap"))
+        {
+            var assets=layer.Elements("asset").ToArray();
+            if(assets.Length!=1 || (string?)assets[0].Attribute("url") is not {} path || exact.Contains(path) ||
+                !byPath.TryGetValue(path,out var rule) || !exact.Contains(rule.To) ||
+                !WholeNumber((string?)layer.Attribute("numFrames"),out var frames)||frames!=rule.Frames ||
+                !WholeNumber((string?)layer.Attribute("frameWidth"),out var fw)||fw!=rule.W ||
+                !WholeNumber((string?)layer.Attribute("frameHeight"),out var fh)||fh!=rule.H ||
+                !TryReadAtlasDimensions(Path.Combine(root,rule.To),logger,out var w,out var h)||
+                w!=rule.AtlasW||h!=rule.AtlasH)continue;
+            assets[0].SetAttributeValue("url",rule.To);
+            logger.LogInformation("Audited original atlas route: {Asset}",path);
+        }
+    }
+
+    // The completed stage-3 upgrade image is the only surviving full amphitheater
+    // composite. A static approximation for stages 3/4 only, not a concert animation.
+    private static void RepairAmphitheaterVisuals(XDocument doc, HashSet<string> exact, string root, ILogger logger)
+    {
+        const string folder="assets/municipals/mun_amphitheater/";
+        const string donor=folder+"amp_mun_amphitheater_stage_3_upgrade_SW.png";
+        if(!exact.Contains(donor)||!TryReadAtlasDimensions(Path.Combine(root,donor),logger,out var w,out var h)||w!=319||h!=227)return;
+        foreach(var item in doc.Descendants("items").Elements("item").Where(i=>(string?)i.Attribute("name") is "theater_amphitheater_3" or "theater_amphitheater_4"))
+        foreach(var group in item.Elements("image").Where(g=>(string?)g.Attribute("name") is "static" or "plowed" or "planted"))
+        {
+            var direction=(string?)group.Attribute("direction");
+            if(direction is not ("SW" or "SE")||group.Attributes().Any(a=>a.Name.LocalName is not ("name" or "direction" or "phase" or "width" or "height")))continue;
+            var original=folder+"amp_mun_amphitheater_stage3_"+direction+".png";
+            var urls=group.DescendantsAndSelf().Attributes("url").Select(a=>a.Value).ToArray();
+            if(urls.Length==0||!urls.Contains(original,StringComparer.Ordinal)||urls.Any(u=>!u.StartsWith(folder,StringComparison.Ordinal)||exact.Contains(u)))continue;
+            group.RemoveNodes();
+            group.SetAttributeValue("width",319);group.SetAttributeValue("height",227);
+            group.Add(new XElement("image",new XAttribute("type","building"),new XAttribute("url",donor),new XAttribute("offsetX",0),new XAttribute("offsetY",0)));
+            logger.LogInformation("Static amphitheater approximation for {Item} {State} {Direction}",(string?)item.Attribute("name"),(string?)group.Attribute("name"),direction);
+        }
+    }
+
     public static byte[] Build(string root, ILogger logger)
     {
         var doc = XDocument.Load(Path.Combine(root, "gameSettings.xml"), LoadOptions.PreserveWhitespace);
@@ -751,6 +800,8 @@ public static class CompatibleGameSettings
         RepairSimpleStaticOrientations(doc, exact, logger);
         RepairFoxShader(doc, exact, root, logger);
         RepairTheaterAtlases(doc, exact, root, logger);
+        RepairAuditedAtlasNames(doc, exact, root, logger);
+        RepairAmphitheaterVisuals(doc, exact, root, logger);
         RepairCollectionIcons(doc, exact, logger);
         RepairAlienShipVisuals(doc, exact, root, logger);
         RepairAgnosticHoodAndWaterTower(doc, exact, root, logger);
