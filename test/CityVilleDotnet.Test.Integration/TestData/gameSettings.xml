@@ -184,6 +184,11 @@
                 </requirements>
             </upgrade>
         </item>
+        <!-- Synthetic park fixture: original stage-four cycle and base harvest cost. -->
+        <item name="mun_national_park_hq_4" type="municipal" behavior="upgradable">
+            <growTime>0.00001207729468</growTime><coinYield>100</coinYield>
+            <energyCost harvest="3"/><sizeX>4</sizeX><sizeY>4</sizeY><gates/>
+        </item>
         <item name="test_mun_cash_upgradable" type="municipal" buyable="true">
             <requiredLevel>1</requiredLevel>
             <cost>500</cost>
