@@ -1,7 +1,7 @@
 import {compositionPlan,compositionFrame} from './composition-preview.mjs';
 import {buildRenderCache,cachedRenderSource} from './render-cache.mjs';
 import {localPng,atlasGrid,frameRect,previewFit,pngDimensions,staticMapSprite,staticMapRect,originalPngResponse,atlasPlaybackFrame,overlapsViewport,pointBounds,selectSpriteDemand,animatedMapSprite,mapSpriteFrame,declaredAtlasFps,visibleAnimationChanged,canvasBudget} from './sprite-preview.mjs';
-import {project,depthOrder,zoomAt,hitDiamond,validateSnapshot,TILE_WIDTH,TILE_HEIGHT,footprintCorners,hitFootprint,fitCity,cityBounds,focusBounds,resizeView,dragResult,pickObject,indexVisualItems,restoreSelection,constructionProgress,infrastructureStatus,buildObjectSearchIndex,searchObjectIndex,summarizeCityDiagnostics,terrainPlan,visibleTerrainPolygon,focusObject,declaredRequirements,indexMaterialCounts} from './iso-core.mjs';
+import {project,depthOrder,zoomAt,hitDiamond,validateSnapshot,TILE_WIDTH,TILE_HEIGHT,footprintCorners,hitFootprint,fitCity,cityBounds,focusBounds,resizeView,dragResult,pickObject,indexVisualItems,restoreSelection,constructionProgress,infrastructureStatus,buildObjectSearchIndex,searchObjectIndex,summarizeCityDiagnostics,terrainPlan,visibleTerrainPolygon,focusObject,declaredRequirements,indexMaterialCounts,powerClock} from './iso-core.mjs';
 const canvas=document.querySelector('#city'), ctx=canvas.getContext('2d');
 const status=document.querySelector('#status'), selection=document.querySelector('#selection');
 let visualItems=new Map(), previewSequence=0, atlasPlayer=null;
@@ -393,6 +393,23 @@ function inspectVisuals(object){
         }
     }
     const item=visualItems.get(object.effectiveItemName??object.itemName)??visualItems.get(object.itemName);
+    const timing=powerClock(object,item?.powerRule,city?.serverTime);
+    if(timing){
+        const detail=document.createElement('p');
+        const labels={active:'activo',inactive:'inactivo',unrecorded:'sin suministro registrado',unknown:'estado desconocido',invalid:'regla inválida',ambiguous:'regla ambigua','future-timestamp':'fecha guardada posterior a la consulta'};
+        const duration=seconds=>Number.isSafeInteger(seconds)?Math.floor(seconds/3600)+' h '+Math.floor(seconds%3600/60)+' min '+seconds%60+' s':'?';
+        detail.textContent='Reloj estimado en la consulta: '+(labels[timing.status]??'?')+
+            (timing.remaining==null?'':' · '+(timing.status==='active'?'Hasta inactividad: ':'Hasta siguiente intervalo: ')+duration(timing.remaining))+
+            (timing.periods==null?'':' · Intervalos de inactividad vencidos desde el registro: '+timing.periods);
+        target.append(detail);
+        if(timing.active!=null){
+            const rule=document.createElement('p');
+            rule.textContent='XML · Activo '+duration(timing.active)+' · Inactivo '+duration(timing.inactive)+' · Racha máxima '+(timing.cap??'?')+
+                ' · Suministro '+(timing.quantity??'?')+' '+(timing.consumableType??'?')+' · No calcula saldo, recompensa ni autorización.';
+            target.append(rule);
+        }
+    }
+
     if(object.targetBuildingName)
         appendDeclaredRequirements(target,visualItems.get(object.targetBuildingName),'Edificio final: '+object.targetBuildingName);
     if(item?.name!==object.targetBuildingName)
