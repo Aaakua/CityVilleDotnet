@@ -40,6 +40,27 @@ public partial class Player
 
     // Requires the addressed world object and every active positive energy modifier
     // or positive streak in the current world to be loaded. No unrelated objectives are recalculated.
+    public void RefreshPowerTimers(WorldObject? except = null)
+    {
+        // Only apply the explicit original load mechanic; do not infer durations
+        // from building names or perform a supply on login.
+        foreach (var obj in GetWorld().Objects)
+        {
+            if (obj == except || obj.Deleted || obj.StoredInId is not null ||
+                (!obj.ActivationTime.HasValue && !obj.InactiveTime.HasValue)) continue;
+            if (obj.ActivationTime.HasValue && obj.InactiveTime.HasValue) continue;
+            var item = GameSettingsManager.Instance.GetItem(obj.ItemName);
+            var mechanic = item?.Mechanics?.GetMechanicByGameMode("load")?.GetMechanicItemByType("streakData");
+            if (item is null || mechanic is null || mechanic.ActiveDuration <= 0 ||
+                mechanic.InactiveDuration <= 0 || mechanic.MaxStreakLength < 0) continue;
+            int[] negative;
+            try { negative = item.GetNegativeStreakRewards(); }
+            catch (Exception ex) when (ex is FormatException or OverflowException) { continue; }
+            if (negative.Any(n => n < 0)) continue;
+            obj.UpdateStreakData(mechanic.ActiveDuration, mechanic.InactiveDuration, mechanic.MaxStreakLength, negative);
+        }
+    }
+
     public void RefreshEnergyBonusObjectives()
     {
         int? total = null;
