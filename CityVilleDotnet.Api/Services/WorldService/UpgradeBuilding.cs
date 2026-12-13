@@ -83,11 +83,6 @@ internal sealed class UpgradeBuilding(CityVilleDbContext context) : AmfService<U
                 return new CityVilleResponse().Error(GameErrorType.InvalidState);
         }
 
-        var newItemName = gameItem.Upgrade.IsRandom ? player.RollUpgradeItemName(obj) : gameItem.Upgrade.Name;
-
-        if (string.IsNullOrEmpty(newItemName) || (!gameItem.Upgrade.IsRandom && newItemName == obj.ItemName) || GameSettingsManager.Instance.GetItem(newItemName) is null)
-            return new CityVilleResponse().Error(GameErrorType.InvalidData);
-
         // By default, upgrade mechanic has a gate linked with a gateName; sometimes not and use pre_upgrade as fallback
         var partnerBuild = obj.ClassName == BuildingClassType.PartnerBuild;
         var upgradeGateName = whaleStage is >= 1 and <= 6 ? "build" : whaleStage == 7 ? null : gameItem.GetGameEventMechanic("upgrade")?.GateName ??
@@ -113,9 +108,26 @@ internal sealed class UpgradeBuilding(CityVilleDbContext context) : AmfService<U
                 return new CityVilleResponse().Error(GameErrorType.InvalidState);
         }
 
-        // No inventory gate, just remove the cash
-        if (whaleStage == 0 && gateKeyCount == 0 && gameItem.Upgrade.CashCost is not null && preyGroup is null)
-            player.RemoveCash(Convert.ToInt32(gameItem.Upgrade.CashCost));
+        // Validate material consumption and price before rolling a random
+        // upgrade or changing any tracked state.
+        if (upgradeGateName is not null && !player.CanConsumeInventoryGate(gameItem, upgradeGateName))
+            return new CityVilleResponse().Error(GameErrorType.InvalidState);
+
+        int? cashCost = null;
+        if (whaleStage == 0 && gateKeyCount == 0 && gameItem.Upgrade.CashCost is { } price && preyGroup is null)
+        {
+            if (!int.TryParse(price, out var parsed) || parsed < 0)
+                return new CityVilleResponse().Error(GameErrorType.InvalidData);
+            cashCost = parsed;
+        }
+
+        var newItemName = gameItem.Upgrade.IsRandom ? player.RollUpgradeItemName(obj) : gameItem.Upgrade.Name;
+
+        if (string.IsNullOrEmpty(newItemName) || (!gameItem.Upgrade.IsRandom && newItemName == obj.ItemName) || GameSettingsManager.Instance.GetItem(newItemName) is null)
+            return new CityVilleResponse().Error(GameErrorType.InvalidData);
+
+        if (cashCost is { } cost)
+            player.RemoveCash(cost);
 
         // If the item has an inventory gate, we remove the items
         if (upgradeGateName is not null)
