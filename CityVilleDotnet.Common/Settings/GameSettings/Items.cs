@@ -266,9 +266,34 @@ public class GameItem
             _ => ("",0)
         };
         if (expected.Item2 == 0) return null;
-        var gates = GetGates().Where(g => g.Name == "build" && g.Type == "multigate").ToArray();
-        if (gates.Length != 1 || gates[0].Keys.Count != 1) return null;
-        var key = gates[0].Keys[0];
+        var gates = GetGates();
+        var builds = gates.Where(g => g.Name == "build").ToArray();
+        if (builds.Length != 1 || builds[0].Type != "multigate") return null;
+        var build = builds[0];
+        GateKey? key;
+        if (build.GateReferences.Count == 0)
+        {
+            // Retain compatibility with archives that flatten the material.
+            if (build.Keys.Count != 1) return null;
+            key = build.Keys[0];
+        }
+        else
+        {
+            // Original 2012 XML: build/gateList references a timed gate and
+            // one material or AOE gate. Never consume the references as items.
+            var final = GetWhaleRescueStage() == 7;
+            var gateName = final ? "upgrade_aoe" : "pre_upgrade";
+            if (build.Keys.Count != 0 || build.GateReferences.Count != 2 ||
+                build.GateReferences.Any(k => k is null || k.Amount != 1) ||
+                build.GateReferences.Count(k => k?.Name == "time_unlock") != 1 ||
+                build.GateReferences.Count(k => k?.Name == gateName) != 1) return null;
+            var timed = gates.Where(g => g.Name == "time_unlock").ToArray();
+            var material = gates.Where(g => g.Name == gateName).ToArray();
+            if (timed.Length != 1 || timed[0].Type != "timed" ||
+                material.Length != 1 || material[0].Type != (final ? "aoe" : "inventory") ||
+                material[0].Keys.Count != 1 || material[0].GateReferences.Count != 0) return null;
+            key = material[0].Keys[0];
+        }
         return key is not null && key.Name == expected.Item1 && key.Amount == expected.Item2 ? key : null;
     }
 
@@ -637,6 +662,8 @@ public class GatesItem
     [XmlAttribute("masteryLevel")] public int MasteryLevel { get; set; }
     [XmlAttribute("dynamicTuning")] public string? DynamicTuning { get; set; }
     [XmlElement("key")] public required List<GateKey?> Keys { get; set; }
+    [XmlArray("gateList")]
+    [XmlArrayItem("key")] public List<GateKey?> GateReferences { get; set; } = [];
 }
 
 [Serializable]
