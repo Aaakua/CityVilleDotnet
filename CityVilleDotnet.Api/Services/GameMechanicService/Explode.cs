@@ -13,6 +13,9 @@ public class Explode(CityVilleDbContext context) : AmfService<ExplodeRequest>
 {
     public override async Task<ASObject> HandlePacket(ExplodeRequest request, Guid playerId, CancellationToken cancellationToken)
     {
+        if (string.IsNullOrWhiteSpace(request.GameMode) || request.Params?.TempIds is null)
+            return new CityVilleResponse().Error(GameErrorType.InvalidData);
+
         var player = await context.Set<Player>()
             .AsSplitQuery()
             .Include(x => x.Worlds.Where(w => w.Type == w.Player!.LastPlayedWorldType))
@@ -27,16 +30,16 @@ public class Explode(CityVilleDbContext context) : AmfService<ExplodeRequest>
 
         var owner = world.GetBuildingByClientId(request.ObjectId);
 
-        var gameItem = GameSettingsManager.Instance.GetItem(owner.ItemName) ?? throw new Exception($"Can't find game item for {owner.ItemName}");
+        if (owner.Deleted || owner.StoredInId is not null)
+            return new CityVilleResponse().Error(GameErrorType.InvalidState);
+        var gameItem = GameSettingsManager.Instance.GetItem(owner.ItemName);
+        var mechanic = gameItem?.Mechanics?.GetMechanicByGameMode(request.GameMode)?.GetMechanicItemByType("explode");
+        if (gameItem is null || mechanic is null || string.IsNullOrWhiteSpace(mechanic.ExplodeToRect))
+            return new CityVilleResponse().Error(GameErrorType.InvalidData);
 
-        var mechanic = gameItem.Mechanics?.GetMechanicByGameMode(request.GameMode)?.GetMechanicItemByType("explode")
-                       ?? throw new Exception($"No explode mechanic found for {owner.ItemName} in game mode {request.GameMode}");
-
-        if (mechanic.ExplodeToRect is null)
-            throw new Exception($"No explodeToRect defined on explode mechanic for {owner.ItemName}");
-
-        var worldRect = GameSettingsManager.Instance.GetWorldRect(mechanic.ExplodeToRect)
-                        ?? throw new Exception($"Can't find world rect {mechanic.ExplodeToRect}");
+        var worldRect = GameSettingsManager.Instance.GetWorldRect(mechanic.ExplodeToRect);
+        if (worldRect is null)
+            return new CityVilleResponse().Error(GameErrorType.InvalidData);
 
         if (!ExplodePreflight.TryPrepare(world,owner,worldRect,request.Params?.TempIds,out var tempIds))
             return new CityVilleResponse().Error(GameErrorType.InvalidData);
