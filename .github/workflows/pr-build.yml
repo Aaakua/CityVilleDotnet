@@ -37,6 +37,7 @@ on:
       - validation-2012-classic-batch-21-archive-aliases
       - validation-2012-classic-batch-22-archive-routes
       - validation-2012-classic-batch-23-traffic
+      - validation-2012-classic-batch-24-diagnostics
   pull_request:
     branches:
       - main
