@@ -40,6 +40,7 @@ public sealed class NativeModel(UserManager<ApplicationUser> users, CityVilleDbC
         var player = await db.Set<Player>().AsNoTracking().AsSplitQuery()
             .Include(p => p.Worlds.Where(w => w.Type == WorldType.Main)).ThenInclude(w => w.MapRects)
             .Include(p => p.Worlds.Where(w => w.Type == WorldType.Main)).ThenInclude(w => w.Objects)
+            .Include(p => p.Worlds.Where(w => w.Type == WorldType.Main)).ThenInclude(w => w.MacroObjects)
             .Include(p => p.InventoryItems.Where(i => i.StorageType == null))
             .Include(p => p.Quests)
             .SingleOrDefaultAsync(p => p.AppUser!.Id == user.Id, ct);
@@ -50,10 +51,10 @@ public sealed class NativeModel(UserManager<ApplicationUser> users, CityVilleDbC
             var item = GameSettingsManager.Instance.GetItem(o.GetItemName());
             return item is null ? (0, 0) : o.GetSize(item);
         });
-        var names = snapshot.Objects.SelectMany(o => new[] { o.ItemName, o.EffectiveItemName ?? o.ItemName, o.TargetBuildingName ?? o.ItemName }).Distinct(StringComparer.Ordinal).ToArray();
+        var names = snapshot.Objects.SelectMany(o => new[] { o.ItemName, o.EffectiveItemName ?? o.ItemName, o.TargetBuildingName ?? o.ItemName }).Concat(world.MacroObjects.Select(m=>m.ParentItemName)).Distinct(StringComparer.Ordinal).ToArray();
         var catalog = settings.NativeVisuals.Value;
         var visualItems = catalog.ForItems(names);
-        return new JsonResult(snapshot with { VisualItems = visualItems, MaterialCounts = NativeMaterialCount.ForGates(visualItems, player.InventoryItems), UpgradeChains = catalog.ForUpgradeChains(names), QuestDiagnostics = NativeQuestDiagnostic.From(QuestSettingsManager.Instance.GetAllQuests(),player.Quests), GovernorCampaign = settings.GovernorSaga.Value?.Inspect(QuestSettingsManager.Instance.GetAllQuests(),player.Quests) },
+        return new JsonResult(snapshot with { VisualItems = visualItems, MaterialCounts = NativeMaterialCount.ForGates(visualItems, player.InventoryItems), UpgradeChains = catalog.ForUpgradeChains(names), QuestDiagnostics = NativeQuestDiagnostic.From(QuestSettingsManager.Instance.GetAllQuests(),player.Quests), GovernorCampaign = settings.GovernorSaga.Value?.Inspect(QuestSettingsManager.Instance.GetAllQuests(),player.Quests), SavedMacros=world.MacroObjects.Select(m=>new NativeSavedMacro(m.Name,m.ParentItemName,snapshot.Objects.Where(o=>o.ParentMacroObjectId==m.Name).Select(o=>o.Id).ToArray())).ToArray() },
             new JsonSerializerOptions(JsonSerializerDefaults.Web));
     }
 }
@@ -67,6 +68,7 @@ public sealed record NativeCitySnapshot(int Version, string CityName, int Level,
     public NativeQuestDiagnostic[] QuestDiagnostics { get; init; } = [];
     public NativeCampaign? GovernorCampaign { get; init; }
     public NativeMaterialCount[] MaterialCounts { get; init; } = [];
+    public NativeSavedMacro[] SavedMacros { get; init; } = [];
 
     public static NativeCitySnapshot From(Player player, World world, Func<WorldObject, (int Width, int Height)>? footprint = null) => new(1, world.WorldName, player.Level,
         player.Gold, player.Cash, player.Energy, player.Goods, world.Population, world.PopulationCap,
@@ -82,14 +84,18 @@ public sealed record NativeCitySnapshot(int Version, string CityName, int Level,
                     size.Item1 > 0 && size.Item2 > 0 ? size.Item1 : null,
                     size.Item1 > 0 && size.Item2 > 0 ? size.Item2 : null,
                     o.GetItemName(), o.ContractName, o.TargetBuildingName, o.Stage,
-                    o.CurrentState is null ? null : (int)o.CurrentState.Value, o.FinishedBuilds, o.RequiredStages, o.StreakLength, o.EnergyModifier, o.ActivationTime, o.InactiveTime);
+                    o.CurrentState is null ? null : (int)o.CurrentState.Value, o.FinishedBuilds, o.RequiredStages, o.StreakLength, o.EnergyModifier, o.ActivationTime, o.InactiveTime) { ParentMacroObjectId=o.ParentMacroObjectId };
             }).ToArray());
 }
 
 public sealed record NativeRect(int X,int Y,int Width,int Height);
 public sealed record NativeObject(int Id,string ItemName,string ClassName,string State,int X,int Y,int Z,int Direction,int? FootprintWidth = null,int? FootprintHeight = null, string? EffectiveItemName = null,
     string? ContractName = null, string? TargetBuildingName = null, int? ConstructionStage = null,
-    int? ConstructionState = null, int? FinishedBuilds = null, int? RequiredStages = null, int StreakLength = 0, int EnergyModifier = 0, long? ActivationTime = null, long? InactiveTime = null);
+    int? ConstructionState = null, int? FinishedBuilds = null, int? RequiredStages = null, int StreakLength = 0, int EnergyModifier = 0, long? ActivationTime = null, long? InactiveTime = null)
+{
+    public string? ParentMacroObjectId { get; init; }
+}
+public sealed record NativeSavedMacro(string Name,string ParentItemName,int[] ChildIds);
 
 
 // Report only exact inventory keys referenced by direct gate metadata.
