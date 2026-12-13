@@ -176,3 +176,8 @@ With AI assistance I implemented a GovernorSaga catalog from XML, with three act
 ### HTML5 batch 25 — original catalog and island macro groups
 
 With AI assistance I audited the archive XML: 9,553 items, 1,455 derivesFrom declarations, 532 phase groups and 6,998 FPS layers. The catalog preserves derivation, phase, hotspots, layer type, asset roles and FPS. The inspector supports whole-decimal geometry and declared rates between 0.5 and 60. The map does not infer phase states. I exposed original macro layouts and own saved groups, with a local preview of the surviving Fortune Island SW composite, without inferring construction state or duplicating the sprite across its children. This is not full layer rendering or write access. CI and browser validation remain pending.
+
+
+### HTML5 batch 26 — atlas clocks and repeated macro declarations
+
+With AI assistance I verified 27 macro items with rectangles; 17 repeat identical rectangle/prefix/gate across modes and two differ (district and equality). I deduplicate only equivalent declarations; conflicting layouts remain unresolved. Opt-in map playback uses valid declared FPS, six FPS fallback, and a maximum 24 Hz sample rate (fast atlases may skip frames). Audited original aliases are accepted by provenance, not generic substitutions. No city writes. CI and browser validation pending.
