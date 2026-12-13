@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {project,unproject,depthOrder,zoomAt,hitDiamond,validateSnapshot,footprintCorners,hitFootprint,fitCity,cityBounds,focusBounds,resizeView,dragResult,pickObject,indexVisualItems,restoreSelection,constructionProgress,infrastructureStatus,findCityObjects,focusObject} from '../../CityVilleDotnet.Api/wwwroot/native/iso-core.mjs';
+import {project,unproject,depthOrder,zoomAt,hitDiamond,validateSnapshot,footprintCorners,hitFootprint,fitCity,cityBounds,focusBounds,resizeView,dragResult,pickObject,indexVisualItems,restoreSelection,constructionProgress,infrastructureStatus,findCityObjects,focusObject,declaredRequirements} from '../../CityVilleDotnet.Api/wwwroot/native/iso-core.mjs';
 test('projection origin and axes',()=>{assert.deepEqual(project(0,0),{x:0,y:0});assert.deepEqual(project(1,0),{x:32,y:16});assert.deepEqual(project(0,1),{x:-32,y:16});});
 test('inverse supports negative coordinates and elevation',()=>{for(const p of [[2,8,0],[-9,4,3],[0,-1,4]]){const q=project(...p);assert.deepEqual(unproject(q.x,q.y,p[2]),{x:p[0],y:p[1]});}});
 test('depth ordering deterministic and nonmutating',()=>{const a=[{id:2,x:3,y:1,z:0},{id:3,x:1,y:1,z:0},{id:1,x:3,y:1,z:0}];assert.deepEqual(depthOrder(a).map(o=>o.id),[3,1,2]);assert.equal(a[0].id,2);});
@@ -141,4 +141,14 @@ test('focusObject centers a distant object without modifying the city',()=>{
  assert.ok(Math.abs(v.x+center.x*v.zoom-400)<1e-6);
  assert.ok(Math.abs(v.y+center.y*v.zoom-200)<1e-6);
  assert.equal(obj.x,1000);
+});
+
+test('declared requirements preserve references and distinguish gate types',()=>{
+ const result=declaredRequirements({gates:[{name:'build',type:'composite',keys:[{name:'materials',amount:'1'}]},{name:'materials',type:'inventory',keys:[{name:'wood',amount:'12',removeAllOnComplete:'true'}]}],upgradeTarget:'station_2',upgradePrice:'50'});
+ assert.deepEqual(result,{gates:[{title:'build · composite',keys:['materials · cantidad declarada 1']},{title:'materials · inventory',keys:['wood · cantidad declarada 12 · removeAllOnComplete=true']}],upgrade:'station_2 · cashcost=50'});
+});
+test('declared requirements do not invent unavailable quantities or gate types',()=>{
+ assert.deepEqual(declaredRequirements({gates:[{name:'build',keys:[{name:'wood'},{name:'glass',amount:'invalid'},null]}]}),{gates:[{title:'build · ?',keys:['wood · cantidad declarada ?','glass · cantidad declarada invalid']}],upgrade:null});
+ assert.equal(declaredRequirements({gates:null}),null);
+ assert.equal(declaredRequirements(null),null);
 });
