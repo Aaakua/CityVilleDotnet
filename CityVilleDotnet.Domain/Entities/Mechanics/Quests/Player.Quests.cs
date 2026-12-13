@@ -37,6 +37,29 @@ public partial class Player
         }
     }
 
+    // Requires the addressed world object and every active positive energy modifier
+    // in the current world to be loaded. No other quest objectives are recalculated.
+    public void RefreshEnergyBonusObjectives()
+    {
+        int? total = null;
+        foreach (var quest in Quests.Where(q => q.QuestType == QuestType.Active))
+        {
+            var tasks = QuestSettingsManager.Instance.GetItem(quest.Name)?.Tasks.Tasks;
+            if (tasks is null || !tasks.Any(t => t.Action == "haveEnergyBonus")) continue;
+            quest.EnsureTaskCount(tasks.Count);
+            for (var i = 0; i < tasks.Count; i++)
+            {
+                var task = tasks[i];
+                if (task.Action != "haveEnergyBonus" ||
+                    !int.TryParse(task.Total, out var required) || required <= 0 ||
+                    (long)quest.Progress[i] + quest.Purchased[i] >= required ||
+                    !int.TryParse(task.Type, out var threshold) || threshold <= 0) continue;
+                total ??= GetEnergyModifierTotal();
+                quest.Progress[i] = total.Value >= threshold ? 1 : 0;
+            }
+        }
+    }
+
     // All four original glass factory wings have their own two-quest chain.
     private static bool IsGlassFactoryQuest(string name) => name is
         "q_dtwn_glassfactory_1" or "q_dtwn_glassfactory_2" or
@@ -89,6 +112,7 @@ public partial class Player
         if (StaticLogger.IsReady()) StaticLogger.Current.LogDebug("Handle quest actionType = {ActionType}, className = {ClassName}, itemName = {ItemName}, amount = {Amount}", actionType, className, itemName, amount);
 
         var calculatedResults = new Dictionary<string, int>();
+        var gameItem = itemName is not null ? GameSettingsManager.Instance.GetItem(itemName) : null;
 
         foreach (var quest in Quests.Where(x => x.QuestType == QuestType.Active))
         {
@@ -117,7 +141,6 @@ public partial class Player
                 var taskType = task.Type ?? "";
                 var splitType = taskType.Contains(',') ? taskType.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries) : null;
 
-                var gameItem = itemName is not null ? GameSettingsManager.Instance.GetItem(itemName) : null;
 
                 // When user performs an action
                 if (!string.IsNullOrEmpty(actionType) && actionTask.Equals(actionType))
