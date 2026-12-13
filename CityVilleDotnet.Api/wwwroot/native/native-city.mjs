@@ -66,7 +66,7 @@ function refreshSpriteDemand(){
 function scheduleDraw(refresh=true){if(refresh)demandDirty=true;if(!frame)frame=requestAnimationFrame(()=>{frame=0;draw();});}
 function syncAnimationClock(){
     if(animationTimer){clearInterval(animationTimer);animationTimer=0;}
-    if(spriteEnabled&&animateSprites&&!document.hidden){animationStart=performance.now();animationTimer=setInterval(()=>{for(const p of spritePlans.values()){if(p.atlas&&sprites.get(p.path)?.bitmap){scheduleDraw(false);break;}}},1000/6);}
+    if(spriteEnabled&&animateSprites&&!document.hidden){animationStart=performance.now();animationTimer=setInterval(()=>{for(const p of spritePlans.values()){if(p.atlas&&sprites.get(p.path)?.bitmap){scheduleDraw(false);break;}}},1000/24);}
 }
 function rebuildSpritePlans(){
     resetSprites();spritePlans.clear();
