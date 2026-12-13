@@ -375,4 +375,16 @@ public class FinishTest(DatabaseFixture fixture) : IntegrationTest(fixture)
         Assert.Equal(2,saved.CountInventoryItem("test_gate_material"));
         Assert.Equal(BuildingClassType.ConstructionSite,Assert.Single(saved.GetWorld().Objects).ClassName);
     }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Finish_MissingPayloadReturnsControlledError(bool missingBuilding)
+    {
+        var request=new FinishRequest();
+        if(missingBuilding)request.Building=null!;
+        else request.Building.Position=null!;
+        var result=await new Finish(Context).HandlePacket(request,Guid.Empty,TestContext.Current.CancellationToken);
+        Assert.Equal((int)GameErrorType.InvalidData,Convert.ToInt32(result["errorType"]));
+    }
 }
