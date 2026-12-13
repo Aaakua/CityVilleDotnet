@@ -1,9 +1,10 @@
 import {localPng,atlasGrid,frameRect,previewFit,pngDimensions,staticMapSprite,staticMapRect,originalPngResponse,atlasPlaybackFrame,overlapsViewport,pointBounds,selectSpriteDemand,animatedMapSprite,mapSpriteFrame} from './sprite-preview.mjs';
-import {project,depthOrder,zoomAt,hitDiamond,validateSnapshot,TILE_WIDTH,TILE_HEIGHT,footprintCorners,hitFootprint,fitCity,cityBounds,focusBounds,resizeView,dragResult,pickObject,indexVisualItems,restoreSelection,constructionProgress,infrastructureStatus,findCityObjects,focusObject,declaredRequirements,indexMaterialCounts} from './iso-core.mjs';
+import {project,depthOrder,zoomAt,hitDiamond,validateSnapshot,TILE_WIDTH,TILE_HEIGHT,footprintCorners,hitFootprint,fitCity,cityBounds,focusBounds,resizeView,dragResult,pickObject,indexVisualItems,restoreSelection,constructionProgress,infrastructureStatus,buildObjectSearchIndex,searchObjectIndex,terrainPlan,visibleTerrainPolygon,focusObject,declaredRequirements,indexMaterialCounts} from './iso-core.mjs';
 const canvas=document.querySelector('#city'), ctx=canvas.getContext('2d');
 const status=document.querySelector('#status'), selection=document.querySelector('#selection');
 let visualItems=new Map(), previewSequence=0, atlasPlayer=null;
 function clearAtlasPlayer(){atlasPlayer?.dispose();atlasPlayer=null;}
+let terrain=[],objectIndex=[];
 let city=null, view={x:0,y:0,zoom:1}, selected=null, drag=null, objects=[], requestId=0, width=0,height=0;
 let dpr=1, frame=0, snapshotController=null, previewController=null;
 const geometry=new Map(), spritePlans=new Map(), sprites=new Map();
@@ -65,13 +66,14 @@ function refreshSpriteDemand(){
 function scheduleDraw(refresh=true){if(refresh)demandDirty=true;if(!frame)frame=requestAnimationFrame(()=>{frame=0;draw();});}
 function syncAnimationClock(){
     if(animationTimer){clearInterval(animationTimer);animationTimer=0;}
-    if(spriteEnabled&&animateSprites&&!document.hidden){animationStart=performance.now();animationTimer=setInterval(()=>{if([...spritePlans.values()].some(p=>p.atlas&&sprites.get(p.path)?.bitmap))scheduleDraw(false);},1000/6);}
+    if(spriteEnabled&&animateSprites&&!document.hidden){animationStart=performance.now();animationTimer=setInterval(()=>{for(const p of spritePlans.values()){if(p.atlas&&sprites.get(p.path)?.bitmap){scheduleDraw(false);break;}}},1000/6);}
 }
 function rebuildSpritePlans(){
     resetSprites();spritePlans.clear();
     for(const o of objects){const item=visualItems.get(o.effectiveItemName??o.itemName);const plan=staticMapSprite(o,item)??(animateSprites?animatedMapSprite(o,item):null);if(plan)spritePlans.set(o.id,plan);}
 }
-const money=n=>new Intl.NumberFormat('es-CO').format(n);
+const moneyFormatter=new Intl.NumberFormat('es-CO');
+const money=n=>moneyFormatter.format(n);
 function center(full=false){
     if(!city||width<=0||height<=0)return;
     view=fitCity(full?cityBounds(city):focusBounds(city),width,height);scheduleDraw();
@@ -84,10 +86,7 @@ function draw(){
     if(!city)return;
     if(spriteEnabled&&demandDirty){demandDirty=false;refreshSpriteDemand();}
     const elapsed=Math.max(0,performance.now()-animationStart);
-    for(const r of city.rects){
-        const corners=[point(r.x,r.y),point(r.x+r.width,r.y),point(r.x+r.width,r.y+r.height),point(r.x,r.y+r.height)];
-        polygon(corners,'#90bb69','#66954d');
-    }
+    for(const r of terrain){const corners=visibleTerrainPolygon(r,view,width,height);if(corners)polygon(corners,'#90bb69','#66954d');}
     // Object markers are intentionally schematic until original sprite geometry is mapped.
     for(const o of objects){
         const p=point(o.x,o.y,o.z);
@@ -124,7 +123,7 @@ function refreshObjectNavigator(){
     const query=document.querySelector('#object-query'),category=document.querySelector('#object-category');
     const results=document.querySelector('#object-results'),focus=document.querySelector('#object-focus');
     const previous=results.value;
-    const found=findCityObjects(objects,query.value,category.value);
+    const found=searchObjectIndex(objectIndex,query.value,category.value);
     results.replaceChildren();
     for(const o of found.items){
         const option=document.createElement('option');option.value=String(o.id);
@@ -152,6 +151,7 @@ async function load(){
         const nextObjects=depthOrder(next.objects), nextVisuals=indexVisualItems(next.visualItems);
         const retained=restoreSelection(nextObjects,selected);
         city=next;objects=nextObjects;selected=retained?.id??null;geometry.clear();for(const o of objects)geometry.set(o.id,footprintCorners(o));
+        terrain=terrainPlan(next.rects);objectIndex=buildObjectSearchIndex(objects);
         visualItems=nextVisuals;
         rebuildSpritePlans();
         inspectVisuals(retained);refreshObjectNavigator();
