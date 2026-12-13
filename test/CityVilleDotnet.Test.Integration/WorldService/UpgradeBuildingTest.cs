@@ -398,4 +398,25 @@ public class UpgradeBuildingTest(DatabaseFixture fixture) : IntegrationTest(fixt
         Assert.Equal(success?0:amount,player.CountInventoryItem("test_gate_material"));
         Assert.Equal(success?"test_mun_cash_upgradable_2":"test_upgrade_material_gate",obj.ItemName);
     }
+
+    [Theory]
+    [InlineData("stale",GameErrorType.ForceReload)]
+    [InlineData("terminal",GameErrorType.InvalidState)]
+    [InlineData("missing-goods",GameErrorType.InvalidData)]
+    public async Task Upgrade_InvalidRequestPreservesBuildingAndBalance(string scenario,GameErrorType expected)
+    {
+        var name=scenario=="missing-goods"?"test_bus_upgrade_missing_goods":"res_cottage3";
+        var obj=Faker.WorldObject(itemName:name,className:scenario=="missing-goods"?BuildingClassType.Business:BuildingClassType.Residence,x:10,y:20);
+        var player=Faker.Player(world:Faker.World(objects:[obj]));player.SetCash(100);
+        await Context.AddAsync(player,TestContext.Current.CancellationToken);
+        await Context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var gold=player.Gold;
+        Context.ChangeTracker.Clear();
+        var result=await new UpgradeBuilding(Context).HandlePacket(CreateUpgradeBuildingRequest(scenario=="stale"?99:10,20),player.Id,TestContext.Current.CancellationToken);
+        Assert.Equal((int)expected,Convert.ToInt32(result["errorType"]));
+        await Context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var saved=await LoadPlayerAsync(player.Id);
+        Assert.Equal(100,saved.Cash);Assert.Equal(gold,saved.Gold);
+        Assert.Equal(name,Assert.Single(saved.GetWorld().Objects).ItemName);
+    }
 }
