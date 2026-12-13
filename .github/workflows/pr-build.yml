@@ -51,6 +51,7 @@ on:
       - validation-2012-lab-batch-19
       - validation-2012-lab-batch-20
       - validation-2012-lab-batch-21
+      - validation-2012-lab-batch-22
   pull_request:
     branches:
       - main
