@@ -51,15 +51,19 @@ public class PlayerQuestTaskActionsTest
     }
 
     [Fact]
-    public void Player_HandleQuestsProgress_ByKeyword_UnknownItem_Throws()
+    public void Player_HandleQuestsProgress_ByKeyword_UnknownItem_PreservesProgressAndAllowsValidAction()
     {
         var faker = new Faker();
         var player = faker.Player();
-        player.Quests.Add(faker.Quest(name: "qm_test_keywords", length: 3));
+        var quest = faker.Quest(name: "qm_test_keywords", length: 3);
+        player.Quests.Add(quest);
+        quest.Progress[0] = 1;
 
-        var act = () => player.HandleQuestsProgress("harvestMechanicByKeywords", itemName: "test_unknown_item");
+        player.HandleQuestsProgress("harvestMechanicByKeywords", itemName: "test_unknown_item");
+        quest.Progress.Should().Equal(1, 0, 0);
 
-        act.Should().Throw<Exception>();
+        player.HandleQuestsProgress("harvestMechanicByKeywords", itemName: "test_kw_item");
+        quest.Progress.Should().Equal(3, 0, 0);
     }
 
     [Fact]
