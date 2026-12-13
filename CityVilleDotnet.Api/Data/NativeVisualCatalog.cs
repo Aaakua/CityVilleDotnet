@@ -55,7 +55,36 @@ public sealed class NativeVisualCatalog
     public NativeVisualItem[] ForItems(IEnumerable<string> names) =>
         names.Distinct(StringComparer.Ordinal).OrderBy(n => n, StringComparer.Ordinal)
             .Where(_items.ContainsKey).Select(n => _items[n]).ToArray();
+    // Only explicit XML targets are followed. This is not an eligibility
+    // calculation, an inherited upgrade resolver or a gameplay operation.
+    public NativeUpgradeChain[] ForUpgradeChains(IEnumerable<string> roots)
+    {
+        var result = new List<NativeUpgradeChain>();
+        foreach (var root in roots.Distinct(StringComparer.Ordinal).OrderBy(n => n, StringComparer.Ordinal))
+        {
+            if (!_items.TryGetValue(root, out var first) || string.IsNullOrWhiteSpace(first.UpgradeTarget)) continue;
+            var steps = new List<NativeUpgradeStep>();
+            var seen = new HashSet<string>(StringComparer.Ordinal) { root };
+            var current = first;
+            var status = "end";
+            while (!string.IsNullOrWhiteSpace(current.UpgradeTarget))
+            {
+                var target = current.UpgradeTarget;
+                if (steps.Count >= 32) { status = "limit"; break; }
+                steps.Add(new NativeUpgradeStep(current.Name, target, current.UpgradePrice));
+                if (!seen.Add(target)) { status = "cycle"; break; }
+                if (!_items.TryGetValue(target, out var next)) { status = "missing"; break; }
+                current = next;
+            }
+            result.Add(new NativeUpgradeChain(root, steps.ToArray(), status));
+        }
+        return result.ToArray();
+    }
+
 }
+
+public sealed record NativeUpgradeStep(string From,string Target,string? Price);
+public sealed record NativeUpgradeChain(string Root,NativeUpgradeStep[] Steps,string Status);
 
 public sealed record NativeVisualItem(string Name,string? Extends,string? SizeX,string? SizeY,NativeVisualGroup[] Groups)
 {
