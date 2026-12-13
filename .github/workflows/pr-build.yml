@@ -63,6 +63,7 @@ on:
       - validation-2012-lab-batch-31-shared-archive
       - validation-2012-lab-batch-32-safety
       - validation-2012-lab-batch-33-quest-resilience
+      - validation-2012-lab-batch-34-upgrade-preflight
   pull_request:
     branches:
       - main
