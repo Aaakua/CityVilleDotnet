@@ -59,6 +59,7 @@ on:
       - validation-2012-html5-batch-27-shared-archive
       - validation-2012-html5-batch-28-renderer
       - validation-2012-html5-batch-29-resource-budget
+      - validation-2012-html5-batch-30-canvas-budget
   pull_request:
     branches:
       - main
