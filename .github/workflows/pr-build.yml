@@ -3,6 +3,7 @@ name: Build & test
 on:
   push:
     branches:
+      - validation-2012-html5-batch-37-render-cache
       - validation-2012-html5-batch-36-gate-inspector
       - validation-2012-html5-batch-35-campaign-integrity
       - validation-2012-html5-batch-34-critical-diagnostics
@@ -94,7 +95,7 @@ jobs:
           dotnet-version: '11.0.x'
 
       - name: Frontend theme tests
-        run: node --test test/frontend/portal-theme.test.mjs test/frontend/native-city.test.mjs test/frontend/sprite-preview.test.mjs test/frontend/composition-preview.test.mjs test/frontend/swf-timeline.test.mjs test/frontend/local-runtime.test.mjs test/frontend/media-probe.test.mjs
+        run: node --test test/frontend/portal-theme.test.mjs test/frontend/native-city.test.mjs test/frontend/sprite-preview.test.mjs test/frontend/composition-preview.test.mjs test/frontend/swf-timeline.test.mjs test/frontend/local-runtime.test.mjs test/frontend/media-probe.test.mjs test/frontend/render-cache.test.mjs
 
       - name: Restore dependencies
         run: dotnet restore
