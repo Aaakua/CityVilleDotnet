@@ -131,3 +131,8 @@ I added a local read-only building navigator: case-insensitive multi-term search
 ### validation-2012-html5-batch-15 — candidate
 
 I added direct XML gate metadata (ordered gate kinds, keys, amounts, viral and consumption attributes) and declared upgrade target/price to the native catalog. Snapshot includes the construction target's direct metadata; inspector displays it separately from the current construction site. Composite references remain references; missing or malformed amounts are not guessed. Two .NET and two Node tests cover raw extraction/display. This is not an eligibility engine, does not resolve inherited gates or nested validators, does not expose player inventory or enable write actions. Browser verification pending. I used AI assistance.
+
+
+### validation-2012-html5-batch-16 — candidate
+
+I added read-only material counts for the authenticated player's exact inventory keys referenced by direct gate metadata of visible objects and construction targets. Only un-stored inventory is counted; irrelevant items, crew and composite reference names are excluded unless independently referenced as real material keys. Missing stock is zero; malformed negative or duplicate client entries remain unknown. The inspector shows recorded quantities without claiming all gates are satisfied, reserving items, or writing saves. Two .NET and two Node regressions cover scoped counts, malformed quantities and gate distinctions. Inherited and nested conditions and real browser performance still require validation. I used AI assistance.
