@@ -113,4 +113,50 @@ public sealed class WhaleRescueCompatibilityTests
         Assert.Equal((int)GameErrorType.InvalidData,Convert.ToInt32(GatewayService.MissingHandlerResponse("WeatherService")["errorType"]));
         Assert.Equal((int)GameErrorType.NoError,Convert.ToInt32(GatewayService.MissingHandlerResponse("OtherService")["errorType"]));
     }
+
+    [Theory]
+    [InlineData(1,"material_whalerescue_spyglass",12)]
+    [InlineData(2,"material_whalerescue_clippers",16)]
+    [InlineData(3,"material_whalerescue_krill",20)]
+    [InlineData(4,"material_whalerescue_tuna",24)]
+    [InlineData(5,"material_whalerescue_algae",28)]
+    [InlineData(6,"material_whalerescue_salve",32)]
+    [InlineData(7,"Theme_Whale_Rescue_Baby",4)]
+    public void OriginalNestedGateResolvesOnlyItsDeclaredMaterialOrWorldKey(int stage,string name,int amount)
+    {
+        var item=Item(stage,name,amount);
+        var build=item.GetGates()[0];
+        build.Keys.Clear();
+        var subName=stage==7?"upgrade_aoe":"pre_upgrade";
+        build.GateReferences=[new GateKey{Name="time_unlock",Amount=1},new GateKey{Name=subName,Amount=1}];
+        item.GetGates().Add(new GatesItem{Name="time_unlock",Type="timed",Keys=[]});
+        item.GetGates().Add(new GatesItem{Name=subName,Type=stage==7?"aoe":"inventory",
+            Keys=[new GateKey{Name=name,Amount=amount,RemoveAllOnComplete=stage<7}]});
+        Assert.Equal(name,item.GetWhaleRescueBuildKey()!.Name);
+        Assert.Equal(amount,item.GetWhaleRescueBuildKey()!.Amount);
+        if(stage==7)Assert.Empty(item.GetInventoryGateKeys("build"));
+        else Assert.Equal(name,Assert.Single(item.GetInventoryGateKeys("build")).Name);
+    }
+
+    [Theory]
+    [InlineData("missing")]
+    [InlineData("duplicate")]
+    [InlineData("wrong-type")]
+    [InlineData("wrong-amount")]
+    [InlineData("mixed")]
+    public void InvalidNestedWhaleGateIsNotTreatedAsAnInventoryRequirement(string scenario)
+    {
+        var item=Item(1,"material_whalerescue_spyglass",12);
+        var build=item.GetGates()[0];
+        build.Keys.Clear();
+        build.GateReferences=[new GateKey{Name="time_unlock",Amount=1},new GateKey{Name="pre_upgrade",Amount=1}];
+        item.GetGates().Add(new GatesItem{Name="time_unlock",Type="timed",Keys=[]});
+        var sub=new GatesItem{Name="pre_upgrade",Type=scenario=="wrong-type"?"crew":"inventory",
+            Keys=[new GateKey{Name="material_whalerescue_spyglass",Amount=scenario=="wrong-amount"?11:12}]};
+        if(scenario!="missing")item.GetGates().Add(sub);
+        if(scenario=="duplicate")item.GetGates().Add(sub);
+        if(scenario=="mixed")build.Keys.Add(new GateKey{Name="material_whalerescue_spyglass",Amount=12});
+        Assert.Null(item.GetWhaleRescueBuildKey());
+        Assert.Empty(item.GetInventoryGateKeys("build"));
+    }
 }
