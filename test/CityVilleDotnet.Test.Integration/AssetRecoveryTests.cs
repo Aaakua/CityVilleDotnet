@@ -310,4 +310,34 @@ public sealed class AssetRecoveryTests : IDisposable
         Assert.Equal(200, response.StatusCode);
         Assert.False(response.Headers.ContainsKey("X-CityVille-Asset"));
     }
+
+    [Fact]
+    public async Task OversizedRecoveredPortraitUsesNeutralIcon()
+    {
+        const string donor="assets/area51/mun_area51/mun_area51_lv1_icon.png";
+        WriteIcon(donor,75);
+        using(var file=File.OpenWrite(Path.Combine(_root,donor))) file.SetLength(8_388_609);
+        var response=await Request("/assets/area51/mun_area51/mun_area51_lv1_104.png");
+        Assert.Equal(200,response.StatusCode);
+        Assert.Equal("missing-ui-icon",response.Headers["X-CityVille-Asset"].ToString());
+        Assert.Equal("no-store",response.Headers.CacheControl.ToString());
+        AssertIcon(response,104);
+    }
+
+    [Theory]
+    [InlineData(8193,1)]
+    [InlineData(4000,3000)]
+    public async Task RecoveredPortraitRejectsExcessiveHeaderDimensions(int width,int height)
+    {
+        const string donor="assets/area51/mun_area51/mun_area51_lv1_icon.png";
+        WriteIcon(donor,75);
+        var path=Path.Combine(_root,donor);
+        var bytes=File.ReadAllBytes(path);
+        System.Buffers.Binary.BinaryPrimitives.WriteInt32BigEndian(bytes.AsSpan(16,4),width);
+        System.Buffers.Binary.BinaryPrimitives.WriteInt32BigEndian(bytes.AsSpan(20,4),height);
+        File.WriteAllBytes(path,bytes);
+        var response=await Request("/assets/area51/mun_area51/mun_area51_lv1_104.png");
+        Assert.Equal("missing-ui-icon",response.Headers["X-CityVille-Asset"].ToString());
+        AssertIcon(response,104);
+    }
 }
