@@ -3,6 +3,7 @@ using CityVilleDotnet.Common.Enums;
 using CityVilleDotnet.Common.Settings;
 using CityVilleDotnet.Domain.Entities;
 using CityVilleDotnet.Domain.Enums;
+using CityVilleDotnet.Domain.GameEntities;
 using CityVilleDotnet.Persistence;
 using FluentValidation;
 using FluorineFx;
@@ -14,6 +15,9 @@ internal sealed class BuyUpgradeBuildings(CityVilleDbContext context) : AmfServi
 {
     public override async Task<ASObject> HandlePacket(BuyUpgradeBuildingsRequest request, Guid playerId, CancellationToken cancellationToken)
     {
+        if (request.Params is not { Length: > 0 } || request.Params[0] is not { Length: > 0 and <= 50 } ids ||
+            ids.Distinct().Count() != ids.Length || ids.Contains(-1))
+            return new CityVilleResponse().Error(GameErrorType.InvalidData);
         var player = await context.Set<Player>()
             .AsSplitQuery()
             .Include(x => x.Worlds.Where(w => w.Type == w.Player!.LastPlayedWorldType))
@@ -21,12 +25,14 @@ internal sealed class BuyUpgradeBuildings(CityVilleDbContext context) : AmfServi
             .Include(x => x.InventoryItems)
             .Include(x => x.SeenFlags)
             .Include(x => x.Quests)
+            .Include(x => x.GlobalTableOverrides)
             .FirstOrDefaultAsync(x => x.Id == playerId, cancellationToken);
 
         if (player is null) throw new Exception("Player not found");
 
         var world = player.GetWorld();
-        if (request.Params is not { Length: > 0 } || request.Params[0] is not { Length: > 0 and <= 50 } ids || ids.Distinct().Count() != ids.Length)
+        // Refuse ambiguous client IDs rather than upgrading the first matching object.
+        if (ids.Any(id => world.Objects.Count(o => o.WorldFlatId == id || o.TempId == id) > 1))
             return new CityVilleResponse().Error(GameErrorType.InvalidData);
         var buildings = ids.Select(world.GetBuildingByClientId).ToList();
         if (buildings.Select(obj => obj.Id).Distinct().Count() != buildings.Count)
@@ -40,11 +46,14 @@ internal sealed class BuyUpgradeBuildings(CityVilleDbContext context) : AmfServi
         int? batchPrice = null;
         foreach (var obj in buildings)
         {
-            var upgrade = GameSettingsManager.Instance.GetItem(obj.ItemName)?.Upgrade;
+            var item = GameSettingsManager.Instance.GetItem(obj.ItemName);
+            var upgrade = item?.Upgrade;
             if (upgrade is null || upgrade.CashCost is null)
                 return new CityVilleResponse().Error(GameErrorType.InvalidState);
             if (upgrade.IsRandom || string.IsNullOrEmpty(upgrade.Name) || upgrade.Name == obj.ItemName ||
-                GameSettingsManager.Instance.GetItem(upgrade.Name) is null ||
+                GameSettingsManager.Instance.GetItem(upgrade.Name) is not { } targetItem ||
+                (obj.ClassName == BuildingClassType.Business && targetItem.CommodityRequired is not >= 0) ||
+                (item!.GetWhaleRescueStage() > 0 && (item.GetWhaleRescueStage() == 8 || upgrade.Name != $"deco_whale_rescue_mama_{item.GetWhaleRescueStage()+1}")) ||
                 !int.TryParse(upgrade.CashCost, out var cost) || cost < 0 ||
                 (batchPrice.HasValue && batchPrice.Value != cost))
                 return new CityVilleResponse().Error(GameErrorType.InvalidData);
@@ -65,15 +74,21 @@ internal sealed class BuyUpgradeBuildings(CityVilleDbContext context) : AmfServi
             obj.UpgradeBuilding(gameItem.GetFirstDeriveItem(gameItem), gameItem.Upgrade.Name);
             player.HandleQuestsProgress("upgradeItemByName", itemName: gameItem.Name);
             player.GiveUpgradeRewards(gameItem.Upgrade.Rewards?.Rewards ?? []);
+            player.RemoveObjectTableOverrides(obj.WorldFlatId);
 
             results.Add(new ASObject { ["id"] = obj.WorldFlatId });
         }
 
         world.CalculatePopulation();
 
+        player.RefreshGlassFactoryObjectives();
+        player.RefreshEnergyBonusObjectives();
         await context.SaveChangesAsync(cancellationToken);
 
-        return new CityVilleResponse().Data(results);
+        return new CityVilleResponse().Data(results).MetaData(new ASObject
+        {
+            ["QuestComponent"] = AmfConverter.Convert(player.Quests.ToQuestComponent())
+        });
     }
 }
 
@@ -86,6 +101,6 @@ public class BuyUpgradeBuildingsRequestValidator : AbstractValidator<BuyUpgradeB
 {
     public BuyUpgradeBuildingsRequestValidator()
     {
-        RuleFor(x => x.Params).Must(p => p is { Length: > 0 } && p[0] is { Length: > 0 and <= 50 } ids && ids.Distinct().Count() == ids.Length);
+        RuleFor(x => x.Params).Must(p => p is { Length: > 0 } && p[0] is { Length: > 0 and <= 50 } ids && ids.Distinct().Count() == ids.Length && !ids.Contains(-1));
     }
 }
