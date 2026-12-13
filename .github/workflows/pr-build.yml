@@ -62,6 +62,7 @@ on:
       - validation-2012-lab-batch-30-macro-safety
       - validation-2012-lab-batch-31-shared-archive
       - validation-2012-lab-batch-32-safety
+      - validation-2012-lab-batch-33-quest-resilience
   pull_request:
     branches:
       - main
