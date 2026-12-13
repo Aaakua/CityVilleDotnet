@@ -121,13 +121,19 @@ export function selectSpriteDemand(candidates,limit){
 // frame grid. Do not infer SWF layers, construction states or original clocks.
 export function animatedMapSprite(object,item){
     if(!object||!item||object.targetBuildingName||object.constructionState!=null||
-        !['decoration','rainbowdecoration'].includes(String(object.className).toLowerCase())||
+        !['decoration','rainbowdecoration','municipal','powerstation','partnerbuild'].includes(String(object.className).toLowerCase())||
         object.state!=='static'||![0,1].includes(object.direction)||!Array.isArray(item.groups))return null;
     const groups=item.groups.filter(g=>g.name==='static'&&!g.phase), label=object.direction===0?'SW':'SE';
     const exact=groups.filter(g=>g.direction===String(object.direction)||g.direction===label);
     const matches=exact.length?exact:groups.filter(g=>g.direction==null||g.direction===''||g.direction==='ALL');
     if(matches.length!==1||matches[0].layers?.length!==1)return null;
     const layer=matches[0].layers[0];
+    if(!layer||layer.type&&!['base','building','static'].includes(layer.type)||
+       layer.assetRoles?.some(a=>a.name&&a.name!=='base'))return null;
+    // Special buildings can use a single original atlas only if no unsupported
+    // hotspot transform or nonzero layer offset is required.
+    const ordinary=['decoration','rainbowdecoration'].includes(String(object.className).toLowerCase());
+    if(!ordinary&&[layer.hotX,layer.hotY,layer.offsetX,layer.offsetY].some(v=>v!=null&&!/^[+-]?0(?:\.0+)?$/.test(v)))return null;
     if(layer.className!=='AnimatedBitmap'||layer.assets?.length!==1||!localPng(layer.assets[0])||
        /(?:\/missions\/|\/feed_virals\/|\/toaster\/|icon)/i.test(layer.assets[0]))return null;
     const fields=[layer.frameWidth,layer.frameHeight,layer.numFrames];
@@ -148,9 +154,17 @@ export function mapSpriteFrame(plan,bitmap,elapsedMs){
 
  // Redraw only when a visible atlas changes its source cell. The previous
  // cell is captured by draw(), not by the sampling timer.
+// Identical atlas clocks and cells require one sampling entry, not one per building.
+export function animationSampleKey(plan,bitmap){
+    if(!plan?.atlas||!bitmap)return null;
+    return JSON.stringify([plan.path,bitmap.width,bitmap.height,plan.atlas.frameWidth,plan.atlas.frameHeight,plan.atlas.numFrames,plan.fps??6]);
+}
 export function visibleAnimationChanged(entries,elapsed){
+    const sampled=new Set();
     for(const entry of entries){
-        if(!entry.plan?.atlas)continue;
+        const key=animationSampleKey(entry.plan,entry.bitmap);
+        if(key===null||sampled.has(key))continue;
+        sampled.add(key);
         const next=mapSpriteFrame(entry.plan,entry.bitmap,elapsed);
         if(next&&entry.source&&(next.x!==entry.source.x||next.y!==entry.source.y))return true;
     }
