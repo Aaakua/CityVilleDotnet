@@ -274,6 +274,10 @@
             <task action="haveEnergyBonus" type="12" total="1"/>
         </tasks>
     </quest>
+    <quest name="q_governor_run_act2_vampire_1" spawns_from="noparent" level_block="50" visible="true" delay="1"><tasks><task action="seenQuest" type="q_governor_run_act2_vampire_1" total="1"/></tasks></quest>
+    <quest name="q_governor_run_act2_vampire_2" spawns_from="q_governor_run_act2_vampire_1" level_block="50" visible="true" delay="1"><tasks><task action="seenQuest" type="q_governor_run_act2_vampire_2" total="1"/></tasks></quest>
+    <quest name="q_governor_run_act2_vampire_3" spawns_from="q_governor_run_act2_vampire_2" level_block="50" visible="true" delay="1"><tasks><task action="seenQuest" type="q_governor_run_act2_vampire_3" total="1"/></tasks></quest>
+    <quest name="q_governor_run_act2_vampire_4" spawns_from="q_governor_run_act2_vampire_3" level_block="50" visible="true" delay="1"><tasks><task action="seenQuest" type="q_governor_run_act2_vampire_4" total="1"/></tasks></quest>
     <quest name="qm_test_energy_bonus_refresh" delay="1" visible="true" spawns_from="_manual" level_block="99">
         <tasks>
             <task action="haveEnergyBonus" type="12" total="1"/>
