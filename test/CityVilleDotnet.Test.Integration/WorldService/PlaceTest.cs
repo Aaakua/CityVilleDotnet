@@ -254,4 +254,36 @@ public class PlaceTest(DatabaseFixture fixture) : IntegrationTest(fixture)
         Assert.Equal(1000,user.Gold);
         Assert.Empty(await Context.Set<WorldObject>().Where(x=>x.X==10&&x.Y==20).ToListAsync(TestContext.Current.CancellationToken));
     }
+
+    [Theory]
+    [InlineData("test_paid_bridge",GameErrorType.NotEnoughMoney)]
+    [InlineData("test_negative_bridge",GameErrorType.InvalidData)]
+    public async Task Place_RejectedBridgeKeepsTerritoryAndCoins(string item,GameErrorType expected)
+    {
+        var world=Faker.World();
+        var player=Faker.Player(world:world);player.SetGold(100);
+        await Context.AddAsync(player,TestContext.Current.CancellationToken);
+        await Context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var result=await new Place(Context,NullLogger<Place>.Instance).HandlePacket(CreatePlaceRequest(item,BuildingClassType.Bridge,10,20),player.Id,TestContext.Current.CancellationToken);
+        Assert.Equal((int)expected,Convert.ToInt32(result["errorType"]));
+        Assert.Empty(world.Objects);Assert.Empty(world.MapRects);Assert.Equal(100,player.Gold);
+        await Context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        Context.ChangeTracker.Clear();
+        var saved=await Context.Set<Player>().Include(x=>x.Worlds).ThenInclude(x=>x.Objects).Include(x=>x.Worlds).ThenInclude(x=>x.MapRects).SingleAsync(x=>x.Id==player.Id,TestContext.Current.CancellationToken);
+        Assert.Empty(saved.GetWorld().Objects);Assert.Empty(saved.GetWorld().MapRects);Assert.Equal(100,saved.Gold);
+    }
+
+    [Fact]
+    public async Task Place_InventoryBridgeDoesNotChargeCatalogPrice()
+    {
+        var world=Faker.World();var player=Faker.Player(world:world);
+        player.SetGold(0);player.AddItem("test_paid_bridge",1);
+        await Context.AddAsync(player,TestContext.Current.CancellationToken);
+        await Context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var result=await new Place(Context,NullLogger<Place>.Instance).HandlePacket(CreatePlaceRequest("test_paid_bridge",BuildingClassType.Bridge,10,20),player.Id,TestContext.Current.CancellationToken);
+        Assert.Equal(0,Convert.ToInt32(result["errorType"]));
+        Assert.Equal(0,player.Gold);Assert.Equal(0,player.CountInventoryItem("test_paid_bridge"));
+        Assert.Equal("test_paid_bridge",Assert.Single(world.Objects).TargetBuildingName);
+        Assert.Single(world.MapRects);
+    }
 }
