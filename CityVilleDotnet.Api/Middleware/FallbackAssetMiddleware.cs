@@ -47,6 +47,31 @@ public class FallbackAssetMiddleware(
             return;
         }
 
+        // The static-file middleware has already tried the exact path. A video
+        // must never silently become a generic image, SWF or different clip.
+        if ((HttpMethods.IsGet(context.Request.Method) || HttpMethods.IsHead(context.Request.Method)) &&
+            context.Request.Path.StartsWithSegments("/assets") &&
+            LegacyVideoAssets.GetContentType(context.Request.Path.Value!) is { } videoType)
+        {
+            var original = FindCaseInsensitiveAsset(env.WebRootPath, context.Request.Path.Value!);
+            context.Response.Headers.CacheControl = "no-store";
+            if (original is null)
+            {
+                context.Response.StatusCode = StatusCodes.Status404NotFound;
+                context.Response.Headers["X-CityVille-Asset"] = "missing-video";
+                logger.LogWarning("Original video asset missing: {Path}", context.Request.Path.Value!.Sanitize());
+                return;
+            }
+
+            context.Response.Headers["X-CityVille-Asset"] = "case-recovered-video";
+            logger.LogDebug("Serving local original video with recovered path: {Path}", context.Request.Path.Value!.Sanitize());
+            // ASP.NET handles byte ranges, HEAD, content length and If-Range
+            // without buffering the video into managed memory.
+            await Results.File(original, videoType, lastModified: File.GetLastWriteTimeUtc(original),
+                enableRangeProcessing: true).ExecuteAsync(context);
+            return;
+        }
+
         await next(context);
 
         if (!context.Response.HasStarted && context.Response.StatusCode == 404 &&
