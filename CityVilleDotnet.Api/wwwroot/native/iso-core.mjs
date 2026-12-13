@@ -10,19 +10,25 @@ export function unproject(x,y,z=0) {
 export function depthOrder(objects) {
     return [...objects].sort((a,b)=>(a.x+a.y)-(b.x+b.y)||a.z-b.z||a.id-b.id);
 }
-export function clampZoom(value, minimum=.01) {return Math.max(minimum,Math.min(2.5,value));}
+const finitePoint = p => p != null && Number.isFinite(p.x) && Number.isFinite(p.y);
+const validView = v => finitePoint(v) && Number.isFinite(v.zoom) && v.zoom > 0;
+const validSize = (w,h) => Number.isFinite(w) && Number.isFinite(h) && w > 0 && h > 0;
+export function clampZoom(value, minimum=.01) {return Number.isFinite(value) ? Math.max(minimum,Math.min(2.5,value)) : minimum;}
 export function zoomAt(view, factor, x,y) {
+    if(!validView(view)||!Number.isFinite(factor)||factor<=0||![x,y].every(Number.isFinite))return view;
     const zoom=clampZoom(view.zoom*factor,Math.min(.01,view.zoom)), ratio=zoom/view.zoom;
+    if(!Number.isFinite(ratio))return view;
     return {zoom,x:x-(x-view.x)*ratio,y:y-(y-view.y)*ratio};
 }
 export function hitDiamond(px,py,x,y,zoom) {
+    if(![px,py,x,y,zoom].every(Number.isFinite)||zoom<=0)return false;
     return Math.abs(px-x)/(TILE_WIDTH*zoom/2)+Math.abs(py-y)/(TILE_HEIGHT*zoom/2)<=1;
 }
 export function validateSnapshot(value) {
     if (!value || value.version!==1 || !Array.isArray(value.objects)||!Array.isArray(value.rects) ||
-        !Number.isFinite(value.sizeX)||!Number.isFinite(value.sizeY) ||
-        !value.objects.every(o=>[o.id,o.x,o.y,o.z,o.direction].every(Number.isSafeInteger)&&typeof o.itemName==='string') ||
-        !value.rects.every(r=>[r.x,r.y,r.width,r.height].every(Number.isSafeInteger)&&r.width>=0&&r.height>=0))
+        ![value.sizeX,value.sizeY].every(v=>Number.isSafeInteger(v)&&v>=0) ||
+        !value.objects.every(o=>o&&[o.id,o.x,o.y,o.z,o.direction].every(Number.isSafeInteger)&&typeof o.itemName==='string'&&o.itemName.length>0) ||
+        !value.rects.every(r=>r&&[r.x,r.y,r.width,r.height,r.x+r.width,r.y+r.height].every(Number.isSafeInteger)&&r.width>=0&&r.height>=0))
         throw new Error('Contrato de ciudad incompatible');
     return value;
 }
@@ -31,24 +37,27 @@ export function validateSnapshot(value) {
 // World coordinate as near corner is provisional until historical renderer parity.
 export function footprintCorners(o){
     const w=o.footprintWidth,h=o.footprintHeight;
-    if(![w,h].every(v=>Number.isSafeInteger(v)&&v>0))return null;
+    if(![w,h].every(v=>Number.isSafeInteger(v)&&v>0)||![o.x+w,o.y+h].every(Number.isSafeInteger))return null;
     return [[o.x,o.y],[o.x+w,o.y],[o.x+w,o.y+h],[o.x,o.y+h]].map(([x,y])=>project(x,y,o.z));
 }
 export function hitFootprint(o,view,px,py){
-    if(![o.footprintWidth,o.footprintHeight].every(v=>Number.isSafeInteger(v)&&v>0))return null;
+    if(!validView(view)||![px,py].every(Number.isFinite))return false;
+    if(![o.footprintWidth,o.footprintHeight].every(v=>Number.isSafeInteger(v)&&v>0)||![o.x+o.footprintWidth,o.y+o.footprintHeight].every(Number.isSafeInteger))return null;
     const p=unproject((px-view.x)/view.zoom,(py-view.y)/view.zoom,o.z);
     return p.x>=o.x&&p.y>=o.y&&p.x<=o.x+o.footprintWidth&&p.y<=o.y+o.footprintHeight;
 }
 
 // Bounds are based on the current schematic projection, not original sprite bounds.
 export function fitCity(points,width,height,padding=32){
-    if(!points.length||width<=0||height<=0)return {x:width/2,y:height/2,zoom:.65};
+    const fallback={x:Number.isFinite(width)?Math.max(0,width)/2:0,y:Number.isFinite(height)?Math.max(0,height)/2:0,zoom:.65};
+    if(!Array.isArray(points)||!points.length||!validSize(width,height))return fallback;
     let minX=Infinity,maxX=-Infinity,minY=Infinity,maxY=-Infinity;
-    for(const p of points){minX=Math.min(minX,p.x);maxX=Math.max(maxX,p.x);minY=Math.min(minY,p.y);maxY=Math.max(maxY,p.y);}
-    const pad=Math.max(0,Math.min(padding,(width-1)/2,(height-1)/2));
+    for(const p of points){if(!finitePoint(p))continue;minX=Math.min(minX,p.x);maxX=Math.max(maxX,p.x);minY=Math.min(minY,p.y);maxY=Math.max(maxY,p.y);}
+    if(![minX,maxX,minY,maxY,maxX-minX,maxY-minY].every(Number.isFinite))return fallback;
+    const pad=Math.max(0,Math.min(Number.isFinite(padding)?padding:32,(width-1)/2,(height-1)/2));
     // Fitting must not impose a minimum zoom: distant infrastructure can exceed the viewport.
     const zoom=Math.min(.95,Math.max(1,width-2*pad)/Math.max(1,maxX-minX),Math.max(1,height-2*pad)/Math.max(1,maxY-minY));
-    return {x:width/2-(minX+maxX)*zoom/2,y:height/2-(minY+maxY)*zoom/2,zoom};
+    return {x:width/2-(minX/2+maxX/2)*zoom,y:height/2-(minY/2+maxY/2)*zoom,zoom};
 }
 // Cache projected terrain once per snapshot; clip only its schematic polygon,
 // never infer the bounds of an original sprite from the ground footprint.
@@ -60,6 +69,7 @@ export function terrainPlan(rects){
     });
 }
 export function visibleTerrainPolygon(plan,view,width,height){
+    if(!validView(view)||!validSize(width,height))return null;
     if(view.x+plan.maxX*view.zoom < -1 || view.y+plan.maxY*view.zoom < -1 ||
        view.x+plan.minX*view.zoom > width+1 || view.y+plan.minY*view.zoom > height+1)return null;
     return plan.corners.map(p=>({x:view.x+p.x*view.zoom,y:view.y+p.y*view.zoom}));
@@ -76,6 +86,7 @@ export function focusBounds(city){
 }
 // Preserve the world point under the viewport center across a resize.
 export function resizeView(view,oldWidth,oldHeight,width,height){
+    if(!validView(view)||!validSize(oldWidth,oldHeight)||!validSize(width,height))return view;
     return {...view,x:view.x+(width-oldWidth)/2,y:view.y+(height-oldHeight)/2};
 }
 
@@ -83,16 +94,18 @@ export function resizeView(view,oldWidth,oldHeight,width,height){
 // Pointer-up can arrive without a final pointer-move. Keep the drag threshold
 // sticky once crossed, and use the final coordinates to avoid accidental picks.
 export function dragResult(drag,point,threshold=4){
+    if(!finitePoint(point)||!finitePoint(drag.start)||!validView(drag.view))return {moved:drag.moved,view:drag.view};
     const dx=point.x-drag.start.x,dy=point.y-drag.start.y;
     const moved=drag.moved||Math.hypot(dx,dy)>threshold;
     return {moved,view:moved?{...drag.view,x:drag.view.x+dx,y:drag.view.y+dy}:drag.view};
 }
 export function pickObject(objects,view,x,y){
+    if(!validView(view)||![x,y].every(Number.isFinite))return null;
     for(let i=objects.length-1;i>=0;i--){
         const object=objects[i];
         let hit=hitFootprint(object,view,x,y);
         if(hit===null){const p=project(object.x,object.y,object.z);hit=hitDiamond(x,y,view.x+p.x*view.zoom,view.y+p.y*view.zoom,view.zoom);}
-        if(hit)return object;
+        if(hit)return restoreSelection(objects,object.id);
     }
     return null;
 }
