@@ -207,4 +207,80 @@ public class EnergyQuestRefreshTests(DatabaseFixture fixture) : IntegrationTest(
         Assert.Equal(10,player.CountInventoryItem("test_pamphlet"));
         Assert.Equal(progress,quest.Progress[0]);Assert.Equal(purchased,quest.Purchased[0]);
     }
+
+    [Fact]
+    public void PassivePowerRefreshDecaysOnlyEligibleStationsWithoutChargingGoods()
+    {
+        var previous=CityVilleDotnet.Common.Utils.ServerUtils.TimeProvider;
+        var clock=new Microsoft.Extensions.Time.Testing.FakeTimeProvider(DateTimeOffset.FromUnixTimeSeconds(1700000000));
+        CityVilleDotnet.Common.Utils.ServerUtils.TimeProvider=clock;
+        try
+        {
+            var first=Station(1,5);
+            var stored=Station(2,7);stored.StoreIn(1,0);
+            var ignored=new WorldObject("unknown_power_definition",BuildingClassType.PowerStation,null,false,-1,WorldObjectState.Static,0,null,null,8,8,0,3);
+            ignored.Supply(0,[8],0);
+            var except=Station(4,9);
+            var player=Faker.Player(world:Faker.World(objects:[first,stored,ignored,except]));
+            player.SetGoods(100);
+            var quest=Quest.Create("qm_test_energy_bonus_refresh",5,QuestType.Active);
+            player.Quests.Add(quest);
+            clock.Advance(TimeSpan.FromSeconds(7201));
+            player.RefreshPowerTimers(except);
+            Assert.Null(first.ActivationTime);
+            Assert.Equal(3,first.EnergyModifier);
+            Assert.Equal(-1,first.StreakLength);
+            Assert.Equal(7,stored.EnergyModifier);
+            Assert.Equal(8,ignored.EnergyModifier);
+            Assert.Equal(9,except.EnergyModifier);
+            var timestamp=first.InactiveTime;
+            player.RefreshPowerTimers(except);
+            Assert.Equal(timestamp,first.InactiveTime);
+            Assert.Equal(3,first.EnergyModifier);
+            Assert.Equal(100,player.Goods);
+            Assert.All(quest.Progress,n=>Assert.Equal(0,n));
+        }
+        finally{CityVilleDotnet.Common.Utils.ServerUtils.TimeProvider=previous;}
+    }
+
+    [Theory]
+    [InlineData(-1,"test_supply","supply")]
+    [InlineData(1,"","supply")]
+    [InlineData(1,"test_supply",null)]
+    public async Task InvalidPowerPacketIsRejectedBeforePlayerLookup(int id,string mode,string? action)
+    {
+        var request=Request(action);request.ObjectId=id;request.GameMode=mode;
+        var response=await new StreakData(Context).HandlePacket(request,Guid.Empty,TestContext.Current.CancellationToken);
+        Assert.Equal((int)GameErrorType.InvalidData,Convert.ToInt32(response["errorType"]));
+    }
+
+    [Fact]
+    public async Task AcceptedSupplyReconcilesOtherExpiredStationBeforeQuestSnapshot()
+    {
+        var previous=CityVilleDotnet.Common.Utils.ServerUtils.TimeProvider;
+        var clock=new Microsoft.Extensions.Time.Testing.FakeTimeProvider(DateTimeOffset.FromUnixTimeSeconds(1700000000));
+        CityVilleDotnet.Common.Utils.ServerUtils.TimeProvider=clock;
+        try
+        {
+            var old=Station(2,7);
+            var target=new WorldObject("test_power_station",BuildingClassType.PowerStation,null,false,-1,WorldObjectState.Static,0,null,null,2,2,0,1);
+            var player=Faker.Player(world:Faker.World(objects:[target,old]));
+            player.SetGoods(100);
+            player.Quests.Add(Quest.Create("qm_test_energy_bonus_refresh",5,QuestType.Active));
+            await Context.AddAsync(player,TestContext.Current.CancellationToken);
+            await Context.SaveChangesAsync(TestContext.Current.CancellationToken);
+            Context.ChangeTracker.Clear();
+            clock.Advance(TimeSpan.FromSeconds(7201));
+            var response=await new StreakData(Context).HandlePacket(Request("supply"),player.Id,TestContext.Current.CancellationToken);
+            Assert.Equal(0,Convert.ToInt32(response["errorType"]));
+            Context.ChangeTracker.Clear();
+            var saved=await Context.Set<Player>().Include(p=>p.Worlds).ThenInclude(w=>w.Objects).Include(p=>p.Quests)
+                .SingleAsync(p=>p.Id==player.Id,TestContext.Current.CancellationToken);
+            Assert.Equal(90,saved.Goods);
+            Assert.Equal(5,saved.GetWorld().GetBuildingById(2)!.EnergyModifier);
+            Assert.Equal(0,saved.Quests.Single(q=>q.Name=="qm_test_energy_bonus_refresh").Progress[0]);
+            Assert.Equal(1,saved.Quests.Single(q=>q.Name=="qm_test_energy_bonus_refresh").Progress[4]);
+        }
+        finally{CityVilleDotnet.Common.Utils.ServerUtils.TimeProvider=previous;}
+    }
 }
