@@ -195,3 +195,8 @@ Reported: a voter described as a vampire remains Coming Soon, blocking the wonde
 ### Lab 25 — black election news video
 
 Reported: the presenter and Krunsch subtitle are visible but the video area is black. With AI assistance, I added explicit FLV/F4V/MP4/M4V/WebM/MOV/OGV MIME types, local case recovery, standard HTTP byte ranges and HEAD, and an honest no-store 404 for missing video without substituting another clip. Synthetic HTTP tests do not certify decoding or original file availability. The actual SWF media URL and both emulators still need verification. Saves are unchanged.
+
+
+### Lab 26 — malformed quest metadata isolation
+
+With AI assistance, I guarded coordinate parsing, slot lists, empty mastery/car lists and nonpositive energy thresholds. I preserve existing progress for invalid objectives and reuse the energy total within one evaluation. A synthetic fixture includes eight invalid tasks and one valid task. This does not establish that these definitions exist in the original campaign or replace vampire/theater gameplay tests.
