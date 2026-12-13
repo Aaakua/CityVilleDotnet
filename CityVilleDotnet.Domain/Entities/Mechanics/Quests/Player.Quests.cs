@@ -29,9 +29,10 @@ public partial class Player
                 var names = (task.Type ?? "").Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
                 if (!names.Contains(obj.ItemName) && !names.Contains(obj.GetDeepItemName())) continue;
                 var threshold = task.Streak ?? 1;
+                if (threshold <= 0 || quest.Progress[index] < 0 || quest.Purchased[index] < 0) continue;
                 if (task.Action == "countNumAtThisStreak" && obj.StreakLength >= threshold)
                     quest.Progress[index]++;
-                else if (task.Action == "checkStreakEffect" && obj.EnergyModifier >= threshold)
+                else if (task.Action == "checkStreakEffect" && required == 1 && obj.EnergyModifier >= threshold)
                     quest.Progress[index] = Math.Max(quest.Progress[index], 1);
             }
         }
@@ -668,9 +669,11 @@ public partial class Player
         var completedNames = Quests.Where(q => q.QuestType == QuestType.Completed)
             .Select(q => q.Name).ToHashSet(StringComparer.Ordinal);
 
-        foreach (var quest in Quests.Where(x => x.QuestType == QuestType.Active))
+        // Ambiguous active rows must never charge the same initial materials twice.
+        foreach (var group in Quests.Where(x => x.QuestType == QuestType.Active).GroupBy(q => q.Name, StringComparer.Ordinal))
         {
-            if (completedNames.Contains(quest.Name)) continue;
+            if (completedNames.Contains(group.Key) || group.Skip(1).Any()) continue;
+            var quest = group.First();
             var tasks = QuestSettingsManager.Instance.GetItem(quest.Name)?.Tasks.Tasks;
             if (tasks is null) continue;
             quest.EnsureTaskCount(tasks.Count);
@@ -680,7 +683,8 @@ public partial class Player
                 var task = tasks[index];
 
                 if (task.Action != "consumeItemsAtInit" || task.Type is null) continue;
-                if (!int.TryParse(task.Total, out var required) || required < 0) continue;
+                if (!int.TryParse(task.Total, out var required) || required < 0 ||
+                    quest.Progress[index] < 0 || quest.Purchased[index] < 0) continue;
 
                 foreach (var name in task.Type.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).Distinct())
                 {
