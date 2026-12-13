@@ -35,6 +35,7 @@ on:
       - validation-2012-classic-batch-19-media-audit
       - validation-2012-classic-batch-20-archive-audit
       - validation-2012-classic-batch-21-archive-aliases
+      - validation-2012-classic-batch-22-archive-routes
   pull_request:
     branches:
       - main
