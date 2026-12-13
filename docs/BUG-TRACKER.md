@@ -155,3 +155,8 @@ I found a remaining inconsistency: stored infrastructure was excluded from the e
 ### validation-2012-lab-batch-17 — candidate
 
 I found the normal upgrade RPC accepted negative cash costs and validated ordinary inventory consumption only after selecting a random upgrade. I moved the existing nonmutating material preflight before random target selection, preserved partner/whale checks and validated charged cash prices as nonnegative integers. Four SQL cases test negative/malformed prices, insufficient material and a successful material gate without cash charge. These synthetic cases do not prove the original balloon or Equality district dialog is restored. No change to valid prices, rewards, gate semantics or paid batch RPC. I used AI assistance.
+
+
+### validation-2012-lab-batch-18 — candidate
+
+I found Place could mutate tracked buildings, expansion grants and grindable overrides before checking purchase funds. The handler now preflights the actual coin price and balance before allocation/placement, while preserving inventory-based placement without purchase cost. Build now validates the configured energy cost as a nonnegative integer before advancing stages. Five synthetic integration cases cover negative bridge price, insufficient funds, inventory placement, negative and malformed construction energy cost. Original prices and durations remain unchanged; this is not a complete placement validator or a verified repair of the real glass factory, airport or bridge UI. I used AI assistance.
