@@ -293,4 +293,53 @@ public class BuyUpgradeBuildingsTest(DatabaseFixture fixture) : IntegrationTest(
         Assert.Equal((int)GameErrorType.InvalidData,Convert.ToInt32(response["errorType"]));
         Assert.Equal(100,(await LoadPlayerAsync(player.Id)).Cash);
     }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task BuyUpgradeBuildings_MalformedBatch_RejectsWithoutCharging(int kind)
+    {
+        var player = Faker.Player(world: Faker.World(objects: []));
+        player.SetCash(100);
+        await Context.AddAsync(player, TestContext.Current.CancellationToken);
+        await Context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        Context.ChangeTracker.Clear();
+        int[][] values = kind switch { 0 => null!, 1 => [null!], _ => [[5, 5]] };
+        var request = new BuyUpgradeBuildingsRequest { Params = values };
+        var result = await new BuyUpgradeBuildings(Context).HandlePacket(request, player.Id, TestContext.Current.CancellationToken);
+        Assert.Equal((int)GameErrorType.InvalidData, Convert.ToInt32(result["errorType"]));
+        Assert.Equal(100, (await LoadPlayerAsync(player.Id)).Cash);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void BuyUpgradeBuildings_MalformedBatch_FailsValidator(int kind)
+    {
+        int[][] values = kind switch { 0 => null!, 1 => [null!], _ => [[5, 5]] };
+        var result = new BuyUpgradeBuildingsRequestValidator().TestValidate(new BuyUpgradeBuildingsRequest { Params = values });
+        result.IsValid.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task BuyUpgradeBuildings_SelfTargetInBatch_RejectsBeforeChargingOrRewarding()
+    {
+        var first = Faker.WorldObject(itemName: "test_mun_cash_upgradable", className: BuildingClassType.Municipal, worldFlatId: 5);
+        var second = Faker.WorldObject(itemName: "test_mun_cash_self_upgrade", className: BuildingClassType.Municipal, worldFlatId: 6);
+        var player = Faker.Player(world: Faker.World(objects: [first, second]));
+        player.SetCash(100);
+        await Context.AddAsync(player, TestContext.Current.CancellationToken);
+        await Context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var gold = player.Gold;
+        Context.ChangeTracker.Clear();
+        var response = await new BuyUpgradeBuildings(Context).HandlePacket(CreateRequest(5, 6), player.Id, TestContext.Current.CancellationToken);
+        Assert.Equal((int)GameErrorType.InvalidData, Convert.ToInt32(response["errorType"]));
+        var stored = await LoadPlayerAsync(player.Id);
+        Assert.Equal(100, stored.Cash);
+        Assert.Equal(gold, stored.Gold);
+        Assert.Equal("test_mun_cash_upgradable", stored.GetWorld().GetBuildingById(5)!.ItemName);
+        Assert.Equal("test_mun_cash_self_upgrade", stored.GetWorld().GetBuildingById(6)!.ItemName);
+    }
 }
