@@ -192,6 +192,26 @@ export function powerClock(object,rule,serverTime){
     return {status:'inactive',periods,remaining:inactive-(elapsed===0?0:((elapsed-1)%inactive+1))+1,...metadata};
 }
 
+// Read-only estimate of a timed harvest; never grants a reward or changes a state.
+export function harvestClock(object,serverTimeMs){
+    const rule=object?.harvestRule;
+    if(!rule||object.targetBuildingName||object.constructionState!=null||
+       !['municipal','residence','plot'].includes(String(object.className).toLowerCase())||
+       !['planted','grown'].includes(object.state))return null;
+    const {durationMs,energyCost,baseCoinYield}=rule;
+    if(!Number.isFinite(durationMs)||durationMs<=0||
+       (energyCost!=null&&(!Number.isSafeInteger(energyCost)||energyCost<0))||
+       (baseCoinYield!=null&&(!Number.isSafeInteger(baseCoinYield)||baseCoinYield<0)))return {status:'invalid'};
+    const metadata={durationMs,energyCost,baseCoinYield};
+    if(object.state==='grown')return {status:'recorded-grown',remainingMs:0,...metadata};
+    const time=object.plantTime;
+    if(!Number.isSafeInteger(serverTimeMs)||serverTimeMs<0||!Number.isFinite(time)||time<0)
+        return {status:'unknown',...metadata};
+    if(time>serverTimeMs)return {status:'future-timestamp',...metadata};
+    const elapsed=serverTimeMs-time,remainingMs=Math.max(0,durationMs-elapsed);
+    return {status:remainingMs>0?'growing':'estimated-ready',remainingMs,...metadata};
+}
+
 // Read-only navigator for special buildings and construction sites. Duplicate
 // IDs are not selectable, even if only one of the duplicates matches a filter.
 // Snapshot diagnostics only; no live readiness, corrections or write actions.
