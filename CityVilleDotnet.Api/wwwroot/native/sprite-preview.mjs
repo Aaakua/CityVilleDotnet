@@ -144,3 +144,15 @@ export function mapSpriteFrame(plan,bitmap,elapsedMs){
     const index=atlasPlaybackFrame(0,elapsedMs,plan.fps??6,grid.count);
     return frameRect(grid,index);
 }
+
+
+ // Redraw only when a visible atlas changes its source cell. The previous
+ // cell is captured by draw(), not by the sampling timer.
+export function visibleAnimationChanged(entries,elapsed){
+    for(const entry of entries){
+        if(!entry.plan?.atlas)continue;
+        const next=mapSpriteFrame(entry.plan,entry.bitmap,elapsed);
+        if(next&&entry.source&&(next.x!==entry.source.x||next.y!==entry.source.y))return true;
+    }
+    return false;
+}
