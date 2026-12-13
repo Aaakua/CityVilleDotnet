@@ -166,3 +166,8 @@ With AI assistance, I added authenticated read-only inspection of related quest 
 ### HTML5 batch 23 — local media diagnostics
 
 With AI assistance, I added FLV/SWF/ISO BMFF/EBML/Ogg header inspection, a 128 MiB cap, voluntary local blob playback, codec error messages and cleanup on file changes/page exit. No Flash execution, uploads or SWF cutscene replacement; header detection does not certify codecs. Synthetic Node tests.
+
+
+### HTML5 batch 24 — original Governor campaign
+
+With AI assistance I implemented a GovernorSaga catalog from XML, with three acts and nine groups in the audited archive, declared rewards, saved quest counts, invalid-group and sequel diagnostics. Definitions are cached per process. No other player data, eligibility inference or reward granting. Synthetic tests; CI and browser validation remain pending.
