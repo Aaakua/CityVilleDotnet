@@ -59,25 +59,10 @@ public class MacroObject(CityVilleDbContext context) : AmfService<MacroObjectReq
             var worldRect = GameSettingsManager.Instance.GetWorldRect(mechanic.ExplodeToRect)
                             ?? throw new Exception($"Can't find world rect {mechanic.ExplodeToRect}");
 
-            // Preflight the rectangle and client IDs before touching inventory.
-            if (request.Params.TempIds is null ||
-                !worldRect.Objects.Objects.Any() ||
-                worldRect.Objects.Objects.Any(o => GameSettingsManager.Instance.GetItem(o.ItemName) is null ||
-                    (long)owner.X + o.X is < int.MinValue or > int.MaxValue ||
-                    (long)owner.Y + o.Y is < int.MinValue or > int.MaxValue) ||
-                world.Objects.Any(o => o.StoredInId == owner.WorldFlatId) ||
+            if (!ExplodePreflight.TryPrepare(world,owner,worldRect,request.Params.TempIds,out var tempIds) ||
+                world.MacroObjectIdCounter==int.MaxValue ||
                 world.GetMacroObjectByName($"{mechanic.MacroPrefix}_{world.MacroObjectIdCounter}") is not null)
                 return new CityVilleResponse().Error(GameErrorType.InvalidData);
-
-            var tempIds = new Dictionary<string,int>(StringComparer.Ordinal);
-            foreach (var pair in request.Params.TempIds)
-            {
-                if (pair.Value is null || pair.Value is bool ||
-                    !int.TryParse(Convert.ToString(pair.Value,System.Globalization.CultureInfo.InvariantCulture),
-                        System.Globalization.NumberStyles.Integer,System.Globalization.CultureInfo.InvariantCulture,out var id))
-                    return new CityVilleResponse().Error(GameErrorType.InvalidData);
-                tempIds.Add(pair.Key,id);
-            }
 
             if (mechanic.GateName is not null)
             {
