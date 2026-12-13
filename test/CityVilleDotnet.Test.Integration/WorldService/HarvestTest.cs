@@ -327,4 +327,36 @@ public class HarvestTest(DatabaseFixture fixture) : IntegrationTest(fixture)
         var saved=await Context.Set<Player>().Include(p=>p.Quests).SingleAsync(p=>p.Id==player.Id,TestContext.Current.CancellationToken);
         Assert.Equal(new[]{1,1,1},saved.Quests.Single(q=>q.Name=="qm_test_harvest_full_snapshot").Progress);
     }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Harvest_MissingPayloadReturnsControlledError(bool missingBuilding)
+    {
+        var handler=new Harvest(Context,NullLogger<Harvest>.Instance,new ConfigurationBuilder().Build());
+        var request=new HarvestRequest();
+        if(missingBuilding)request.Building=null!;
+        else request.Building.Position=null!;
+        var response=await handler.HandlePacket(request,Guid.Empty,TestContext.Current.CancellationToken);
+        Assert.Equal((int)CityVilleDotnet.Common.Enums.GameErrorType.InvalidData,Convert.ToInt32(response["errorType"]));
+    }
+
+    [Fact]
+    public async Task Harvest_UnknownItemReturnsErrorBeforeChangingResources()
+    {
+        var building=Faker.WorldObject(itemName:"unknown_harvest_item",className:BuildingClassType.Municipal,
+            state:WorldObjectState.Grown,x:10,y:10);
+        var player=Faker.Player(world:Faker.World(objects:[building]));
+        await Context.AddAsync(player,TestContext.Current.CancellationToken);
+        await Context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var gold=player.Gold;var energy=player.Energy;
+        Context.ChangeTracker.Clear();
+        var response=await new Harvest(Context,NullLogger<Harvest>.Instance,new ConfigurationBuilder().Build())
+            .HandlePacket(CreateHarvestRequest(10,10),player.Id,TestContext.Current.CancellationToken);
+        Assert.Equal((int)CityVilleDotnet.Common.Enums.GameErrorType.InvalidData,Convert.ToInt32(response["errorType"]));
+        await Context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        Context.ChangeTracker.Clear();
+        var saved=await Context.Set<Player>().SingleAsync(p=>p.Id==player.Id,TestContext.Current.CancellationToken);
+        Assert.Equal(gold,saved.Gold);Assert.Equal(energy,saved.Energy);
+    }
 }
