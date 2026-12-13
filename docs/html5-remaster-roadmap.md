@@ -146,3 +146,8 @@ With AI assistance, I cached terrain projection and searchable metadata per snap
 ### HTML5 batch 19 — prototype diagnostics
 
 With AI assistance, I added a saved-city summary for construction gates, invalid counters, infrastructure states and valid recorded modifiers, excluding ambiguous IDs. I added a navigator filter for inconsistent states and reused the material index per snapshot. Three Node tests; this does not calculate live readiness, eligibility or modify saves. Real-browser validation is pending.
+
+
+### HTML5 batch 20 — incremental metadata playback
+
+With AI assistance, I retained an event cursor for forward playback, rebuilt on rewind/loop and returned independent samples. I bounded DOM output to 250 visible layers and 100 recent labels with counts, skipped parsing superseded files, and paused hidden playback. Four Node regression cases. This does not render SWF geometry or execute ActionScript or modify saves. Real performance measurement remains pending.
