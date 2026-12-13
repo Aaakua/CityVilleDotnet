@@ -342,4 +342,20 @@ public class BuyUpgradeBuildingsTest(DatabaseFixture fixture) : IntegrationTest(
         Assert.Equal("test_mun_cash_upgradable", stored.GetWorld().GetBuildingById(5)!.ItemName);
         Assert.Equal("test_mun_cash_self_upgrade", stored.GetWorld().GetBuildingById(6)!.ItemName);
     }
+
+    [Fact]
+    public async Task BuyUpgradeBuildings_MissingTargetGoodsRejectsBeforeCharging()
+    {
+        var building=Faker.WorldObject(itemName:"test_bus_upgrade_missing_goods",className:BuildingClassType.Business,worldFlatId:5);
+        var player=Faker.Player(world:Faker.World(objects:[building]));player.SetCash(100);
+        await Context.AddAsync(player,TestContext.Current.CancellationToken);
+        await Context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var gold=player.Gold;Context.ChangeTracker.Clear();
+        var result=await new BuyUpgradeBuildings(Context).HandlePacket(CreateRequest(5),player.Id,TestContext.Current.CancellationToken);
+        Assert.Equal((int)GameErrorType.InvalidData,Convert.ToInt32(result["errorType"]));
+        await Context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var saved=await LoadPlayerAsync(player.Id);
+        Assert.Equal(100,saved.Cash);Assert.Equal(gold,saved.Gold);
+        Assert.Equal("test_bus_upgrade_missing_goods",Assert.Single(saved.GetWorld().Objects).ItemName);
+    }
 }
