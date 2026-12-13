@@ -220,3 +220,8 @@ Reported: all five purchased material counters show 10/10 but Finish has no visi
 ### Lab 30 — safe rectangle transformations
 
 With AI assistance I audited 49 referenced explode/macroObject rectangles in the ZIP; declared IDs are unique and child definitions exist. Both RPCs share preflight for parent state, child definitions, construction metadata, coordinate and ID-counter overflow, and duplicate temporary IDs, preserving the -1 sentinel and partial maps. Explode checks inventory before consumption. Non-inventory gates and art are unchanged. Synthetic tests and client validation pending.
+
+
+### Lab 31 — shared archive recovery
+
+With AI assistance I selectively ported the 24 audited routes and tests from Classic 21, which passed before and after integration. Lab media and atlas handling are preserved; no whole-branch merge or save changes. CI and client verification pending.
