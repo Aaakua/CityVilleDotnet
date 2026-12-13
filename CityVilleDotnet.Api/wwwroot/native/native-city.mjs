@@ -1,4 +1,5 @@
 import {compositionPlan,compositionFrame} from './composition-preview.mjs';
+import {buildRenderCache,cachedRenderSource} from './render-cache.mjs';
 import {localPng,atlasGrid,frameRect,previewFit,pngDimensions,staticMapSprite,staticMapRect,originalPngResponse,atlasPlaybackFrame,overlapsViewport,pointBounds,selectSpriteDemand,animatedMapSprite,mapSpriteFrame,declaredAtlasFps,visibleAnimationChanged,canvasBudget} from './sprite-preview.mjs';
 import {project,depthOrder,zoomAt,hitDiamond,validateSnapshot,TILE_WIDTH,TILE_HEIGHT,footprintCorners,hitFootprint,fitCity,cityBounds,focusBounds,resizeView,dragResult,pickObject,indexVisualItems,restoreSelection,constructionProgress,infrastructureStatus,buildObjectSearchIndex,searchObjectIndex,summarizeCityDiagnostics,terrainPlan,visibleTerrainPolygon,focusObject,declaredRequirements,indexMaterialCounts} from './iso-core.mjs';
 const canvas=document.querySelector('#city'), ctx=canvas.getContext('2d');
@@ -11,9 +12,10 @@ let dpr=1, frame=0, snapshotController=null, previewController=null;
 const geometry=new Map(), spritePlans=new Map(), sprites=new Map();
 let spriteEnabled=false,animateSprites=false,spriteEpoch=0,spriteActive=0,spritePixels=0;
 let animationTimer=0, animationStart=0, demandDirty=true, visibleAnimations=[];
+let renderDirty=true,renderCache=null;
 const spriteLimit=48,spritePixelLimit=8_000_000;
 function resetSprites(){
-    ++spriteEpoch;demandDirty=true;visibleAnimations=[];
+    ++spriteEpoch;demandDirty=true;visibleAnimations=[];renderDirty=true;renderCache=null;
     for(const entry of sprites.values()){entry.controller?.abort();entry.bitmap?.close();}
     sprites.clear();spritePixels=0;
 }
@@ -64,7 +66,7 @@ function refreshSpriteDemand(){
     }
     for(const path of wanted)if(!sprites.has(path))void loadMapSprite(path);
 }
-function scheduleDraw(refresh=true){if(refresh)demandDirty=true;if(!frame)frame=requestAnimationFrame(()=>{frame=0;draw();});}
+function scheduleDraw(refresh=true){if(refresh){demandDirty=true;renderDirty=true;}if(!frame)frame=requestAnimationFrame(()=>{frame=0;draw();});}
 function syncAnimationClock(){
     if(animationTimer){clearInterval(animationTimer);animationTimer=0;}
     if(spriteEnabled&&animateSprites&&!document.hidden){animationStart=performance.now();animationTimer=setInterval(()=>{if(visibleAnimationChanged(visibleAnimations,Math.max(0,performance.now()-animationStart)))scheduleDraw(false);},1000/24);}
@@ -88,31 +90,24 @@ function draw(){
     if(!city)return;
     if(spriteEnabled&&demandDirty){demandDirty=false;refreshSpriteDemand();}
     const elapsed=Math.max(0,performance.now()-animationStart);
-    for(const r of terrain){const corners=visibleTerrainPolygon(r,view,width,height);if(corners)polygon(corners,'#90bb69','#66954d');}
-    // Object markers are intentionally schematic until original sprite geometry is mapped.
-    for(const o of objects){
-        const p=point(o.x,o.y,o.z);
-        const corners=geometry.get(o.id)?.map(q=>({x:view.x+q.x*view.zoom,y:view.y+q.y*view.zoom}));
-        const bounds=corners??[p];
-        const footprint=pointBounds(bounds);
-        const kind=o.className.toLowerCase();
-        const fill=kind==='road'||kind==='sidewalk'?'#9ba5a9':kind==='residence'?'#eccb85':kind==='business'?'#75a8d1':kind==='decoration'?'#4c915f':'#b8a0c9';
-        const plan=spriteEnabled?spritePlans.get(o.id):null;
-        const bitmap=plan?sprites.get(plan.path)?.bitmap:null;
-        const source=mapSpriteFrame(plan,bitmap,elapsed);
-        const rect=source?staticMapRect(bounds,source.width,source.height,view.zoom):null;
-        // Load only near the viewport. Once decoded, cull using the whole sprite.
-        if(rect&&!overlapsViewport(rect,width,height)&&!overlapsViewport(footprint,width,height,64))continue;
-        if(!rect&&!overlapsViewport(footprint,width,height,64))continue;
-        if(rect){
-            if(plan?.atlas&&overlapsViewport(rect,width,height))visibleAnimations.push({plan,bitmap,source});
+    if(renderDirty||!renderCache){
+        renderCache=buildRenderCache(objects,geometry,terrain,view,width,height,spriteEnabled?spritePlans:new Map(),sprites);
+        renderDirty=false;
+    }
+    for(const corners of renderCache.terrainPolygons)polygon(corners,'#90bb69','#66954d');
+    const frameSources=new Map();
+    for(const entry of renderCache.entries){
+        const {object:o,p,corners,fill,plan,bitmap,rect}=entry;
+        const source=cachedRenderSource(entry,elapsed,frameSources);
+        if(rect&&source){
+            if(entry.animated)visibleAnimations.push({plan,bitmap,source});
             ctx.drawImage(bitmap,source.x,source.y,source.width,source.height,rect.x,rect.y,rect.width,rect.height);
             if(o.id===selected){if(corners){ctx.beginPath();corners.forEach((q,i)=>i?ctx.lineTo(q.x,q.y):ctx.moveTo(q.x,q.y));ctx.closePath();ctx.strokeStyle='#fff';ctx.stroke();}else diamond(p,'rgba(255,255,255,.15)','#fff');}
             continue;
         }
         if(corners)polygon(corners,fill,o.id===selected?'#fff':'#435e45');
         else diamond(p,fill,o.id===selected?'#fff':'#435e45');
-        if(kind!=='road'&&kind!=='sidewalk'){
+        if(!entry.road){
             ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(p.x,p.y-2,Math.max(2,4*view.zoom),0,Math.PI*2);ctx.fill();
         }
     }
