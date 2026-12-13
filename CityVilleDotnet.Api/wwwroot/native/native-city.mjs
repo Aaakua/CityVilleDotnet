@@ -326,16 +326,20 @@ function renderGovernorCampaign(campaign){
 }
 function renderQuestDiagnostics(records){
     const panel=document.querySelector('#quest-diagnostics');panel.replaceChildren();
-    for(const quest of (Array.isArray(records)?records:[]).slice(0,256)){
+    const categories={power:'Energía','special-buildings':'Edificios especiales','campaign-theater':'Campaña y teatro'};
+    const rows=(Array.isArray(records)?records:[]).slice(0,256);
+    if(!rows.length){panel.textContent='No hay coincidencias de diagnóstico.';return;}
+    for(const quest of rows){
         const details=document.createElement('details'),heading=document.createElement('summary');
-        heading.textContent=quest.name+' · '+quest.status;details.append(heading);
+        heading.textContent=(categories[quest.category]??'Misión')+' · '+quest.name+' · '+quest.status;details.append(heading);
         const info=document.createElement('p');info.textContent='Inicio: '+(quest.spawnsFrom??'?')+' · Visible: '+(quest.visible??'?')+
             ' · Validación: '+(quest.validate??'?')+' · Nivel: '+(quest.requiredLevel??'?')+' · Población: '+(quest.requiredPopulation??'?')+' · Filas: '+quest.rowCount;
         details.append(info);
+        if(quest.parentStatus||quest.counterLengthMismatch){const warning=document.createElement('p');warning.textContent='Estado registrado del predecesor: '+(quest.parentStatus??'?')+(quest.counterLengthMismatch?' · Longitud de contadores no coincide con XML':'');details.append(warning);}
         const list=document.createElement('ul');
-        for(const task of quest.tasks??[]){const li=document.createElement('li');li.textContent=task.action+' · '+(task.type??'?')+' · '+(task.progress??'?')+' / '+task.total+' · Comprado: '+(task.purchased??'?');list.append(li);}
+        for(const task of quest.tasks??[]){const li=document.createElement('li');li.textContent=task.action+' · '+(task.type??'?')+' · '+(task.progress??'?')+' / '+task.total+' · Comprado: '+(task.purchased??'?')+(task.streak!=null?' · Racha/efecto XML: '+task.streak:'')+(task.invalidCounters?' · Contador o total inválido':'');list.append(li);}
         details.append(list);
-        const note=document.createElement('p');note.textContent='Secuelas: '+(quest.sequels??[]).join(', ')+' · Ausentes: '+(quest.missingSequels??[]).join(', ')+' · Experimentos: '+(quest.experiments??[]).join(', ');details.append(note);panel.append(details);
+        const note=document.createElement('p');note.textContent='Secuelas: '+(quest.sequels??[]).join(', ')+' · Ausentes: '+(quest.missingSequels??[]).join(', ')+' · Ambiguas: '+(quest.ambiguousSequels??[]).join(', ')+' · Experimentos: '+(quest.experiments??[]).join(', ');details.append(note);panel.append(details);
     }
 }
 function appendDeclaredRequirements(target,item,label){
