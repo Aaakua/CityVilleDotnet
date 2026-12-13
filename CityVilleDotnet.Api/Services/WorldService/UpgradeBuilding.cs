@@ -178,6 +178,7 @@ internal sealed class UpgradeBuilding(CityVilleDbContext context) : AmfService<U
 
         player.GiveUpgradeRewards(gameItem.Upgrade?.Rewards?.Rewards ?? []);
 
+        player.RefreshCitySignObjective();
         player.RefreshGlassFactoryObjectives();
         player.RefreshEnergyBonusObjectives();
         await context.SaveChangesAsync(cancellationToken);
