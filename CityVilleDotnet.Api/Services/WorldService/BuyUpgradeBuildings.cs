@@ -44,7 +44,8 @@ internal sealed class BuyUpgradeBuildings(CityVilleDbContext context) : AmfServi
             if (upgrade is null || upgrade.CashCost is null)
                 return new CityVilleResponse().Error(GameErrorType.InvalidState);
             if (upgrade.IsRandom || string.IsNullOrEmpty(upgrade.Name) || upgrade.Name == obj.ItemName ||
-                GameSettingsManager.Instance.GetItem(upgrade.Name) is null ||
+                GameSettingsManager.Instance.GetItem(upgrade.Name) is not { } target ||
+                (obj.ClassName == BuildingClassType.Business && target.CommodityRequired is null or < 0) ||
                 !int.TryParse(upgrade.CashCost, out var cost) || cost < 0 ||
                 (batchPrice.HasValue && batchPrice.Value != cost))
                 return new CityVilleResponse().Error(GameErrorType.InvalidData);
