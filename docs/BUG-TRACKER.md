@@ -160,3 +160,8 @@ I found the normal upgrade RPC accepted negative cash costs and validated ordina
 ### validation-2012-lab-batch-18 — candidate
 
 I found Place could mutate tracked buildings, expansion grants and grindable overrides before checking purchase funds. The handler now preflights the actual coin price and balance before allocation/placement, while preserving inventory-based placement without purchase cost. Build now validates the configured energy cost as a nonnegative integer before advancing stages. Five synthetic integration cases cover negative bridge price, insufficient funds, inventory placement, negative and malformed construction energy cost. Original prices and durations remain unchanged; this is not a complete placement validator or a verified repair of the real glass factory, airport or bridge UI. I used AI assistance.
+
+
+### validation-2012-lab-batch-19 — partial candidate
+
+With AI assistance, I extended the CI-approved batch 18 with defensive paid-upgrade request validation. Null arrays, a null first group and duplicate IDs are rejected in validation; deterministic self-target upgrades are rejected before charging or rewarding. Seven new regression cases include a mixed batch and persisted cash/reward checks. The fixture is synthetic. Valid prices, requirements and the original upgrade contract are unchanged. Combined CI and real client validation remain required.
