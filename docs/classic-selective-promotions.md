@@ -15,3 +15,5 @@ Batch 20: with AI assistance I extended diagnostics to campaign acts, groups, re
 Batch 21: with AI assistance I added 24 archive-audited PNG routes (10 punctuation/spacing differences and 14 relocated same-name paths), validating donor PNG headers and dimensions. Originals retain priority; no cross-level substitution. Twenty-four synthetic cases. No original art uploaded. CI and client validation pending.
 
 Batch 22: with AI assistance I verified 33 additional archive routes: 14 freighter orientations, 11 wonder sprites and 8 material/infrastructure images. Same-name donors with validated PNG dimensions; no seasonal, 2013 or cross-stage substitutions. Synthetic tests and client validation pending.
+
+Batch 23: with AI assistance I verified 28 orientations of two trucks and two Russian ballet sprites directly in the ZIP. Each has the same basename and verified dimensions; I excluded night lighting and other non-equivalent variants. This does not fix traffic AI or gameplay. CI and client validation pending.
