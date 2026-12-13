@@ -3,6 +3,7 @@ using CityVilleDotnet.Api.Common.Amf;
 using CityVilleDotnet.Api.Features.Gateway.Endpoint;
 using CityVilleDotnet.Common.Settings;
 using CityVilleDotnet.Domain.Entities;
+using CityVilleDotnet.Domain.GameEntities;
 using CityVilleDotnet.Persistence;
 using FluorineFx;
 using Microsoft.EntityFrameworkCore;
@@ -13,7 +14,7 @@ public class Explode(CityVilleDbContext context) : AmfService<ExplodeRequest>
 {
     public override async Task<ASObject> HandlePacket(ExplodeRequest request, Guid playerId, CancellationToken cancellationToken)
     {
-        if (string.IsNullOrWhiteSpace(request.GameMode) || request.Params?.TempIds is null)
+        if (request.ObjectId == -1 || string.IsNullOrWhiteSpace(request.GameMode) || request.Params?.TempIds is null)
             return new CityVilleResponse().Error(GameErrorType.InvalidData);
 
         var player = await context.Set<Player>()
@@ -22,12 +23,15 @@ public class Explode(CityVilleDbContext context) : AmfService<ExplodeRequest>
             .ThenInclude(x => x.Objects)
             .ThenInclude(x => x.MechanicCounters)
             .Include(x => x.InventoryItems)
+            .Include(x => x.Quests)
             .FirstOrDefaultAsync(x => x.Id == playerId, cancellationToken);
 
         if (player is null) throw new Exception("Player not found");
 
         var world = player.GetWorld();
 
+        if (world.Objects.Count(o => o.WorldFlatId == request.ObjectId || o.TempId == request.ObjectId) > 1)
+            return new CityVilleResponse().Error(GameErrorType.InvalidData);
         var owner = world.GetBuildingByClientId(request.ObjectId);
 
         if (owner.Deleted || owner.StoredInId is not null)
@@ -46,6 +50,8 @@ public class Explode(CityVilleDbContext context) : AmfService<ExplodeRequest>
 
         if (mechanic.GateName is not null)
         {
+            if (!gameItem.HasValidUpgradeGateGraph(mechanic.GateName))
+                return new CityVilleResponse().Error(GameErrorType.InvalidData);
             if (!player.CanConsumeInventoryGate(gameItem,mechanic.GateName))
                 return new CityVilleResponse().Error(GameErrorType.InvalidState);
             foreach (var consumed in player.ConsumeInventoryGate(gameItem, mechanic.GateName))
@@ -57,9 +63,11 @@ public class Explode(CityVilleDbContext context) : AmfService<ExplodeRequest>
 
         world.CalculatePopulation();
 
+        player.RefreshGlassFactoryObjectives();
+        player.RefreshEnergyBonusObjectives();
         await context.SaveChangesAsync(cancellationToken);
 
-        return GatewayService.CreateEmptyResponse();
+        return new CityVilleResponse().MetaData(new ASObject { ["QuestComponent"] = AmfConverter.Convert(player.Quests.ToQuestComponent()) });
     }
 }
 
