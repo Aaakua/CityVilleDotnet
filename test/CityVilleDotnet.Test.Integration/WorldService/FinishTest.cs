@@ -341,4 +341,18 @@ public class FinishTest(DatabaseFixture fixture) : IntegrationTest(fixture)
         Assert.Equal(2,site.FinishedBuilds);
         Assert.Equal(energy,user.Energy);Assert.Equal(gold,user.Gold);
     }
+
+    [Fact]
+    public async Task Finish_MissingCoordinatesReturnsReloadWithoutConsumingInventory()
+    {
+        var user=Faker.Player(world:Faker.World());
+        user.AddItem("test_gate_material",2);
+        await Context.AddAsync(user,TestContext.Current.CancellationToken);
+        await Context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        Context.ChangeTracker.Clear();
+        var result=await new Finish(Context).HandlePacket(CreateFinishRequest(100,200),user.Id,TestContext.Current.CancellationToken);
+        Assert.Equal((int)GameErrorType.ForceReload,Convert.ToInt32(result["errorType"]));
+        var saved=await Context.Set<Player>().Include(p=>p.InventoryItems).SingleAsync(p=>p.Id==user.Id,TestContext.Current.CancellationToken);
+        Assert.Equal(2,saved.CountInventoryItem("test_gate_material"));
+    }
 }
