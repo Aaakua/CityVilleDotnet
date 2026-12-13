@@ -398,4 +398,34 @@ public class UpgradeBuildingTest(DatabaseFixture fixture) : IntegrationTest(fixt
         Assert.Equal(success?0:amount,player.CountInventoryItem("test_gate_material"));
         Assert.Equal(success?"test_mun_cash_upgradable_2":"test_upgrade_material_gate",obj.ItemName);
     }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task UpgradeMissingPayloadReturnsInvalidData(bool missingBuilding)
+    {
+        var request=new UpgradeBuildingRequest();
+        if(missingBuilding)request.Building=null!;
+        else request.Building.Position=null!;
+        var result=await new UpgradeBuilding(Context).HandlePacket(request,Guid.Empty,TestContext.Current.CancellationToken);
+        Assert.Equal((int)GameErrorType.InvalidData,Convert.ToInt32(result["errorType"]));
+    }
+
+    [Fact]
+    public async Task StaleWhaleIdDoesNotConsumeMaterialsOrChangeStage()
+    {
+        var mother=Faker.WorldObject(itemName:"deco_whale_rescue_mama_1",className:BuildingClassType.RainbowDecoration,x:10,y:10,worldFlatId:7);
+        var player=Faker.Player(world:Faker.World(objects:[mother]));
+        player.AddItem("material_whalerescue_spyglass",12);
+        await Context.AddAsync(player,TestContext.Current.CancellationToken);
+        await Context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        Context.ChangeTracker.Clear();
+        var request=CreateUpgradeBuildingRequest(10,10);
+        request.Building.Id=8;
+        var result=await new UpgradeBuilding(Context).HandlePacket(request,player.Id,TestContext.Current.CancellationToken);
+        Assert.Equal((int)GameErrorType.ForceReload,Convert.ToInt32(result["errorType"]));
+        var saved=await LoadPlayerAsync(player.Id);
+        Assert.Equal(12,saved.CountInventoryItem("material_whalerescue_spyglass"));
+        Assert.Equal("deco_whale_rescue_mama_1",saved.GetWorld().GetBuildingById(7)!.ItemName);
+    }
 }
