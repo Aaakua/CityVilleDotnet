@@ -230,3 +230,8 @@ With AI assistance I selectively ported the 24 audited routes and tests from Cla
 ### Lab 32 — harvest and quest progress
 
 With AI assistance I corrected harvest quest refresh: when active quests exist, I load all world objects and quest history before evaluation. A stale construction position returns ForceReload without material consumption. Synthetic SQL regressions. This does not establish that energy or vampire quests work in the client; not all object navigations are loaded and full-query cost is not yet optimized.
+
+
+### Lab 33 — quest objective isolation
+
+With AI assistance I guarded quest evaluation against missing class/name/keyword/capture context and invalid or timed-out regular expressions. Existing progress is preserved and unrelated objectives continue; no artificial completion. Mixed synthetic regression. I also ported 63 routes and tests from Classic 23, approved before and after integration; these are not independent new repairs. CI and client validation pending.
