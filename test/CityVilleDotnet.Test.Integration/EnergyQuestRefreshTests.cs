@@ -97,4 +97,16 @@ public class EnergyQuestRefreshTests(DatabaseFixture fixture) : IntegrationTest(
         Assert.Equal(progress, quest.Progress[0]);
         Assert.Equal(progress, quest.Progress[4]);
     }
+
+    [Fact]
+    public void MalformedQuestMetadataDoesNotBlockValidEnergyObjective()
+    {
+        var player=Faker.Player(world:Faker.World(objects:[Station(1,12)]));
+        var quest=Quest.Create("qm_test_invalid_tasks",9,QuestType.Active);
+        player.Quests.Add(quest);
+        player.HandleQuestsProgress("");
+        Assert.Equal(new[]{0,0,0,0,0,0,0,0,1},quest.Progress);
+        player.HandleQuestsProgress("");
+        Assert.Equal(new[]{0,0,0,0,0,0,0,0,1},quest.Progress);
+    }
 }
