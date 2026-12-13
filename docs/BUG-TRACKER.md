@@ -104,3 +104,8 @@ I bounded recovered UI portrait reads to a single snapshot of at most 8 MiB and 
 ### validation-2012-classic-batch-13 — candidate
 
 I corrected emulator failure visibility for both early and late script-load failures and layered the error and CDN contingency notices above the mobile game canvas. Local remains default, pinned CDN choices remain voluntary, and no gameplay data or runtime settings changed. Two static regression checks cover the event timing and CSS layering; real mobile browser layout remains unverified. I used AI assistance.
+
+
+### Classic batch 14 — repair of candidate 13
+
+The previous CI failed because the emulator error notice called itself recursively and the catch did not use the common path. With AI assistance, I fixed both and added two tests executing the actual function with a simulated DOM (early/late loading and missing element). This is not real-browser validation. The accumulated candidate remains separate from Classic.
