@@ -153,3 +153,25 @@ test('phase-specific assets are not used as unconditional city sprites',()=>{
  assert.equal(staticMapSprite(object,{groups:[{...group,phase:'contract'}]}),null);
  assert.equal(animatedMapSprite(atlasObject,{groups:[{...atlasGroup,phase:'contract'}]}),null);
 });
+
+
+test('map uses declared atlas clock, retaining six FPS fallback for absent or invalid metadata',()=>{
+ const plan=animatedMapSprite(atlasObject,{groups:[{...atlasGroup,layers:[{...atlasLayer,fps:'18'}]}]});
+ const bitmap={width:408,height:240};
+ assert.equal(plan.fps,18);
+ assert.deepEqual(mapSpriteFrame(plan,bitmap,1000),{x:0,y:144,width:68,height:48});
+ assert.deepEqual(mapSpriteFrame(plan,bitmap,5000),{x:0,y:0,width:68,height:48});
+ for(const fps of [null,'0','bad','61']){
+   const fallback=animatedMapSprite(atlasObject,{groups:[{...atlasGroup,layers:[{...atlasLayer,fps}]}]});
+   assert.deepEqual(mapSpriteFrame(fallback,bitmap,1000),{x:0,y:48,width:68,height:48});
+ }
+});
+test('map clock handles fractional historical rates',()=>{
+ const plan=animatedMapSprite(atlasObject,{groups:[{...atlasGroup,layers:[{...atlasLayer,fps:'0.5'}]}]});
+ assert.deepEqual(mapSpriteFrame(plan,{width:408,height:240},2000),{x:68,y:0,width:68,height:48});
+});
+test('audited original PNG aliases are accepted but generic replacements remain rejected',()=>{
+ assert.equal(originalPngResponse('image/png','audited-archive-alias'),true);
+ assert.equal(originalPngResponse('image/png','folder-alias'),false);
+ assert.equal(originalPngResponse('text/html','audited-archive-alias'),false);
+});
