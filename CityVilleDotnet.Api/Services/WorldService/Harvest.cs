@@ -18,6 +18,9 @@ internal sealed class Harvest(CityVilleDbContext context, ILogger<Harvest> logge
 {
     public override async Task<ASObject> HandlePacket(HarvestRequest request, Guid playerId, CancellationToken cancellationToken)
     {
+        if (request.Building?.Position is null)
+            return new CityVilleResponse().Error(GameErrorType.InvalidData);
+
         var globalTableProviders = GameSettingsManager.Instance.GetGlobalTableProviders();
         var hubNames = GameSettingsManager.Instance.GetPreyGroups().SelectMany(x => x.GetHubNames()).ToList();
         var experiments = (configuration.GetSection("experiments").Get<List<Experiment>>() ?? []).ToDictionary(x => x.Name, x => x.Variant);
@@ -51,19 +54,19 @@ internal sealed class Harvest(CityVilleDbContext context, ILogger<Harvest> logge
 
         var itemName = obj.GetItemName();
 
-        if (itemName is null)
-            throw new Exception("Item name is null, can't harvest");
+        if (string.IsNullOrWhiteSpace(itemName))
+            return new CityVilleResponse().Error(GameErrorType.InvalidData);
 
         var gameItem = GameSettingsManager.Instance.GetItem(itemName);
 
         if (gameItem is null)
-            throw new Exception($"Can't find game item for {itemName}");
+            return new CityVilleResponse().Error(GameErrorType.InvalidData);
 
         var className = obj.GetClassName();
 
         var isFranchiseHarvest = obj.IsFranchiseSupplied();
 
-        if (obj.Deleted || (!isFranchiseHarvest && !obj.CanHarvest()))
+        if (obj.Deleted || obj.StoredInId is not null || (!isFranchiseHarvest && !obj.CanHarvest()))
             return new CityVilleResponse().Error(GameErrorType.InvalidState);
 
         // A queued harvest from before the current timed cycle must not collect
@@ -126,6 +129,10 @@ internal sealed class Harvest(CityVilleDbContext context, ILogger<Harvest> logge
             await context.Entry(user).Collection(p=>p.Quests).Query().LoadAsync(cancellationToken);
         }
 
+        // Mastery is part of this harvest; count it before recalculating snapshot objectives.
+        if ((obj.ClassName == BuildingClassType.Plot || hasContract) && gameItem.HasMasteries())
+            user.IncrementMastery(gameItem.Name);
+
         user.HandleQuestsProgress("harvestByClass", className: className.ToString());
         user.HandleQuestsProgress("harvestByKeyword", itemName: itemName); 
         user.HandleQuestsProgress("harvestResidenceByName", itemName: obj.ItemName);
@@ -141,8 +148,6 @@ internal sealed class Harvest(CityVilleDbContext context, ILogger<Harvest> logge
         {
             user.HandleQuestsProgress("harvestPlotByName", itemName: itemName);
 
-            if (gameItem.HasMasteries())
-                user.IncrementMastery(gameItem.Name);
         }
 
         if (obj.ClassName == BuildingClassType.Business)
