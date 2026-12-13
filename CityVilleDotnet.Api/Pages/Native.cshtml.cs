@@ -16,7 +16,7 @@ namespace CityVilleDotnet.Api.Pages;
 [Authorize]
 public sealed class NativeModel(UserManager<ApplicationUser> users, CityVilleDbContext db, IConfiguration configuration, CompatibleSettingsSnapshot settings) : PageModel
 {
-    internal const string NativeContentSecurityPolicy = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'self'; form-action 'self'";
+    internal const string NativeContentSecurityPolicy = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; media-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'self'; form-action 'self'";
 
     public IActionResult OnGet()
     {
