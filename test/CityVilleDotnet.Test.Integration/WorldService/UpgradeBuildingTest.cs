@@ -437,6 +437,7 @@ public class UpgradeBuildingTest(DatabaseFixture fixture) : IntegrationTest(fixt
         var sign=Faker.WorldObject(itemName:"citySign_2x12_lvl4",className:BuildingClassType.CitySign,x:10,y:10,worldFlatId:7,tempId:90);
         var player=Faker.Player(world:Faker.World(objects:[sign]));
         player.SetCash(10000);
+        player.Quests.Add(Quest.Create("qf_elder_citysign",4,QuestType.Active));
         player.AddItem("material_citysign_letter_stands",12);
         player.AddItem("material_citysign_brace",8);
         player.AddItem("material_citysign_steel_letters",6);
@@ -451,5 +452,25 @@ public class UpgradeBuildingTest(DatabaseFixture fixture) : IntegrationTest(fixt
         Assert.Equal(10000,saved.Cash);
         Assert.Equal(success?0:outlines,saved.CountInventoryItem("material_citysign_steel_outlines"));
         Assert.Equal(success?"citySign_2x12_lvl5":"citySign_2x12_lvl4",saved.GetWorld().GetBuildingById(7)!.ItemName);
+        var quest=saved.Quests.Single(q=>q.Name=="qf_elder_citysign");
+        Assert.Equal(success?1:0,quest.Progress[1]);
+        Assert.Equal(0,quest.Progress[2]);Assert.Equal(0,quest.Progress[3]);
+    }
+
+    [Theory]
+    [InlineData("live",1)]
+    [InlineData("stored",0)]
+    [InlineData("deleted",0)]
+    [InlineData("lower",0)]
+    public void CitySignObjectiveRecognizesOnlyPlacedLevelFive(string scenario,int expected)
+    {
+        var sign=new WorldObject(scenario=="lower"?"citySign_2x12_lvl4":"citySign_2x12_lvl5",BuildingClassType.CitySign,null,
+            scenario=="deleted",-1,WorldObjectState.Static,0,null,null,10,10,0,7);
+        if(scenario=="stored")sign.StoreIn(8,0);
+        var player=Faker.Player(world:Faker.World(objects:[sign]));
+        var quest=Quest.Create("qf_elder_citysign",4,QuestType.Active);player.Quests.Add(quest);
+        player.RefreshCitySignObjective();player.RefreshCitySignObjective();
+        Assert.Equal(expected,quest.Progress[1]);
+        Assert.Equal(0,quest.Progress[2]);Assert.Equal(0,quest.Progress[3]);
     }
 }
