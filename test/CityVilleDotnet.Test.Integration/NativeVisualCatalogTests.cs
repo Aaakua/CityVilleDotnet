@@ -49,4 +49,38 @@ public sealed class NativeVisualCatalogTests
         Assert.Same(catalog,snapshot.NativeVisuals.Value);
         Assert.Equal(new[]{"house","other"},catalog.ForItems(["other","house","absent"]).Select(i=>i.Name));
     }
+
+    [Fact]
+    public void CatalogPreservesDistinctGateTypesAndRawUpgradeValues()
+    {
+        const string xml = """
+            <settings><items><item name="station"><gates>
+              <gate name="build" type="composite"><key name="materials" amount="1"/><key name="crew" amount="1"/></gate>
+              <gate name="materials" type="inventory" data="currentInventory"><key name="wood" amount="12" viral="request" keepOnComplete="false" removeAllOnComplete="true"/></gate>
+              <gate name="crew" type="crew"><key name="staff" amount="4"/></gate>
+            </gates><upgrade item="station_2" cashcost="50"/></item><item name="other"/></items></settings>
+            """;
+        var catalog=NativeVisualCatalog.Read(Encoding.UTF8.GetBytes(xml));
+        var item=Assert.Single(catalog.ForItems(["station"]));
+        Assert.Equal(new[]{"composite","inventory","crew"},item.Gates.Select(g=>g.Type));
+        Assert.Equal(new[]{"materials","crew"},item.Gates[0].Keys.Select(k=>k.Name));
+        var key=Assert.Single(item.Gates[1].Keys);
+        Assert.Equal(new NativeGateKey("wood","12","request","false","true"),key);
+        Assert.Equal("currentInventory",item.Gates[1].Data);
+        Assert.Equal("station_2",item.UpgradeTarget);
+        Assert.Equal("50",item.UpgradePrice);
+        Assert.Empty(Assert.Single(catalog.ForItems(["other"])).Gates);
+    }
+
+    [Fact]
+    public void MissingAndMalformedAmountsAreNotInvented()
+    {
+        const string xml="<settings><items><item name='site'><gates><gate name='build'><key name='a'/><key name='b' amount='invalid'/></gate></gates></item></items></settings>";
+        var item=Assert.Single(NativeVisualCatalog.Read(Encoding.UTF8.GetBytes(xml)).ForItems(["site"]));
+        var gate=Assert.Single(item.Gates);
+        Assert.Null(gate.Type);
+        Assert.Null(gate.Keys[0].Amount);
+        Assert.Equal("invalid",gate.Keys[1].Amount);
+        Assert.Null(item.UpgradePrice);
+    }
 }
