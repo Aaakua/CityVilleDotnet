@@ -33,18 +33,19 @@ internal sealed class UpgradeBuilding(CityVilleDbContext context) : AmfService<U
 
         var world = player.GetWorld();
 
-        var obj = world.GetBuildingByCoord(request.Building.Position.X, request.Building.Position.Y, request.Building.Position.Z) ?? throw new Exception("Can't find building");
+        var obj = world.GetBuildingByCoord(request.Building.Position.X, request.Building.Position.Y, request.Building.Position.Z);
+        if (obj is null) return new CityVilleResponse().Error(GameErrorType.ForceReload);
         var gameItem = GameSettingsManager.Instance.GetItem(obj.ItemName);
 
         if (gameItem is null)
-            throw new Exception($"Can't find game item for {obj.ItemName}");
+            return new CityVilleResponse().Error(GameErrorType.InvalidData);
 
         var whaleStage = gameItem.GetWhaleRescueStage();
         if (whaleStage == 8 || obj.Deleted || obj.StoredInId is not null)
             return new CityVilleResponse().Error(GameErrorType.InvalidState);
 
         if (gameItem.Upgrade is null)
-            throw new Exception("The game item doesn't contains upgrade item");
+            return new CityVilleResponse().Error(GameErrorType.InvalidState);
 
         // TODO: Check if crew members are purchased
         // TODO: Check requirements (population, ...)
@@ -123,7 +124,8 @@ internal sealed class UpgradeBuilding(CityVilleDbContext context) : AmfService<U
 
         var newItemName = gameItem.Upgrade.IsRandom ? player.RollUpgradeItemName(obj) : gameItem.Upgrade.Name;
 
-        if (string.IsNullOrEmpty(newItemName) || (!gameItem.Upgrade.IsRandom && newItemName == obj.ItemName) || GameSettingsManager.Instance.GetItem(newItemName) is null)
+        if (string.IsNullOrEmpty(newItemName) || (!gameItem.Upgrade.IsRandom && newItemName == obj.ItemName) || GameSettingsManager.Instance.GetItem(newItemName) is not { } target ||
+            (obj.ClassName == BuildingClassType.Business && target.CommodityRequired is null or < 0))
             return new CityVilleResponse().Error(GameErrorType.InvalidData);
 
         if (cashCost is { } cost)
