@@ -59,6 +59,9 @@ public static class ServerUtils
 
         if (clientEnqueueTimeSeconds is null or <= 0) return now;
 
+        // Compare before multiplication: malformed AMF timestamps must not wrap
+        // into a past action and advance a building's next collection.
+        if (clientEnqueueTimeSeconds.Value > long.MaxValue / 1000) return now;
         return Math.Clamp(clientEnqueueTimeSeconds.Value * 1000, now - MaxClientEnqueueDriftMs, now);
     }
 
