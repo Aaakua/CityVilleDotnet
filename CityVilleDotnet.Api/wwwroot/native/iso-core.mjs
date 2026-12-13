@@ -162,7 +162,21 @@ export function focusObject(object,width,height){
 
 // Display declared XML only. Composite references, coupons, crew and material
 // gates are not interchangeable; never flatten or compute eligibility here.
-export function declaredRequirements(item){
+export function indexMaterialCounts(entries){
+    const counts=new Map();
+    if(!Array.isArray(entries))return counts;
+    for(const e of entries){
+        if(!e||typeof e.name!=='string'||!e.name)continue;
+        const amount=Number.isSafeInteger(e.amount)&&e.amount>=0?e.amount:null;
+        counts.set(e.name,counts.has(e.name)?null:amount);
+    }
+    return counts;
+}
+function isMaterialGate(g){
+    return g.type==null||g.type===''||['inventory','upgrade_inventory'].includes(g.type)||
+        (g.type==='mechanic_inventory'&&g.data==='currentInventory');
+}
+export function declaredRequirements(item,materialCounts=null){
     if(!item)return null;
     const value=v=>typeof v==='string'&&v.length?v:'?';
     const gates=Array.isArray(item.gates)?item.gates.filter(g=>g&&typeof g==='object').map(g=>({
@@ -171,7 +185,9 @@ export function declaredRequirements(item){
             value(k.name)+' · cantidad declarada '+value(k.amount)+
             (typeof k.viral==='string'&&k.viral?' · viral='+k.viral:'')+
             (typeof k.keepOnComplete==='string'?' · keepOnComplete='+k.keepOnComplete:'')+
-            (typeof k.removeAllOnComplete==='string'?' · removeAllOnComplete='+k.removeAllOnComplete:'')):[]
+            (typeof k.removeAllOnComplete==='string'?' · removeAllOnComplete='+k.removeAllOnComplete:'')+
+            (materialCounts instanceof Map&&isMaterialGate(g)?
+                ' · inventario guardado '+(materialCounts.get(k.name)??'?'):'') ):[]
     })):[];
     const upgrade=typeof item.upgradeTarget==='string'&&item.upgradeTarget?
         item.upgradeTarget+(typeof item.upgradePrice==='string'?' · cashcost='+item.upgradePrice:''):null;
