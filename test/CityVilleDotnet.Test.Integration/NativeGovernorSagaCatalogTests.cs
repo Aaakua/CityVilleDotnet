@@ -9,7 +9,7 @@ namespace CityVilleDotnet.Test.Integration;
 public sealed class NativeGovernorSagaCatalogTests
 {
     private static byte[] Xml(string group="<questGroup name='g'><quest>a</quest><quest>b</quest></questGroup>")=>Encoding.UTF8.GetBytes("<settings><sagas><saga name='GovernorSaga'><rewards><reward type='item' value='statue'/><reward type='coupon' value='statue'/></rewards><act name='act1'><questGroup name='g'/><rewards><reward type='item' value='landmark'/></rewards></act></saga><saga name='Intl2013Saga'/></sagas><questGroups>"+group+"</questGroups></settings>");
-    private static QuestItem D(string name,string? next=null)=>new(){Name=name,SpawnsFrom="noparent",Sequels=next is null?null:new SequelsContainer{Sequels=[new Sequel{Name=next}]}};
+    private static QuestItem D(string name,string? next=null)=>new(){Name=name,SpawnsFrom="noparent",Tasks=new TasksContainer{Tasks=[]},Sequels=next is null?null:new SequelsContainer{Sequels=[new Sequel{Name=next}]}};
     [Fact]
     public void ReportsWrongSequelAndOriginalRewardsWithoutGrantingThem()
     {
