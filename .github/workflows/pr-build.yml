@@ -3,6 +3,7 @@ name: Build & test
 on:
   push:
     branches:
+      - validation-2012-lab-batch-37-action-safety
       - validation-2012-lab-batch-36-archive-art
       - validation-2012-lab-batch-35-mission-assets
       - main
