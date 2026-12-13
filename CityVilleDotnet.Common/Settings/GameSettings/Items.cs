@@ -297,6 +297,31 @@ public class GameItem
         return key is not null && key.Name == expected.Item1 && key.Amount == expected.Item2 ? key : null;
     }
 
+    // Validate the reachable graph before recursive inventory/override resolution.
+    // An absent optional root is valid; a missing referenced child is not.
+    public bool HasValidUpgradeGateGraph(string gateName)
+    {
+        var gates = GetGates().ToLookup(g => g.Name, StringComparer.Ordinal);
+        var active = new HashSet<string>(StringComparer.Ordinal);
+        var budget = 256;
+        bool Walk(string name, int depth, bool root)
+        {
+            if (depth > 32 || --budget < 0 || string.IsNullOrWhiteSpace(name) || !active.Add(name)) return false;
+            try
+            {
+                var matches = gates[name].ToArray();
+                if (matches.Length == 0) return root;
+                if (matches.Length != 1) return false;
+                var gate = matches[0];
+                if (gate.Type is not ("composite" or "composite_recipe")) return true;
+                if (gate.Keys.Count == 0 || gate.Keys.Any(k => k is null)) return false;
+                return gate.Keys.All(k => Walk(k!.Name, depth + 1, false));
+            }
+            finally { active.Remove(name); }
+        }
+        return Walk(gateName, 0, true);
+    }
+
     // Composite gates only reference their sub gates by name (CompositeGate::takeKeys)
     public List<GateKey> GetInventoryGateKeys(string gateName)
     {
