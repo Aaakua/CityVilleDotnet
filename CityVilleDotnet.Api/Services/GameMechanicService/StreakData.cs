@@ -46,10 +46,23 @@ internal sealed class StreakData(CityVilleDbContext context) : AmfService<Streak
         if (mechanic is null)
             throw new Exception("No streakData mechanic found for this item");
 
-        if (!request.ExtraData.TryGetValue("action", out var action))
-            throw new Exception("Action not found in extra data");
+        if (request.ExtraData is null || !request.ExtraData.TryGetValue("action", out var rawAction) ||
+            rawAction is not string action || string.IsNullOrWhiteSpace(action))
+            return new CityVilleResponse().Error(GameErrorType.InvalidData);
 
-        var negativeStreakRewards = gameItem.GetNegativeStreakRewards();
+        int[] negativeStreakRewards;
+        int[] positiveStreakRewards;
+        try
+        {
+            negativeStreakRewards = gameItem.GetNegativeStreakRewards();
+            positiveStreakRewards = action == "supply" ? gameItem.GetPositiveStreakRewards() : [];
+        }
+        catch (Exception ex) when (ex is FormatException or OverflowException)
+        {
+            return new CityVilleResponse().Error(GameErrorType.InvalidData);
+        }
+        if (action == "supply" && mechanic.ConsumableQuantity < 0)
+            return new CityVilleResponse().Error(GameErrorType.InvalidData);
 
         obj.UpdateStreakData(mechanic.ActiveDuration, mechanic.InactiveDuration, mechanic.MaxStreakLength, negativeStreakRewards);
 
@@ -81,7 +94,7 @@ internal sealed class StreakData(CityVilleDbContext context) : AmfService<Streak
                 }
             }
 
-            obj.Supply(mechanic.MaxStreakLength, gameItem.GetPositiveStreakRewards(), gameItem.GetStreakMaxEffect());
+            obj.Supply(mechanic.MaxStreakLength, positiveStreakRewards, gameItem.GetStreakMaxEffect());
             player.RecordStreakSupply(obj);
         }
 
