@@ -163,6 +163,8 @@ public class RequestManualQuestsTest(DatabaseFixture fixture) : IntegrationTest(
             CityVilleDotnet.Domain.Enums.WorldObjectState.Static,0,null,null,2,2,0,1);
         station.Supply(0,[12],0);
         var user=Faker.Player(world:Faker.World(objects:[station]));
+        // Synthetic power quest declares level_block=99; exercise an eligible player.
+        user.SetLevel(99);
         user.SetGoods(100);
         await Context.AddAsync(user,TestContext.Current.CancellationToken);
         await Context.SaveChangesAsync(TestContext.Current.CancellationToken);
