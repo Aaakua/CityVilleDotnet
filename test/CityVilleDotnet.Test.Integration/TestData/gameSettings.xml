@@ -1290,6 +1290,10 @@
         </item>
         <!-- Synthetic power station for construction regression, not original asset metadata. -->
         <item name="test_power_station" type="powerstation" className="PowerStation"><sizeX>2</sizeX><sizeY>2</sizeY><construction>construction_3x3_2stage</construction><gates/></item>
+        <!-- Synthetic upgrade validation definitions. -->
+        <item name="test_upgrade_bad_price" type="municipal"><sizeX>2</sizeX><sizeY>2</sizeY><gates/><upgrade item="test_mun_cash_upgradable_2" cashcost="-5"/></item>
+        <item name="test_upgrade_malformed_price" type="municipal"><sizeX>2</sizeX><sizeY>2</sizeY><gates/><upgrade item="test_mun_cash_upgradable_2" cashcost="invalid"/></item>
+        <item name="test_upgrade_material_gate" type="municipal"><sizeX>2</sizeX><sizeY>2</sizeY><gates><gate name="pre_upgrade" type="inventory"><key name="test_gate_material" amount="2"/></gate></gates><upgrade item="test_mun_cash_upgradable_2" cashcost="80"/></item>
     </items>
 
     <validators>
