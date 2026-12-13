@@ -13,6 +13,22 @@ namespace CityVilleDotnet.Test.Integration;
 public class ExplodePreflightTests(DatabaseFixture fixture):IntegrationTest(fixture)
 {
     [Theory]
+    [InlineData(1,100,true)]
+    [InlineData(100,2,false)]
+    [InlineData(3,4,true)]
+    public void ExistingFlatIdsCannotBeShadowedByNewChildren(int first,int second,bool expected)
+    {
+        var owner=Faker.WorldObject(itemName:"macro_keys_dubai",className:BuildingClassType.MechanicMapResource,worldFlatId:1,x:10,y:20);
+        var other=Faker.WorldObject(itemName:"res_cottage3",className:BuildingClassType.Residence,worldFlatId:2,x:100,y:100);
+        var world=Faker.World(objects:[owner,other]);var player=Faker.Player(world:world);
+        var rect=GameSettingsManager.Instance.GetWorldRect("macro_dubai_rect")!;
+        var raw=new ASObject {["wr0_item"]=first,["wr1_item"]=second};
+        // The owner is removed and can be reused; only the other object's ID is occupied.
+        Assert.Equal(expected,ExplodePreflight.TryPrepare(world,owner,rect,raw,out _));
+        Assert.Equal(2,world.Objects.Count);
+    }
+
+    [Theory]
     [InlineData("valid",true)]
     [InlineData("empty",true)]
     [InlineData("sentinel",true)]
