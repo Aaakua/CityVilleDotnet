@@ -23,14 +23,40 @@ function checkedColor(c){
         ![...c.multiply256,...c.add].every(Number.isSafeInteger))throw new Error('Invalid color transform');
     return {multiply256:[...c.multiply256],add:[...c.add]};
 }
+// Check the entire imported stream before enabling playback, including future frames.
+function validateEvents(t){
+    let previous=-1;
+    for(const e of t.events){
+        if(!e||!integer(e.frame,0,t.observedFrames)||e.frame<previous)
+            throw new Error('Invalid or unordered timeline event');
+        previous=e.frame;
+        if(e.type==='FrameLabel'){
+            if(typeof e.label!=='string')throw new Error('Invalid label');
+            continue;
+        }
+        if(!integer(e.depth,1,65535))throw new Error('Invalid depth');
+        if(removeTypes.has(e.type)){
+            if(e.type==='RemoveObject'&&!integer(e.characterId,1,65535))
+                throw new Error('Invalid removal character ID');
+            continue;
+        }
+        if(!placeTypes.has(e.type))throw new Error('Unsupported timeline event');
+        if(typeof e.move!=='boolean')throw new Error('Invalid move flag');
+        if(e.characterId!==undefined&&!integer(e.characterId,1,65535))
+            throw new Error('Invalid character ID');
+        if(e.matrix!==undefined)checkedMatrix(e.matrix);
+        if(e.colorTransform!==undefined)checkedColor(e.colorTransform);
+    }
+}
 export function validateMetadata(data){
     if(!data||data.schemaVersion!==1||!Number.isFinite(data.fps)||data.fps<=0||data.fps>240||
         !Array.isArray(data.timelines)||data.timelines.length>65536)throw new Error('Unsupported metadata');
     const ids=new Set();
     for(const t of data.timelines){
-        if(!integer(t.symbolId,0,65535)||ids.has(t.symbolId)||!integer(t.observedFrames,0,65535)||
+        if(!t||!integer(t.symbolId,0,65535)||ids.has(t.symbolId)||!integer(t.observedFrames,0,65535)||
             !Array.isArray(t.events)||t.events.length>500000)throw new Error('Invalid timeline');
         ids.add(t.symbolId);
+        validateEvents(t);
     }
     return data;
 }
