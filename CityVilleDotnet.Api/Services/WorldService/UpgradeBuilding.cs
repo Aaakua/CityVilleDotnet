@@ -4,6 +4,7 @@ using CityVilleDotnet.Common.Enums;
 using CityVilleDotnet.Common.Settings;
 using CityVilleDotnet.Domain.Entities;
 using CityVilleDotnet.Domain.Enums;
+using CityVilleDotnet.Domain.GameEntities;
 using CityVilleDotnet.Persistence;
 using FluorineFx;
 using Microsoft.EntityFrameworkCore;
@@ -93,6 +94,8 @@ internal sealed class UpgradeBuilding(CityVilleDbContext context) : AmfService<U
         var upgradeGateName = whaleStage is >= 1 and <= 6 ? "build" : whaleStage == 7 ? null : gameItem.GetGameEventMechanic("upgrade")?.GateName ??
             (obj.ClassName == BuildingClassType.Municipal ||
              (partnerBuild && gameItem.GetGates().Any(g => g.Name == "pre_upgrade")) ? "pre_upgrade" : null);
+        if (upgradeGateName is not null && !gameItem.HasValidUpgradeGateGraph(upgradeGateName))
+            return new CityVilleResponse().Error(GameErrorType.InvalidData);
         var gateKeyCount = upgradeGateName is null ? 0 : gameItem.GetInventoryGateKeys(upgradeGateName).Count;
 
         if (partnerBuild && upgradeGateName is not null)
@@ -159,9 +162,14 @@ internal sealed class UpgradeBuilding(CityVilleDbContext context) : AmfService<U
 
         player.GiveUpgradeRewards(gameItem.Upgrade?.Rewards?.Rewards ?? []);
 
+        player.RefreshGlassFactoryObjectives();
+        player.RefreshEnergyBonusObjectives();
         await context.SaveChangesAsync(cancellationToken);
 
-        return new CityVilleResponse();
+        return new CityVilleResponse().MetaData(new ASObject
+        {
+            ["QuestComponent"] = AmfConverter.Convert(player.Quests.ToQuestComponent())
+        });
     }
 }
 
