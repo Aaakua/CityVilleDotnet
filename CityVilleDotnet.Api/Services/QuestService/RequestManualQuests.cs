@@ -3,6 +3,7 @@ using CityVilleDotnet.Api.Features.Gateway.Endpoint;
 using CityVilleDotnet.Common.Settings;
 using CityVilleDotnet.Domain.Entities;
 using CityVilleDotnet.Domain.Enums;
+using CityVilleDotnet.Domain.GameEntities;
 using CityVilleDotnet.Persistence;
 using FluorineFx;
 using Microsoft.EntityFrameworkCore;
@@ -20,7 +21,7 @@ public class RequestManualQuests(CityVilleDbContext context, ILogger<RequestManu
             .AsSplitQuery()
             .Include(x => x.Quests)
             .Include(x => x!.InventoryItems)
-            .Include(x => x.Worlds.Where(w => w.Type == w.Player!.LastPlayedWorldType))
+            .Include(x => x.Worlds.Where(w => w.Type == w.Player!.LastPlayedWorldType)).ThenInclude(w => w.Objects)
             .FirstOrDefaultAsync(x => x.Id == playerId, cancellationToken);
 
         if (player is null)
@@ -28,7 +29,7 @@ public class RequestManualQuests(CityVilleDbContext context, ILogger<RequestManu
 
         var results = new List<ASObject>();
 
-        foreach (var questName in request.Quests)
+        foreach (var questName in request.Quests.Distinct(StringComparer.Ordinal))
         {
             if (string.IsNullOrWhiteSpace(questName)) continue;
             var questItem = QuestSettingsManager.Instance.GetItem(questName);
@@ -56,9 +57,18 @@ public class RequestManualQuests(CityVilleDbContext context, ILogger<RequestManu
             });
         }
 
-        await context.SaveChangesAsync(cancellationToken);
+        if (results.Count > 0)
+        {
+            player.RefreshPowerTimers();
+            player.RefreshEnergyBonusObjectives();
+            player.RefreshGlassFactoryObjectives();
+            await context.SaveChangesAsync(cancellationToken);
+        }
 
-        return new CityVilleResponse().Data(results);
+        return new CityVilleResponse().Data(results).MetaData(new ASObject
+        {
+            ["QuestComponent"] = AmfConverter.Convert(player.Quests.ToQuestComponent())
+        });
     }
 }
 
