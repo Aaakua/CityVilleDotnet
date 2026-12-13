@@ -41,6 +41,7 @@ public sealed class NativeModel(UserManager<ApplicationUser> users, CityVilleDbC
             .Include(p => p.Worlds.Where(w => w.Type == WorldType.Main)).ThenInclude(w => w.MapRects)
             .Include(p => p.Worlds.Where(w => w.Type == WorldType.Main)).ThenInclude(w => w.Objects)
             .Include(p => p.InventoryItems.Where(i => i.StorageType == null))
+            .Include(p => p.Quests)
             .SingleOrDefaultAsync(p => p.AppUser!.Id == user.Id, ct);
         var world = player?.Worlds.SingleOrDefault(w => w.Type == WorldType.Main);
         if (player is null || world is null) return NotFound();
@@ -52,7 +53,7 @@ public sealed class NativeModel(UserManager<ApplicationUser> users, CityVilleDbC
         var names = snapshot.Objects.SelectMany(o => new[] { o.ItemName, o.EffectiveItemName ?? o.ItemName, o.TargetBuildingName ?? o.ItemName }).Distinct(StringComparer.Ordinal).ToArray();
         var catalog = settings.NativeVisuals.Value;
         var visualItems = catalog.ForItems(names);
-        return new JsonResult(snapshot with { VisualItems = visualItems, MaterialCounts = NativeMaterialCount.ForGates(visualItems, player.InventoryItems), UpgradeChains = catalog.ForUpgradeChains(names) },
+        return new JsonResult(snapshot with { VisualItems = visualItems, MaterialCounts = NativeMaterialCount.ForGates(visualItems, player.InventoryItems), UpgradeChains = catalog.ForUpgradeChains(names), QuestDiagnostics = NativeQuestDiagnostic.From(QuestSettingsManager.Instance.GetAllQuests(),player.Quests) },
             new JsonSerializerOptions(JsonSerializerDefaults.Web));
     }
 }
@@ -63,6 +64,7 @@ public sealed record NativeCitySnapshot(int Version, string CityName, int Level,
 {
     public NativeVisualItem[] VisualItems { get; init; } = [];
     public NativeUpgradeChain[] UpgradeChains { get; init; } = [];
+    public NativeQuestDiagnostic[] QuestDiagnostics { get; init; } = [];
     public NativeMaterialCount[] MaterialCounts { get; init; } = [];
 
     public static NativeCitySnapshot From(Player player, World world, Func<WorldObject, (int Width, int Height)>? footprint = null) => new(1, world.WorldName, player.Level,
