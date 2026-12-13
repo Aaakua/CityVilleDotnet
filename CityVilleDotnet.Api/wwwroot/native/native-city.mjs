@@ -1,5 +1,5 @@
 import {compositionPlan,compositionFrame} from './composition-preview.mjs';
-import {localPng,atlasGrid,frameRect,previewFit,pngDimensions,staticMapSprite,staticMapRect,originalPngResponse,atlasPlaybackFrame,overlapsViewport,pointBounds,selectSpriteDemand,animatedMapSprite,mapSpriteFrame,declaredAtlasFps,visibleAnimationChanged} from './sprite-preview.mjs';
+import {localPng,atlasGrid,frameRect,previewFit,pngDimensions,staticMapSprite,staticMapRect,originalPngResponse,atlasPlaybackFrame,overlapsViewport,pointBounds,selectSpriteDemand,animatedMapSprite,mapSpriteFrame,declaredAtlasFps,visibleAnimationChanged,canvasBudget} from './sprite-preview.mjs';
 import {project,depthOrder,zoomAt,hitDiamond,validateSnapshot,TILE_WIDTH,TILE_HEIGHT,footprintCorners,hitFootprint,fitCity,cityBounds,focusBounds,resizeView,dragResult,pickObject,indexVisualItems,restoreSelection,constructionProgress,infrastructureStatus,buildObjectSearchIndex,searchObjectIndex,summarizeCityDiagnostics,terrainPlan,visibleTerrainPolygon,focusObject,declaredRequirements,indexMaterialCounts} from './iso-core.mjs';
 const canvas=document.querySelector('#city'), ctx=canvas.getContext('2d');
 const status=document.querySelector('#status'), selection=document.querySelector('#selection');
@@ -36,7 +36,7 @@ async function loadMapSprite(path){
         const dimensions=pngDimensions(new Uint8Array(await blob.slice(0,33).arrayBuffer()));
         if(!dimensions||dimensions.width*dimensions.height>2_000_000)throw Error('Dimensiones no admitidas');
         bitmap=await createImageBitmap(blob);
-        if(epoch!==spriteEpoch||!spriteEnabled||sprites.get(path)!==entry)return;
+        if(controller.signal.aborted||epoch!==spriteEpoch||!spriteEnabled||sprites.get(path)!==entry)return;
         if(bitmap.width!==dimensions.width||bitmap.height!==dimensions.height||spritePixels+bitmap.width*bitmap.height>spritePixelLimit)throw Error('Presupuesto de imágenes agotado');
         spritePixels+=bitmap.width*bitmap.height;entry.bitmap=bitmap;bitmap=null;demandDirty=true;
     }catch{ /* keep the schematic fallback; do not retry every frame */ }
@@ -117,9 +117,9 @@ function draw(){
         }
     }
 }
-function resize(){const r=canvas.getBoundingClientRect(),oldWidth=width,oldHeight=height,nextDpr=Math.min(window.devicePixelRatio||1,2);if(r.width<=0||r.height<=0)return;
-    if(width===r.width&&height===r.height&&dpr===nextDpr&&canvas.width===Math.max(1,Math.round(width*dpr))&&canvas.height===Math.max(1,Math.round(height*dpr)))return;
-    width=r.width;height=r.height;dpr=nextDpr;canvas.width=Math.max(1,Math.round(width*dpr));canvas.height=Math.max(1,Math.round(height*dpr));
+function resize(){const r=canvas.getBoundingClientRect(),oldWidth=width,oldHeight=height,budget=canvasBudget(r.width,r.height,window.devicePixelRatio||1);if(!budget)return;
+    if(width===r.width&&height===r.height&&dpr===budget.scale&&canvas.width===budget.width&&canvas.height===budget.height)return;
+    width=r.width;height=r.height;dpr=budget.scale;canvas.width=budget.width;canvas.height=budget.height;
     if(city){if(oldWidth<=0||oldHeight<=0)center();else view=resizeView(view,oldWidth,oldHeight,width,height);}scheduleDraw();}
 new ResizeObserver(resize).observe(canvas);
 function refreshObjectNavigator(){
