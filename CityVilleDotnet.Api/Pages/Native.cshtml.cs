@@ -40,6 +40,7 @@ public sealed class NativeModel(UserManager<ApplicationUser> users, CityVilleDbC
         var player = await db.Set<Player>().AsNoTracking().AsSplitQuery()
             .Include(p => p.Worlds.Where(w => w.Type == WorldType.Main)).ThenInclude(w => w.MapRects)
             .Include(p => p.Worlds.Where(w => w.Type == WorldType.Main)).ThenInclude(w => w.Objects)
+            .Include(p => p.InventoryItems.Where(i => i.StorageType == null))
             .SingleOrDefaultAsync(p => p.AppUser!.Id == user.Id, ct);
         var world = player?.Worlds.SingleOrDefault(w => w.Type == WorldType.Main);
         if (player is null || world is null) return NotFound();
@@ -48,7 +49,8 @@ public sealed class NativeModel(UserManager<ApplicationUser> users, CityVilleDbC
             var item = GameSettingsManager.Instance.GetItem(o.GetItemName());
             return item is null ? (0, 0) : o.GetSize(item);
         });
-        return new JsonResult(snapshot with { VisualItems = settings.NativeVisuals.Value.ForItems(snapshot.Objects.SelectMany(o => new[] { o.ItemName, o.EffectiveItemName ?? o.ItemName, o.TargetBuildingName ?? o.ItemName })) },
+        var visualItems = settings.NativeVisuals.Value.ForItems(snapshot.Objects.SelectMany(o => new[] { o.ItemName, o.EffectiveItemName ?? o.ItemName, o.TargetBuildingName ?? o.ItemName }));
+        return new JsonResult(snapshot with { VisualItems = visualItems, MaterialCounts = NativeMaterialCount.ForGates(visualItems, player.InventoryItems) },
             new JsonSerializerOptions(JsonSerializerDefaults.Web));
     }
 }
@@ -58,6 +60,7 @@ public sealed record NativeCitySnapshot(int Version, string CityName, int Level,
     NativeRect[] Rects, NativeObject[] Objects)
 {
     public NativeVisualItem[] VisualItems { get; init; } = [];
+    public NativeMaterialCount[] MaterialCounts { get; init; } = [];
 
     public static NativeCitySnapshot From(Player player, World world, Func<WorldObject, (int Width, int Height)>? footprint = null) => new(1, world.WorldName, player.Level,
         player.Gold, player.Cash, player.Energy, player.Goods, world.Population, world.PopulationCap,
@@ -81,3 +84,26 @@ public sealed record NativeRect(int X,int Y,int Width,int Height);
 public sealed record NativeObject(int Id,string ItemName,string ClassName,string State,int X,int Y,int Z,int Direction,int? FootprintWidth = null,int? FootprintHeight = null, string? EffectiveItemName = null,
     string? ContractName = null, string? TargetBuildingName = null, int? ConstructionStage = null,
     int? ConstructionState = null, int? FinishedBuilds = null, int? RequiredStages = null, int StreakLength = 0, int EnergyModifier = 0, long? ActivationTime = null, long? InactiveTime = null);
+
+
+// Report only exact inventory keys referenced by direct gate metadata.
+// This is a count of saved inventory, not a complete eligibility decision.
+public sealed record NativeMaterialCount(string Name, long? Amount)
+{
+    public static NativeMaterialCount[] ForGates(IEnumerable<NativeVisualItem> items, IEnumerable<InventoryItem> inventory)
+    {
+        var names = items.SelectMany(i => i.Gates)
+            .Where(g => string.IsNullOrEmpty(g.Type) || g.Type is "inventory" or "upgrade_inventory" ||
+                (g.Type == "mechanic_inventory" && g.Data == "currentInventory"))
+            .SelectMany(g => g.Keys).Select(k => k.Name)
+            .OfType<string>().Where(n => !string.IsNullOrWhiteSpace(n))
+            .ToHashSet(StringComparer.Ordinal);
+        var groups = inventory.Where(i => i.StorageType is null && names.Contains(i.Name))
+            .ToLookup(i => i.Name, StringComparer.Ordinal);
+        return names.OrderBy(n => n, StringComparer.Ordinal).Select(n =>
+        {
+            var entries = groups[n];
+            return new NativeMaterialCount(n, entries.Any(i => i.Amount < 0) ? null : entries.Sum(i => (long)i.Amount));
+        }).ToArray();
+    }
+}
