@@ -45,7 +45,9 @@ internal sealed class Harvest(CityVilleDbContext context, ILogger<Harvest> logge
 
         var world = user.GetWorld();
 
-        var obj = world.GetBuildingByCoord(request.Building.Position.X, request.Building.Position.Y, request.Building.Position.Z) ?? throw new Exception("Can't find building");
+        var obj = world.GetBuildingByCoord(request.Building.Position.X, request.Building.Position.Y, request.Building.Position.Z);
+        if (obj is null)
+            return new CityVilleResponse().Error(GameErrorType.ForceReload);
 
         var itemName = obj.GetItemName();
 
@@ -76,7 +78,9 @@ internal sealed class Harvest(CityVilleDbContext context, ILogger<Harvest> logge
 
         if (!isFranchiseHarvest && !obj.IsTaxiReady && gameItem.EnergyCost?.Harvest is not null)
         {
-            user.RemoveEnergy(int.Parse(gameItem.EnergyCost.Harvest));
+            if (!int.TryParse(gameItem.EnergyCost.Harvest, out var cost) || cost < 0)
+                return new CityVilleResponse().Error(GameErrorType.InvalidData);
+            if (cost > 0) user.RemoveEnergy(cost);
         }
 
         var contractName = obj.ContractName;
@@ -110,7 +114,8 @@ internal sealed class Harvest(CityVilleDbContext context, ILogger<Harvest> logge
 
         user.RollPreySpawns(world, GameSettingsManager.Instance.GetItem(obj.ItemName) ?? throw new Exception($"Can't find game item for {obj.ItemName}"), experiments);
 
-        logger.LogDebug("Secure rands {Join}", string.Join(",", secureRands.ToArray()));
+        if (logger.IsEnabled(LogLevel.Debug))
+            logger.LogDebug("Secure rands {Join}", string.Join(",", secureRands));
         logger.LogDebug("Secure rands {SecureRandsCount}", secureRands.Count);
 
         user.HandleQuestsProgress("harvestByClass", className: className.ToString());
