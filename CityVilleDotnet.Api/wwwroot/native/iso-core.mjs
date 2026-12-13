@@ -158,3 +158,22 @@ export function focusObject(object,width,height){
     if(!object)return null;
     return fitCity(footprintCorners(object)??[project(object.x,object.y,object.z)],width,height,48);
 }
+
+
+// Display declared XML only. Composite references, coupons, crew and material
+// gates are not interchangeable; never flatten or compute eligibility here.
+export function declaredRequirements(item){
+    if(!item)return null;
+    const value=v=>typeof v==='string'&&v.length?v:'?';
+    const gates=Array.isArray(item.gates)?item.gates.filter(g=>g&&typeof g==='object').map(g=>({
+        title:value(g.name)+' · '+value(g.type)+(typeof g.data==='string'&&g.data?' · '+g.data:''),
+        keys:Array.isArray(g.keys)?g.keys.filter(k=>k&&typeof k==='object').map(k=>
+            value(k.name)+' · cantidad declarada '+value(k.amount)+
+            (typeof k.viral==='string'&&k.viral?' · viral='+k.viral:'')+
+            (typeof k.keepOnComplete==='string'?' · keepOnComplete='+k.keepOnComplete:'')+
+            (typeof k.removeAllOnComplete==='string'?' · removeAllOnComplete='+k.removeAllOnComplete:'')):[]
+    })):[];
+    const upgrade=typeof item.upgradeTarget==='string'&&item.upgradeTarget?
+        item.upgradeTarget+(typeof item.upgradePrice==='string'?' · cashcost='+item.upgradePrice:''):null;
+    return gates.length||upgrade?{gates,upgrade}:null;
+}
