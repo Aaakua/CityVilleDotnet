@@ -11,3 +11,5 @@ Batch 18: with AI assistance, I added a read-only audit of installed campaign, v
 Batch 19: with AI assistance, I added a local read-only media inventory and optional exact-path probe for HEAD, Range and the first 16 bytes. No full file downloads, redirects, credentials or SQL. A path-validation self-test is included. This does not certify decoding or repair a cutscene.
 
 Batch 20: with AI assistance I extended diagnostics to campaign acts, groups, rewards, sequel mismatches and the original amphitheater sunset. Local archive inspection found the vampire-to-student edge and six missing Lakefront links that still require controller investigation. No XML edits or reward grants. Intl2013Saga is excluded. Synthetic self-test.
+
+Batch 21: with AI assistance I added 24 archive-audited PNG routes (10 punctuation/spacing differences and 14 relocated same-name paths), validating donor PNG headers and dimensions. Originals retain priority; no cross-level substitution. Twenty-four synthetic cases. No original art uploaded. CI and client validation pending.
