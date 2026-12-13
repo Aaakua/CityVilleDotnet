@@ -156,3 +156,14 @@ export function visibleAnimationChanged(entries,elapsed){
     }
     return false;
 }
+
+
+ // Bound backing-store memory independently of CSS viewport dimensions.
+export function canvasBudget(width,height,ratio){
+    if(![width,height,ratio].every(v=>Number.isFinite(v)&&v>0))return null;
+    const scale=Math.min(ratio,2,8192/width,8192/height,Math.sqrt(8_000_000/width/height));
+    if(!Number.isFinite(scale)||scale<=0)return null;
+    const w=Math.max(1,Math.floor(width*scale)),h=Math.max(1,Math.floor(height*scale));
+    if(w>8192||h>8192||w*h>8_000_000)return null;
+    return {scale,width:w,height:h};
+}
