@@ -74,6 +74,10 @@ public class FortuneIslandTests(DatabaseFixture fixture):IntegrationTest(fixture
     [InlineData("missing-map")]
     [InlineData("invalid-map")]
     [InlineData("unknown-operation")]
+    [InlineData("missing-mode")]
+    [InlineData("unknown-mode")]
+    [InlineData("missing-validator")]
+    [InlineData("null-params")]
     public async Task InvalidFinishDoesNotConsumePurchasedMaterials(string scenario)
     {
         var user=await CreatePlayer();
@@ -84,6 +88,10 @@ public class FortuneIslandTests(DatabaseFixture fixture):IntegrationTest(fixture
         var request=Request(scenario=="unknown-operation"?"unknown":"performExplode");
         if(scenario=="missing-map")request.Params.TempIds=null;
         if(scenario=="invalid-map")request.Params.TempIds![ChildIds[0]]="invalid";
+        if(scenario=="missing-mode")request.GameMode="";
+        if(scenario=="unknown-mode")request.GameMode="unknown_mode";
+        if(scenario=="missing-validator")request.Params.Operation="placeCandidate";
+        if(scenario=="null-params")request.Params=null!;
         var result=await new MacroHandler(Context).HandlePacket(request,user.Id,TestContext.Current.CancellationToken);
         Assert.NotEqual(0,Convert.ToInt32(result["errorType"]));
         await Context.SaveChangesAsync(TestContext.Current.CancellationToken);
