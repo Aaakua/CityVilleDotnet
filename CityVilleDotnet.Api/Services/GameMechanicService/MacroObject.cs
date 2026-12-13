@@ -19,7 +19,7 @@ public class MacroObject(CityVilleDbContext context) : AmfService<MacroObjectReq
         if (request.Params.Operation == "sellCandidate")
             return GatewayService.CreateEmptyResponse();
 
-        if (request.Params.Operation is not ("performExplode" or "placeCandidate" or "moveCandidate"))
+        if (string.IsNullOrWhiteSpace(request.GameMode) || request.Params.Operation is not ("performExplode" or "placeCandidate" or "moveCandidate"))
             return new CityVilleResponse().Error(GameErrorType.InvalidData);
 
         var player = await context.Set<Player>()
@@ -38,14 +38,16 @@ public class MacroObject(CityVilleDbContext context) : AmfService<MacroObjectReq
         var owner = world.GetBuildingByClientId(request.ObjectId);
 
         if (owner.Deleted || owner.StoredInId is not null) return new CityVilleResponse().Error(GameErrorType.InvalidState);
-        var gameItem = GameSettingsManager.Instance.GetItem(owner.ItemName) ?? throw new Exception($"Can't find game item for {owner.ItemName}");
-
-        var mechanic = gameItem.Mechanics?.GetMechanicByGameMode(request.GameMode)?.GetMechanicItemByType("macroObject")
-                       ?? throw new Exception($"No macroObject mechanic found for {owner.ItemName} in game mode {request.GameMode}");
+        var gameItem = GameSettingsManager.Instance.GetItem(owner.ItemName);
+        var mechanic = gameItem?.Mechanics?.GetMechanicByGameMode(request.GameMode)?.GetMechanicItemByType("macroObject");
+        if (gameItem is null || mechanic is null)
+            return new CityVilleResponse().Error(GameErrorType.InvalidData);
 
         if (request.Params.Operation == "placeCandidate")
         {
-            world.PlaceMacroObjectCandidate(owner, mechanic.PlacementValidator ?? throw new Exception($"No placementValidator defined on macroObject mechanic for {owner.ItemName}"));
+            if (string.IsNullOrWhiteSpace(mechanic.PlacementValidator))
+                return new CityVilleResponse().Error(GameErrorType.InvalidData);
+            world.PlaceMacroObjectCandidate(owner, mechanic.PlacementValidator);
         }
         else if (request.Params.Operation == "moveCandidate")
         {
@@ -53,14 +55,15 @@ public class MacroObject(CityVilleDbContext context) : AmfService<MacroObjectReq
         }
         else
         {
-            if (mechanic.ExplodeToRect is null || mechanic.MacroPrefix is null)
-                throw new Exception($"No explodeToRect or macroPrefix defined on macroObject mechanic for {owner.ItemName}");
+            if (string.IsNullOrWhiteSpace(mechanic.ExplodeToRect) || string.IsNullOrWhiteSpace(mechanic.MacroPrefix))
+                return new CityVilleResponse().Error(GameErrorType.InvalidData);
 
-            var worldRect = GameSettingsManager.Instance.GetWorldRect(mechanic.ExplodeToRect)
-                            ?? throw new Exception($"Can't find world rect {mechanic.ExplodeToRect}");
+            var worldRect = GameSettingsManager.Instance.GetWorldRect(mechanic.ExplodeToRect);
+            if (worldRect is null)
+                return new CityVilleResponse().Error(GameErrorType.InvalidData);
 
             if (!ExplodePreflight.TryPrepare(world,owner,worldRect,request.Params.TempIds,out var tempIds) ||
-                world.MacroObjectIdCounter==int.MaxValue ||
+                world.MacroObjectIdCounter is < 0 or int.MaxValue ||
                 world.GetMacroObjectByName($"{mechanic.MacroPrefix}_{world.MacroObjectIdCounter}") is not null)
                 return new CityVilleResponse().Error(GameErrorType.InvalidData);
 
