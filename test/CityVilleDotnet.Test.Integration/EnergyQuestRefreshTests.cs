@@ -1,3 +1,6 @@
+using CityVilleDotnet.Api.Services.GameMechanicService;
+using CityVilleDotnet.Common.Enums;
+using Microsoft.EntityFrameworkCore;
 using CityVilleDotnet.Domain.Entities;
 using CityVilleDotnet.Domain.Enums;
 using CityVilleDotnet.Factory.Player;
@@ -56,5 +59,42 @@ public class EnergyQuestRefreshTests(DatabaseFixture fixture) : IntegrationTest(
         var player = Faker.Player(world: Faker.World(objects: [Station(1, int.MaxValue), Station(2, 100)]));
         Assert.Equal(int.MaxValue, player.GetEnergyModifierTotal());
         Assert.Equal(int.MaxValue, player.GetEnergyMax());
+    }
+
+    private static StreakDataRequest Request(string? action) => new()
+    {
+        ObjectId = 1, GameMode = "test_supply",
+        ExtraData = new() { ["action"] = action! }
+    };
+
+    [Theory]
+    [InlineData(100, "supply", 0, 90, 5, 1)]
+    [InlineData(9, "supply", (int)GameErrorType.NotEnoughMoney, 9, 0, 0)]
+    [InlineData(100, null, (int)GameErrorType.InvalidData, 100, 0, 0)]
+    public async Task SupplyRpcPersistsOnlyAcceptedSupply(int goods, string? action, int expected, int balance, int effect, int progress)
+    {
+        var target = new WorldObject("test_power_station", BuildingClassType.PowerStation, null, false, -1, WorldObjectState.Static, 0, null, null, 2, 2, 0, 1);
+        var player = Faker.Player(world: Faker.World(objects: [target, Station(2, 7)]));
+        player.SetGoods(goods);
+        player.Quests.Add(Quest.Create("qm_test_energy_bonus_refresh", 5, QuestType.Active));
+        await Context.AddAsync(player, TestContext.Current.CancellationToken);
+        await Context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        Context.ChangeTracker.Clear();
+        var response = await new StreakData(Context).HandlePacket(Request(action), player.Id, TestContext.Current.CancellationToken);
+        Assert.Equal(expected, Convert.ToInt32(response["errorType"]));
+        if (effect > 0)
+        {
+            Context.ChangeTracker.Clear();
+            var replay = await new StreakData(Context).HandlePacket(Request("supply"), player.Id, TestContext.Current.CancellationToken);
+            Assert.Equal((int)GameErrorType.InvalidState, Convert.ToInt32(replay["errorType"]));
+        }
+        Context.ChangeTracker.Clear();
+        var saved = await Context.Set<Player>().Include(x => x.Worlds).ThenInclude(x => x.Objects)
+            .Include(x => x.Quests).FirstAsync(x => x.Id == player.Id, TestContext.Current.CancellationToken);
+        Assert.Equal(balance, saved.Goods);
+        Assert.Equal(effect, saved.GetWorld().GetBuildingById(1)!.EnergyModifier);
+        var quest = saved.Quests.Single(q => q.Name == "qm_test_energy_bonus_refresh");
+        Assert.Equal(progress, quest.Progress[0]);
+        Assert.Equal(progress, quest.Progress[4]);
     }
 }
