@@ -1,6 +1,7 @@
 param(
     [ValidateSet('Classic','Lab','Html5')][string]$Environment = 'Classic',
-    [string]$OutputDirectory = 'D:\CityVilleBackups\Diagnostics'
+    [string]$OutputDirectory = 'D:\CityVilleBackups\Diagnostics',
+    [switch]$SelfTest
 )
 $ErrorActionPreference = 'Stop'
 $settings = @{
@@ -24,6 +25,52 @@ function Read-SafeXml([string]$Path) {
         return ,$doc
     } finally { $reader.Dispose() }
 }
+# This checks declarations only. Missing links may reflect an intentional
+# special saga controller, so report them rather than changing the archive.
+function Get-CampaignGraph([System.Xml.XmlDocument]$Game,[System.Xml.XmlDocument]$Quest) {
+    $definitions = @($Quest.SelectNodes('/*/quest'))
+    $groups = @($Game.SelectNodes('/*/questGroups/questGroup'))
+    foreach ($saga in @($Game.SelectNodes('/*/sagas/saga'))) {
+        $sagaName = $saga.GetAttribute('name')
+        if ($sagaName -match '2013') { continue }
+        "SAGA $sagaName"
+        foreach ($reward in @($saga.SelectNodes('./rewards/reward'))) {
+            "  REWARD $($reward.GetAttribute('type')) $($reward.GetAttribute('value'))"
+        }
+        foreach ($act in @($saga.SelectNodes('./act'))) {
+            "  ACT $($act.GetAttribute('name'))"
+            foreach ($ref in @($act.SelectNodes('./questGroup'))) {
+                $groupName = $ref.GetAttribute('name')
+                $matches = @($groups | Where-Object { $_.GetAttribute('name') -ceq $groupName })
+                if ($matches.Count -ne 1) {
+                    "    GROUP $groupName definitions=$($matches.Count) [REVIEW]"
+                    continue
+                }
+                $names = @($matches[0].SelectNodes('./quest') | ForEach-Object { $_.InnerText.Trim() })
+                "    GROUP $groupName quests=$($names.Count)"
+                for ($i=0; $i -lt $names.Count; $i++) {
+                    $name=$names[$i]
+                    $rows=@($definitions | Where-Object { $_.GetAttribute('name') -ceq $name })
+                    if ($rows.Count -ne 1) { "      QUEST $name definitions=$($rows.Count) [REVIEW]"; continue }
+                    $links=@($rows[0].SelectNodes('./sequels/sequel') | ForEach-Object { $_.GetAttribute('name') })
+                    "      QUEST $name parent=$($rows[0].GetAttribute('spawns_from')) sequels=$($links -join ',')"
+                    if ($i+1 -lt $names.Count -and $links -cnotcontains $names[$i+1]) {
+                        "      LINK REVIEW $name -> $($names[$i+1]); declared=$($links -join ',')"
+                    }
+                }
+            }
+        }
+    }
+}
+if ($SelfTest) {
+    [xml]$g='<game><sagas><saga name="GovernorSaga"><act name="act"><questGroup name="g"/></act></saga><saga name="Intl2013Saga"/></sagas><questGroups><questGroup name="g"><quest>a</quest><quest>b</quest></questGroup></questGroups></game>'
+    [xml]$q='<quests><quest name="a"><sequels><sequel name="wrong"/></sequels></quest><quest name="b" spawns_from="a"/></quests>'
+    $report=@(Get-CampaignGraph $g $q)
+    if ($report -cnotcontains '      LINK REVIEW a -> b; declared=wrong') { throw 'Graph mismatch not detected.' }
+    if ($report -match 'Intl2013Saga') { throw 'Unexpected 2013 saga.' }
+    Write-Host 'Campaign graph self-test passed.'
+    return
+}
 $temporary = Join-Path ([System.IO.Path]::GetTempPath()) ('cv-quest-audit-'+[guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $temporary | Out-Null
 Push-Location $settings.Path
@@ -43,6 +90,14 @@ try {
     }
     $questDoc = Read-SafeXml (Join-Path $temporary 'questSettings.xml')
     $gameDoc = Read-SafeXml (Join-Path $temporary 'gameSettings.xml')
+    Add-Line '=== DECLARED CAMPAIGN GRAPHS (2012 scope) ==='
+    foreach ($entry in @(Get-CampaignGraph $gameDoc $questDoc)) { Add-Line $entry }
+    Add-Line '=== THEATER SUNSET ==='
+    foreach ($sunset in @($gameDoc.SelectNodes('/*/sunsets/sunset'))) {
+        if ($sunset.GetAttribute('theme') -eq 'sunset_amphitheater_train') {
+            Add-Line ('  '+$sunset.OuterXml)
+        }
+    }
     $quests = @($questDoc.SelectNodes('/*/quest'))
     $items = @($gameDoc.SelectNodes('/*/items/item'))
     $questNames = @{}
