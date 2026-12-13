@@ -1,5 +1,5 @@
 import {compositionPlan,compositionFrame} from './composition-preview.mjs';
-import {localPng,atlasGrid,frameRect,previewFit,pngDimensions,staticMapSprite,staticMapRect,originalPngResponse,atlasPlaybackFrame,overlapsViewport,pointBounds,selectSpriteDemand,animatedMapSprite,mapSpriteFrame,declaredAtlasFps} from './sprite-preview.mjs';
+import {localPng,atlasGrid,frameRect,previewFit,pngDimensions,staticMapSprite,staticMapRect,originalPngResponse,atlasPlaybackFrame,overlapsViewport,pointBounds,selectSpriteDemand,animatedMapSprite,mapSpriteFrame,declaredAtlasFps,visibleAnimationChanged} from './sprite-preview.mjs';
 import {project,depthOrder,zoomAt,hitDiamond,validateSnapshot,TILE_WIDTH,TILE_HEIGHT,footprintCorners,hitFootprint,fitCity,cityBounds,focusBounds,resizeView,dragResult,pickObject,indexVisualItems,restoreSelection,constructionProgress,infrastructureStatus,buildObjectSearchIndex,searchObjectIndex,summarizeCityDiagnostics,terrainPlan,visibleTerrainPolygon,focusObject,declaredRequirements,indexMaterialCounts} from './iso-core.mjs';
 const canvas=document.querySelector('#city'), ctx=canvas.getContext('2d');
 const status=document.querySelector('#status'), selection=document.querySelector('#selection');
@@ -10,10 +10,10 @@ let city=null, view={x:0,y:0,zoom:1}, selected=null, drag=null, objects=[], requ
 let dpr=1, frame=0, snapshotController=null, previewController=null;
 const geometry=new Map(), spritePlans=new Map(), sprites=new Map();
 let spriteEnabled=false,animateSprites=false,spriteEpoch=0,spriteActive=0,spritePixels=0;
-let animationTimer=0, animationStart=0, demandDirty=true;
+let animationTimer=0, animationStart=0, demandDirty=true, visibleAnimations=[];
 const spriteLimit=48,spritePixelLimit=8_000_000;
 function resetSprites(){
-    ++spriteEpoch;demandDirty=true;
+    ++spriteEpoch;demandDirty=true;visibleAnimations=[];
     for(const entry of sprites.values()){entry.controller?.abort();entry.bitmap?.close();}
     sprites.clear();spritePixels=0;
 }
@@ -67,7 +67,7 @@ function refreshSpriteDemand(){
 function scheduleDraw(refresh=true){if(refresh)demandDirty=true;if(!frame)frame=requestAnimationFrame(()=>{frame=0;draw();});}
 function syncAnimationClock(){
     if(animationTimer){clearInterval(animationTimer);animationTimer=0;}
-    if(spriteEnabled&&animateSprites&&!document.hidden){animationStart=performance.now();animationTimer=setInterval(()=>{for(const p of spritePlans.values()){if(p.atlas&&sprites.get(p.path)?.bitmap){scheduleDraw(false);break;}}},1000/24);}
+    if(spriteEnabled&&animateSprites&&!document.hidden){animationStart=performance.now();animationTimer=setInterval(()=>{if(visibleAnimationChanged(visibleAnimations,Math.max(0,performance.now()-animationStart)))scheduleDraw(false);},1000/24);}
 }
 function rebuildSpritePlans(){
     resetSprites();spritePlans.clear();
@@ -83,6 +83,7 @@ function point(x,y,z=0){const p=project(x,y,z);return {x:view.x+p.x*view.zoom,y:
 function polygon(points,fill,stroke){ctx.beginPath();points.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.closePath();ctx.fillStyle=fill;ctx.fill();if(stroke){ctx.strokeStyle=stroke;ctx.stroke();}}
 function diamond(p,fill,stroke){const w=TILE_WIDTH*view.zoom/2,h=TILE_HEIGHT*view.zoom/2;polygon([{x:p.x,y:p.y-h},{x:p.x+w,y:p.y},{x:p.x,y:p.y+h},{x:p.x-w,y:p.y}],fill,stroke);}
 function draw(){
+    visibleAnimations=[];
     ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,width,height);
     if(!city)return;
     if(spriteEnabled&&demandDirty){demandDirty=false;refreshSpriteDemand();}
@@ -104,6 +105,7 @@ function draw(){
         if(rect&&!overlapsViewport(rect,width,height)&&!overlapsViewport(footprint,width,height,64))continue;
         if(!rect&&!overlapsViewport(footprint,width,height,64))continue;
         if(rect){
+            if(plan?.atlas&&overlapsViewport(rect,width,height))visibleAnimations.push({plan,bitmap,source});
             ctx.drawImage(bitmap,source.x,source.y,source.width,source.height,rect.x,rect.y,rect.width,rect.height);
             if(o.id===selected){if(corners){ctx.beginPath();corners.forEach((q,i)=>i?ctx.lineTo(q.x,q.y):ctx.moveTo(q.x,q.y));ctx.closePath();ctx.strokeStyle='#fff';ctx.stroke();}else diamond(p,'rgba(255,255,255,.15)','#fff');}
             continue;
