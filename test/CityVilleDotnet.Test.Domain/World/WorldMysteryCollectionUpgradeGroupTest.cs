@@ -10,7 +10,7 @@ using CityVilleDotnet.Test.Domain.Fixtures;
 namespace CityVilleDotnet.Test.Domain.World;
 
 // IMysteryCollectionManager::getUpgradeGroupName returns the highest headquarters level built, 1 by default
-// Test settings only define mun_national_park_hq_1 to mun_national_park_hq_3
+// Test settings only define mun_national_park_hq_1 to mun_national_park_hq_4
 [Collection("Domain")]
 public class WorldMysteryCollectionUpgradeGroupTest
 {
@@ -45,10 +45,20 @@ public class WorldMysteryCollectionUpgradeGroupTest
     }
 
     [Fact]
-    public void World_GetMysteryCollectionUpgradeGroup_HeadquartersNotInSettings_IsIgnored()
+    public void World_GetMysteryCollectionUpgradeGroup_FourthHeadquarters_ReturnsFour()
     {
         var faker = new Faker();
         var headquarters = faker.WorldObject(itemName: "mun_national_park_hq_4", className: BuildingClassType.Municipal);
+        var world = faker.World(objects: [headquarters]);
+
+        world.GetMysteryCollectionUpgradeGroup("NationalParkManager").Should().Be(4);
+    }
+
+    [Fact]
+    public void World_GetMysteryCollectionUpgradeGroup_HeadquartersNotInSettings_IsIgnored()
+    {
+        var faker = new Faker();
+        var headquarters = faker.WorldObject(itemName: "mun_national_park_hq_999", className: BuildingClassType.Municipal);
         var world = faker.World(objects: [headquarters]);
 
         world.GetMysteryCollectionUpgradeGroup("NationalParkManager").Should().Be(1);
