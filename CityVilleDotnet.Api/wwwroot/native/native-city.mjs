@@ -1,4 +1,5 @@
 import {compositionPlan,compositionFrame} from './composition-preview.mjs';
+import {indexMacros,inspectMacro} from './macro-integrity.mjs';
 import {buildRenderCache,cachedRenderSource} from './render-cache.mjs';
 import {localPng,atlasGrid,frameRect,previewFit,pngDimensions,staticMapSprite,staticMapRect,originalPngResponse,atlasPlaybackFrame,overlapsViewport,pointBounds,selectSpriteDemand,animatedMapSprite,mapSpriteFrame,declaredAtlasFps,visibleAnimationChanged,canvasBudget} from './sprite-preview.mjs';
 import {project,depthOrder,zoomAt,hitDiamond,validateSnapshot,TILE_WIDTH,TILE_HEIGHT,footprintCorners,hitFootprint,fitCity,cityBounds,focusBounds,resizeView,dragResult,pickObject,indexVisualItems,restoreSelection,constructionProgress,infrastructureStatus,buildObjectSearchIndex,searchObjectIndex,summarizeCityDiagnostics,terrainPlan,visibleTerrainPolygon,focusObject,declaredRequirements,indexMaterialCounts,powerClock} from './iso-core.mjs';
@@ -6,7 +7,7 @@ const canvas=document.querySelector('#city'), ctx=canvas.getContext('2d');
 const status=document.querySelector('#status'), selection=document.querySelector('#selection');
 let visualItems=new Map(), previewSequence=0, atlasPlayer=null;
 function clearAtlasPlayer(){atlasPlayer?.dispose();atlasPlayer=null;}
-let terrain=[],objectIndex=[],materialCounts=new Map(),upgradeChains=new Map();
+let terrain=[],objectIndex=[],materialCounts=new Map(),upgradeChains=new Map(),macroIndex=indexMacros([],[]);
 let city=null, view={x:0,y:0,zoom:1}, selected=null, drag=null, objects=[], requestId=0, width=0,height=0;
 let dpr=1, frame=0, snapshotController=null, previewController=null;
 const geometry=new Map(), spritePlans=new Map(), sprites=new Map();
@@ -149,7 +150,7 @@ async function load(){
         const nextObjects=depthOrder(next.objects), nextVisuals=indexVisualItems(next.visualItems);
         const retained=restoreSelection(nextObjects,selected);
         city=next;objects=nextObjects;selected=retained?.id??null;geometry.clear();for(const o of objects)geometry.set(o.id,footprintCorners(o));
-        terrain=terrainPlan(next.rects);objectIndex=buildObjectSearchIndex(objects);materialCounts=indexMaterialCounts(next.materialCounts);
+        terrain=terrainPlan(next.rects);macroIndex=indexMacros(next.savedMacros??[],objects);objectIndex=buildObjectSearchIndex(objects);materialCounts=indexMaterialCounts(next.materialCounts);
         upgradeChains=new Map((Array.isArray(next.upgradeChains)?next.upgradeChains:[]).filter(c=>c&&typeof c.root==='string'&&Array.isArray(c.steps)).map(c=>[c.root,c]));
         renderQuestDiagnostics(next.questDiagnostics);
         renderGovernorCampaign(next.governorCampaign);
@@ -421,7 +422,11 @@ function inspectVisuals(object){
         for(const step of chain.steps.slice(0,32)){const li=document.createElement('li');li.textContent=step.from+' → '+step.target+(step.price==null?'':' · cashcost='+step.price);list.append(li);}
         details.append(list);const note=document.createElement('p');note.textContent=({end:'Fin de referencias directas',cycle:'Referencia circular',missing:'Destino ausente',limit:'Límite de 32 pasos'})[chain.status]??'Estado desconocido';note.textContent+=' · No confirma nivel absoluto ni elegibilidad.';details.append(note);target.append(details);
     }
-    const savedMacro=object.parentMacroObjectId?(city.savedMacros??[]).find(m=>m.name===object.parentMacroObjectId):null;
+    const membership=object.parentMacroObjectId?inspectMacro(macroIndex,object.parentMacroObjectId,null):null;
+    const savedMacro=membership?.record??null;
+    if(membership&&membership.status!=='observed'){
+        const warning=document.createElement('p');warning.textContent='Vínculo de conjunto: '+(membership.status==='ambiguous-parent'?'padre ambiguo':'padre no visible en registros');target.append(warning);
+    }
     const macroItem=savedMacro?visualItems.get(savedMacro.parentItemName):item;
     if(macroItem?.macroLayout){
         const layout=macroItem.macroLayout,details=document.createElement('details'),title=document.createElement('summary');
@@ -430,6 +435,14 @@ function inspectVisuals(object){
         info.textContent='Rectángulo: '+layout.name+' · '+(layout.width??'?')+' × '+(layout.height??'?')+' · Requisito: '+(layout.gate??'?')+' · '+layout.status+
           (savedMacro?' · Componentes visibles guardados: '+savedMacro.childIds.length:' · Objeto padre, estado de desbloqueo por comprobar');
         details.append(info);
+        if(savedMacro){
+            const check=inspectMacro(macroIndex,savedMacro.name,layout);
+            const report=document.createElement('p');
+            const issues=[['IDs repetidos',check.duplicateIds],['IDs inválidos',check.invalidIds],['IDs ausentes',check.missingIds],['IDs ambiguos',check.ambiguousIds],['Padre diferente',check.wrongParentIds],['No enumerados',check.unlistedIds]];
+            report.textContent='Componentes vinculados únicos: '+check.children.length+' · '+issues.filter(([,ids])=>ids.length).map(([label,ids])=>label+': '+ids.join(', ')).join(' · ');
+            details.append(report);
+            if(check.comparable){const note=document.createElement('p');const fmt=items=>items.map(x=>x.item+' × '+x.count).join(', ')||'ninguno';note.textContent='Diferencias de nombres exactos XML: faltan '+fmt(check.missingItems)+'; adicionales '+fmt(check.extraItems)+'. Pueden ser evoluciones o componentes no visibles; no confirma corrupción.';details.append(note);}
+        }
         const list=document.createElement('ul');
         for(const child of layout.children??[]){const li=document.createElement('li');li.textContent=(child.itemName??'?')+' · ('+(child.x??'?')+', '+(child.y??'?')+') · '+(child.id??'?');list.append(li);}
         details.append(list);
