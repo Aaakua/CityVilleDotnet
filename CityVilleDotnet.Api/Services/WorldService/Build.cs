@@ -48,14 +48,17 @@ internal sealed class Build(CityVilleDbContext context) : AmfService<BuildReques
             GameSettingsManager.Instance.GetItem(obj.TargetBuildingName) is null)
             return new CityVilleResponse().Error(GameErrorType.InvalidData);
 
-        if (gameItem.EnergyCost?.Build is not null)
+        int? energyCost = gameItem.EnergyCostPerBuild;
+        if (gameItem.EnergyCost?.Build is { } raw)
         {
-            player.RemoveEnergy(int.Parse(gameItem.EnergyCost.Build));
+            if (!int.TryParse(raw, out var parsed))
+                return new CityVilleResponse().Error(GameErrorType.InvalidData);
+            energyCost = parsed;
         }
-        else if (gameItem.EnergyCostPerBuild is not null)
-        {
-            player.RemoveEnergy(gameItem.EnergyCostPerBuild.Value);
-        }
+        if (energyCost is < 0)
+            return new CityVilleResponse().Error(GameErrorType.InvalidData);
+        if (energyCost is { } cost)
+            player.RemoveEnergy(cost);
 
         obj.AddConstructionStage();
 
