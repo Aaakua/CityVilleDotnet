@@ -48,7 +48,7 @@ public sealed class NativeModel(UserManager<ApplicationUser> users, CityVilleDbC
             var item = GameSettingsManager.Instance.GetItem(o.GetItemName());
             return item is null ? (0, 0) : o.GetSize(item);
         });
-        return new JsonResult(snapshot with { VisualItems = settings.NativeVisuals.Value.ForItems(snapshot.Objects.SelectMany(o => new[] { o.ItemName, o.EffectiveItemName ?? o.ItemName })) },
+        return new JsonResult(snapshot with { VisualItems = settings.NativeVisuals.Value.ForItems(snapshot.Objects.SelectMany(o => new[] { o.ItemName, o.EffectiveItemName ?? o.ItemName, o.TargetBuildingName ?? o.ItemName })) },
             new JsonSerializerOptions(JsonSerializerDefaults.Web));
     }
 }
