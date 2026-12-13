@@ -17,7 +17,8 @@ internal sealed class StreakData(CityVilleDbContext context) : AmfService<Streak
         var player = await context.Set<Player>()
             .AsSplitQuery()
             .Include(x => x.Worlds.Where(w => w.Type == w.Player!.LastPlayedWorldType))
-            .ThenInclude(x => x!.Objects.Where(o => o.WorldFlatId == request.ObjectId || o.TempId == request.ObjectId))
+            .ThenInclude(x => x!.Objects.Where(o => o.WorldFlatId == request.ObjectId || o.TempId == request.ObjectId ||
+                (!o.Deleted && o.StoredInId == null && o.EnergyModifier > 0)))
             .Include(x => x.Quests.Where(q => q.QuestType == QuestType.Active))
             .FirstOrDefaultAsync(x => x.Id == playerId, cancellationToken);
 
@@ -84,6 +85,7 @@ internal sealed class StreakData(CityVilleDbContext context) : AmfService<Streak
             player.RecordStreakSupply(obj);
         }
 
+        player.RefreshEnergyBonusObjectives();
         await context.SaveChangesAsync(cancellationToken);
 
         return new CityVilleResponse().MetaData(new ASObject
