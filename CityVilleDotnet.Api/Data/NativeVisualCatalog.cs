@@ -46,7 +46,13 @@ public sealed class NativeVisualCatalog
                     (string?)gate.Attribute("name"), (string?)gate.Attribute("type"), (string?)gate.Attribute("data"),
                     gate.Elements("key").Select(key => new NativeGateKey(
                         (string?)key.Attribute("name"), (string?)key.Attribute("amount"), (string?)key.Attribute("viral"),
-                        (string?)key.Attribute("keepOnComplete"), (string?)key.Attribute("removeAllOnComplete"))).ToArray())).ToArray() ?? [],
+                        (string?)key.Attribute("keepOnComplete"), (string?)key.Attribute("removeAllOnComplete"))).ToArray())
+                    {
+                        References=gate.Elements("gateList").Elements("key").Select(key=>new NativeGateReference(
+                            (string?)key.Attribute("name"),(string?)key.Attribute("amount"))).ToArray(),
+                        Time=(string?)gate.Attribute("time"),CashCost=(string?)gate.Attribute("cashCost"),
+                        DynamicTuning=(string?)gate.Attribute("dynamicTuning"),LoadType=(string?)gate.Attribute("loadType")
+                    }).ToArray() ?? [],
                 UpgradeTarget = (string?)element.Element("upgrade")?.Attribute("item"),
                 UpgradePrice = (string?)element.Element("upgrade")?.Attribute("cashcost"),
                 MacroLayout=ReadMacroLayout(element,rects),
@@ -128,7 +134,15 @@ public sealed record NativeVisualItem(string Name,string? Extends,string? SizeX,
     public NativeMacroLayout? MacroLayout { get; init; }
     public string? CompositePreview { get; init; }
 }
-public sealed record NativeGate(string? Name,string? Type,string? Data,NativeGateKey[] Keys);
+public sealed record NativeGate(string? Name,string? Type,string? Data,NativeGateKey[] Keys)
+{
+    public NativeGateReference[] References { get; init; } = [];
+    public string? Time { get; init; }
+    public string? CashCost { get; init; }
+    public string? DynamicTuning { get; init; }
+    public string? LoadType { get; init; }
+}
+public sealed record NativeGateReference(string? Name,string? Amount);
 public sealed record NativeGateKey(string? Name,string? Amount,string? Viral,string? KeepOnComplete,string? RemoveAllOnComplete);
 public sealed record NativeVisualGroup(string? Name,string? Direction,string? Width,string? Height,NativeVisualLayer[] Layers)
 {
