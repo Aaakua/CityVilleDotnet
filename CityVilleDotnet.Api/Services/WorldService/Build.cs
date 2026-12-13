@@ -17,7 +17,8 @@ internal sealed class Build(CityVilleDbContext context) : AmfService<BuildReques
         var player = await context.Set<Player>()
             .AsSplitQuery()
             .Include(x => x.Worlds.Where(w => w.Type == w.Player!.LastPlayedWorldType))
-            .ThenInclude(x => x!.Objects.Where(o => o.X == request.Building.Position.X && o.Y == request.Building.Position.Y))
+            .ThenInclude(x => x!.Objects.Where(o => (o.X == request.Building.Position.X && o.Y == request.Building.Position.Y) ||
+                (!o.Deleted && o.StoredInId == null && o.EnergyModifier > 0)))
             .ThenInclude(x => x.FranchiseLocation)
             .Include(x => x.InventoryItems)
             .Include(x => x.Collections)
@@ -27,7 +28,8 @@ internal sealed class Build(CityVilleDbContext context) : AmfService<BuildReques
 
         if (player is null) throw new Exception("Player not found");
 
-        var obj = player.GetWorld().GetBuildingByCoord(request.Building.Position.X, request.Building.Position.Y, request.Building.Position.Z) ?? throw new Exception("Can't find building");
+        var obj = player.GetWorld().GetBuildingByCoord(request.Building.Position.X, request.Building.Position.Y, request.Building.Position.Z);
+        if (obj is null) return new CityVilleResponse().Error(GameErrorType.ForceReload);
 
         if (obj.Builds is null)
             return new CityVilleResponse().Error(GameErrorType.ForceReload);
@@ -57,7 +59,7 @@ internal sealed class Build(CityVilleDbContext context) : AmfService<BuildReques
         }
         if (energyCost is < 0)
             return new CityVilleResponse().Error(GameErrorType.InvalidData);
-        if (energyCost is { } cost)
+        if (energyCost is > 0 and var cost)
             player.RemoveEnergy(cost);
 
         obj.AddConstructionStage();
