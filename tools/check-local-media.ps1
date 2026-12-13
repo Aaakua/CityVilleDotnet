@@ -59,7 +59,7 @@ try {
     docker exec $api[0] find /app/wwwroot/assets -type f -iname '*.swf' |
         Where-Object { $_ -match 'governor|krunsch|news|vampir|theat|cinema|concert|liberty|campaign|election' }
     if (!$AssetPath) { return }
-    $headerLength = if ($AssetPath -match '\.png
+    $headerLength = if ($AssetPath -match '\.png$') { 33 } else { 16 }
     Add-Type -AssemblyName System.Net.Http
     $handler=New-Object System.Net.Http.HttpClientHandler
     $handler.AllowAutoRedirect=$false
@@ -88,91 +88,11 @@ try {
                             $read=0
                             while ($read -lt $headerLength) { $n=$stream.Read($buffer,$read,$headerLength-$read); if ($n -eq 0) { break }; $read+=$n }
                             Write-Host "First bytes: $([BitConverter]::ToString($buffer,0,$read))"
-                            if ($AssetPath -match '\.png
-                        } finally { $stream.Dispose() }
-                    }
-                } finally { $response.Dispose() }
-            } finally { $request.Dispose() }
-        }
-    } finally { $client.Dispose();$handler.Dispose() }
-} finally { Pop-Location }
-) { 33 } else { 16 }
-    Add-Type -AssemblyName System.Net.Http
-    $handler=New-Object System.Net.Http.HttpClientHandler
-    $handler.AllowAutoRedirect=$false
-    $handler.UseProxy=$false
-    $handler.UseCookies=$false
-    $client=New-Object System.Net.Http.HttpClient($handler)
-    $client.Timeout=[TimeSpan]::FromSeconds(15)
-    try {
-        $url=[uri]("http://127.0.0.1:"+$settings.Port+$AssetPath)
-        foreach ($method in @('HEAD','GET')) {
-            $request=New-Object System.Net.Http.HttpRequestMessage([System.Net.Http.HttpMethod]::new($method),$url)
-            if ($method -eq 'GET') { $request.Headers.Range=[System.Net.Http.Headers.RangeHeaderValue]::new(0,15) }
-            try {
-                $response=$client.SendAsync($request,[System.Net.Http.HttpCompletionOption]::ResponseHeadersRead).GetAwaiter().GetResult()
-                try {
-                    Write-Host "$method status: $([int]$response.StatusCode)"
-                    Write-Host "Content-Type: $($response.Content.Headers.ContentType)"
-                    Write-Host "Content-Length: $($response.Content.Headers.ContentLength)"
-                    Write-Host "Content-Range: $($response.Content.Headers.ContentRange)"
-                    Write-Host "Accept-Ranges: $($response.Headers.AcceptRanges -join ',')"
-                    if ($response.Headers.Contains('X-CityVille-Asset')) { Write-Host "Provenance: $($response.Headers.GetValues('X-CityVille-Asset') -join ',')" }
-                    if ($method -eq 'GET' -and $response.IsSuccessStatusCode) {
-                        $stream=$response.Content.ReadAsStreamAsync().GetAwaiter().GetResult()
-                        try {
-                            $buffer=New-Object byte[] 16
-                            $read=0
-                            while ($read -lt 16) { $n=$stream.Read($buffer,$read,16-$read); if ($n -eq 0) { break }; $read+=$n }
-                            Write-Host "First bytes: $([BitConverter]::ToString($buffer,0,$read))"
-                        } finally { $stream.Dispose() }
-                    }
-                } finally { $response.Dispose() }
-            } finally { $request.Dispose() }
-        }
-    } finally { $client.Dispose();$handler.Dispose() }
-} finally { Pop-Location }
-) {
+                            if ($AssetPath -match '\.png$') {
                                 $geometry=Get-PngGeometry $buffer $read
                                 if ($geometry) { Write-Host "PNG dimensions: $($geometry.Width) x $($geometry.Height)" }
                                 else { Write-Host 'Invalid or incomplete PNG header.' }
                             }
-                        } finally { $stream.Dispose() }
-                    }
-                } finally { $response.Dispose() }
-            } finally { $request.Dispose() }
-        }
-    } finally { $client.Dispose();$handler.Dispose() }
-} finally { Pop-Location }
-) { 33 } else { 16 }
-    Add-Type -AssemblyName System.Net.Http
-    $handler=New-Object System.Net.Http.HttpClientHandler
-    $handler.AllowAutoRedirect=$false
-    $handler.UseProxy=$false
-    $handler.UseCookies=$false
-    $client=New-Object System.Net.Http.HttpClient($handler)
-    $client.Timeout=[TimeSpan]::FromSeconds(15)
-    try {
-        $url=[uri]("http://127.0.0.1:"+$settings.Port+$AssetPath)
-        foreach ($method in @('HEAD','GET')) {
-            $request=New-Object System.Net.Http.HttpRequestMessage([System.Net.Http.HttpMethod]::new($method),$url)
-            if ($method -eq 'GET') { $request.Headers.Range=[System.Net.Http.Headers.RangeHeaderValue]::new(0,15) }
-            try {
-                $response=$client.SendAsync($request,[System.Net.Http.HttpCompletionOption]::ResponseHeadersRead).GetAwaiter().GetResult()
-                try {
-                    Write-Host "$method status: $([int]$response.StatusCode)"
-                    Write-Host "Content-Type: $($response.Content.Headers.ContentType)"
-                    Write-Host "Content-Length: $($response.Content.Headers.ContentLength)"
-                    Write-Host "Content-Range: $($response.Content.Headers.ContentRange)"
-                    Write-Host "Accept-Ranges: $($response.Headers.AcceptRanges -join ',')"
-                    if ($response.Headers.Contains('X-CityVille-Asset')) { Write-Host "Provenance: $($response.Headers.GetValues('X-CityVille-Asset') -join ',')" }
-                    if ($method -eq 'GET' -and $response.IsSuccessStatusCode) {
-                        $stream=$response.Content.ReadAsStreamAsync().GetAwaiter().GetResult()
-                        try {
-                            $buffer=New-Object byte[] 16
-                            $read=0
-                            while ($read -lt 16) { $n=$stream.Read($buffer,$read,16-$read); if ($n -eq 0) { break }; $read+=$n }
-                            Write-Host "First bytes: $([BitConverter]::ToString($buffer,0,$read))"
                         } finally { $stream.Dispose() }
                     }
                 } finally { $response.Dispose() }
