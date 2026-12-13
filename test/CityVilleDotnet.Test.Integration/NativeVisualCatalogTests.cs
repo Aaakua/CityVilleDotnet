@@ -137,4 +137,20 @@ public sealed class NativeVisualCatalogTests
         Assert.Equal("6",macro.Children[0].X);
         Assert.Equal("assets/keys/key_dubaiisland/key_dubaiisland_SW.png",item.CompositePreview);
     }
+
+    [Fact]
+    public void EquivalentMacroDeclarationsAcrossModesAreRecognized()
+    {
+        const string xml="""
+        <settings><items><item name="macro_airport"><mechanics>
+        <gameEventMechanics gameMode="GMPlay"><mechanic type="macroObject" explodeToRect="r" macroPrefix="m"/></gameEventMechanics>
+        <gameEventMechanics gameMode="GMEdit"><mechanic type="macroObject" explodeToRect="r" macroPrefix="m"/></gameEventMechanics>
+        </mechanics></item></items><worldRects><worldRect name="r"><objects><object id="a" itemName="building"/></objects></worldRect></worldRects></settings>
+        """;
+        var item=Assert.Single(NativeVisualCatalog.Read(Encoding.UTF8.GetBytes(xml)).ForItems(["macro_airport"]));
+        Assert.Equal("declared",item.MacroLayout?.Status);
+        Assert.Single(item.MacroLayout!.Children);
+        var ambiguous=xml.Replace("gameMode=\"GMEdit\"><mechanic type=\"macroObject\" explodeToRect=\"r\"","gameMode=\"GMEdit\"><mechanic type=\"macroObject\" explodeToRect=\"other\"");
+        Assert.Null(Assert.Single(NativeVisualCatalog.Read(Encoding.UTF8.GetBytes(ambiguous)).ForItems(["macro_airport"])).MacroLayout);
+    }
 }
