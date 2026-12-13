@@ -180,3 +180,8 @@ With AI assistance, I validated missing/null/blank actions, malformed reward met
 ### Lab batch 22 — collection and energy costs
 
 With AI assistance, I protected Harvest against negative, malformed and overflowing energy costs before city mutation; a missing coordinate returns ForceReload. Debug reward formatting is now conditional on Debug logging. Four SQL cases, three check persisted state even after SaveChanges. This does not establish that the park office is fixed or change original costs.
+
+
+### Lab batch 23 — commodity supply and construction
+
+With AI assistance, I preflighted both commodity balances before debiting, rejected negative costs, included non-stored/non-deleted positive energy modifiers in construction, returned ForceReload for missing targets and avoided RemoveEnergy(0). Four SQL mixed-supply cases. Construction regeneration-specific and real-client validation remain pending.
