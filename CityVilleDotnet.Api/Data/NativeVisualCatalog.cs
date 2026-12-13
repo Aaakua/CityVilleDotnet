@@ -60,7 +60,8 @@ public sealed class NativeVisualCatalog
     private static NativeMacroLayout? ReadMacroLayout(XElement item, ILookup<string,XElement> rects)
     {
         var mechanics=item.Elements("mechanics").Elements("gameEventMechanics").Elements("mechanic")
-            .Where(m=>(string?)m.Attribute("type")=="macroObject" && m.Attribute("explodeToRect") is not null).ToArray();
+            .Where(m=>(string?)m.Attribute("type")=="macroObject" && m.Attribute("explodeToRect") is not null)
+            .DistinctBy(m=>((string?)m.Attribute("explodeToRect"),(string?)m.Attribute("macroPrefix"),(string?)m.Attribute("gateName"))).ToArray();
         if(mechanics.Length!=1)return null;
         var mechanic=mechanics[0];
         var name=(string)mechanic.Attribute("explodeToRect")!;
