@@ -13,3 +13,5 @@ Batch 19: with AI assistance, I added a local read-only media inventory and opti
 Batch 20: with AI assistance I extended diagnostics to campaign acts, groups, rewards, sequel mismatches and the original amphitheater sunset. Local archive inspection found the vampire-to-student edge and six missing Lakefront links that still require controller investigation. No XML edits or reward grants. Intl2013Saga is excluded. Synthetic self-test.
 
 Batch 21: with AI assistance I added 24 archive-audited PNG routes (10 punctuation/spacing differences and 14 relocated same-name paths), validating donor PNG headers and dimensions. Originals retain priority; no cross-level substitution. Twenty-four synthetic cases. No original art uploaded. CI and client validation pending.
+
+Batch 22: with AI assistance I verified 33 additional archive routes: 14 freighter orientations, 11 wonder sprites and 8 material/infrastructure images. Same-name donors with validated PNG dimensions; no seasonal, 2013 or cross-stage substitutions. Synthetic tests and client validation pending.
