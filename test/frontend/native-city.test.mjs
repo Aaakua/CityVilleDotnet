@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {project,unproject,depthOrder,zoomAt,hitDiamond,validateSnapshot,footprintCorners,hitFootprint,fitCity,cityBounds,focusBounds,resizeView,dragResult,pickObject,indexVisualItems,restoreSelection,constructionProgress,infrastructureStatus,findCityObjects,focusObject,declaredRequirements,indexMaterialCounts} from '../../CityVilleDotnet.Api/wwwroot/native/iso-core.mjs';
+import {project,unproject,depthOrder,zoomAt,hitDiamond,validateSnapshot,footprintCorners,hitFootprint,fitCity,cityBounds,focusBounds,resizeView,dragResult,pickObject,indexVisualItems,restoreSelection,constructionProgress,infrastructureStatus,findCityObjects,focusObject,declaredRequirements,indexMaterialCounts,terrainPlan,visibleTerrainPolygon,buildObjectSearchIndex,searchObjectIndex} from '../../CityVilleDotnet.Api/wwwroot/native/iso-core.mjs';
 test('projection origin and axes',()=>{assert.deepEqual(project(0,0),{x:0,y:0});assert.deepEqual(project(1,0),{x:32,y:16});assert.deepEqual(project(0,1),{x:-32,y:16});});
 test('inverse supports negative coordinates and elevation',()=>{for(const p of [[2,8,0],[-9,4,3],[0,-1,4]]){const q=project(...p);assert.deepEqual(unproject(q.x,q.y,p[2]),{x:p[0],y:p[1]});}});
 test('depth ordering deterministic and nonmutating',()=>{const a=[{id:2,x:3,y:1,z:0},{id:3,x:1,y:1,z:0},{id:1,x:3,y:1,z:0}];assert.deepEqual(depthOrder(a).map(o=>o.id),[3,1,2]);assert.equal(a[0].id,2);});
@@ -163,4 +163,33 @@ test('material counts reject negative, duplicate and noninteger quantities',()=>
  const map=indexMaterialCounts([{name:'a',amount:2},{name:'a',amount:3},{name:'b',amount:-1},{name:'c',amount:1.2},{name:'d',amount:null}]);
  assert.deepEqual([...map],[['a',null],['b',null],['c',null],['d',null]]);
  assert.equal(indexMaterialCounts(null).size,0);
+});
+
+
+test('cached terrain projects the original corners and clips offscreen rectangles',()=>{
+ const plan=terrainPlan([{x:0,y:0,width:4,height:4},{x:1000,y:1000,width:2,height:2}]);
+ const view={x:200,y:100,zoom:1};
+ assert.deepEqual(visibleTerrainPolygon(plan[0],view,400,300),plan[0].corners.map(p=>({x:p.x+200,y:p.y+100})));
+ assert.equal(visibleTerrainPolygon(plan[1],view,400,300),null);
+ assert.ok(visibleTerrainPolygon(plan[1],{x:200,y:-32000,zoom:1},400,300));
+});
+test('terrain edge strokes and camera scaling are preserved',()=>{
+ const plan=terrainPlan([{x:0,y:0,width:1,height:1}])[0];
+ assert.ok(visibleTerrainPolygon(plan,{x:-33,y:0,zoom:1},100,100));
+ assert.equal(visibleTerrainPolygon(plan,{x:-34,y:0,zoom:1},100,100),null);
+ assert.deepEqual(visibleTerrainPolygon(plan,{x:10,y:20,zoom:.5},100,100)[1],{x:26,y:28});
+});
+test('cached navigator matches existing results and retains only bounded matches',()=>{
+ const index=buildObjectSearchIndex(navigatorObjects);
+ for(const [query,category,limit] of [['','all',2],['AIRPORT','construction',1],['pow','infrastructure',10],['','unknown',2],['','all',0]])
+  assert.deepEqual(searchObjectIndex(index,query,category,limit),findCityObjects(navigatorObjects,query,category,limit));
+ assert.equal(searchObjectIndex(buildObjectSearchIndex([...navigatorObjects,{id:3,itemName:'other'}]),'pow_dam').total,0);
+ const many=Array.from({length:1000},(_,id)=>({id,itemName:'road'}));
+ const result=searchObjectIndex(buildObjectSearchIndex(many),'road','all',5);
+ assert.equal(result.total,1000);assert.equal(result.items.length,5);
+});
+test('picking skips unnecessary footprint generation and retains fallback',()=>{
+ const o={id:1,x:0,y:0,z:0,footprintWidth:0,footprintHeight:3};
+ assert.equal(hitFootprint(o,{x:0,y:0,zoom:1},0,0),null);
+ assert.equal(pickObject([o],{x:0,y:0,zoom:1},0,0),o);
 });
