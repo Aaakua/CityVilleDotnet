@@ -165,3 +165,8 @@ I found Place could mutate tracked buildings, expansion grants and grindable ove
 ### validation-2012-lab-batch-19 — partial candidate
 
 With AI assistance, I extended the CI-approved batch 18 with defensive paid-upgrade request validation. Null arrays, a null first group and duplicate IDs are rejected in validation; deterministic self-target upgrades are rejected before charging or rewarding. Seven new regression cases include a mixed batch and persisted cash/reward checks. The fixture is synthetic. Valid prices, requirements and the original upgrade contract are unchanged. Combined CI and real client validation remain required.
+
+
+### Lab batch 20 — power quests and energy safety
+
+With AI assistance, I found that StreakData loaded only the requested building and did not evaluate haveEnergyBonus before responding. I added filtered loading of active positive modifiers, targeted active quest refresh, exclusion of stored/deleted objects, preservation of completed/purchased progress and valid thresholds. Supply progress is still recorded only after accepted supply. I saturated aggregate energy and energy capacity at the integer limit and reused the game-item lookup per quest event. Three synthetic tests cover combined modifiers, preserved/purchased progress, malformed data and overflow. CI, SQL handler coverage and real-client mission evidence are still required; this does not establish that all electrical missions work.
