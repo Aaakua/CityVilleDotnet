@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {validateMetadata,sampleTimeline,frameAtTime} from '../../CityVilleDotnet.Api/wwwroot/native/swf-timeline.mjs';
+import {validateMetadata,sampleTimeline,frameAtTime,createTimelineSampler} from '../../CityVilleDotnet.Api/wwwroot/native/swf-timeline.mjs';
 const mat=(x,y=0)=>({scaleX:1,scaleY:1,rotateSkew0:0,rotateSkew1:0,translateTwips:[x,y]});
 const p=(frame,depth,id,extra={})=>({frame,type:'PlaceObject2',depth,move:false,characterId:id,...extra});
 const sample=events=>({symbolId:0,observedFrames:5,events});
@@ -36,4 +36,31 @@ test('valid trailing events and incomplete placements retain prior sampling sema
     assert.equal(validateMetadata({schemaVersion:1,fps:24,timelines:[t]}).timelines[0],t);
     assert.equal(sampleTimeline(t,4).warnings.length,1);
     assert.equal(sampleTimeline(t,4).labels.length,0);
+});
+
+
+test('incremental playback matches independent samples after seeking and looping',()=>{
+ const t=sample([p(0,2,5,{matrix:mat(20)}),{frame:0,type:'FrameLabel',label:'start'},
+   p(1,1,3),{frame:2,type:'RemoveObject2',depth:1},{frame:3,type:'PlaceObject2',depth:2,move:true,matrix:mat(80)},
+   {frame:4,type:'RemoveObject2',depth:99}]);
+ const evaluate=createTimelineSampler(t);
+ for(const frame of [0,1,1,4,0,3,2,4])assert.deepEqual(evaluate(frame),sampleTimeline(t,frame));
+});
+test('returned frames are independent of sampler state',()=>{
+ const t=sample([p(0,1,3,{matrix:mat(20),colorTransform:{multiply256:[256,256,256],add:[0,0,0]}}),
+ {frame:0,type:'FrameLabel',label:'a'}]);
+ const evaluate=createTimelineSampler(t),first=evaluate(0);
+ first.layers[0].matrix.translatePx[0]=999;first.layers[0].colorTransform.add[0]=999;first.labels[0].label='changed';first.warnings.push('changed');
+ assert.deepEqual(evaluate(1),sampleTimeline(t,1));
+});
+test('forward samples do not revisit previously processed events',()=>{
+ let reads=0;
+ const events=Array.from({length:4},(_,i)=>({...p(i,1,i+1),get frame(){reads++;return i;}}));
+ const evaluate=createTimelineSampler(sample(events));
+ evaluate(2);reads=0;evaluate(3);
+ assert.equal(reads,1);
+});
+test('sampler rejects malformed metadata before playback and invalid seek',()=>{
+ assert.throws(()=>createTimelineSampler(sample([null])),/timeline event/);
+ const evaluate=createTimelineSampler(sample([]));assert.throws(()=>evaluate(-1),/Invalid frame/);assert.throws(()=>evaluate(5),/Invalid frame/);
 });
