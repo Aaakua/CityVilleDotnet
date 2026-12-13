@@ -188,8 +188,7 @@ public partial class Player
                         case "giveWeatherItem":
                         case "neighborVisit": // This case is special, if type is empty we accept everything, if not we have to check if it matches who we visit
                         {
-                            if (className is null)
-                                throw new Exception("Can't validate byClass action without className");
+                            if (className is null) break;
 
                             if ((actionType == "neighborVisit" && taskType.Length == 0) || taskType.Equals(className) || (splitType is not null && splitType.Contains(className)))
                                 quest.Progress[index] += 1;
@@ -214,8 +213,7 @@ public partial class Player
                         case "upgradeItemByName":
                         case "acceptTrainByName":
                         {
-                            if (itemName is null)
-                                throw new Exception("Can't validate byName action without itemName");
+                            if (itemName is null) break;
 
                             if (taskType.Equals(itemName) || (splitType is not null && splitType.Contains(itemName)))
                                 quest.Progress[index] += 1;
@@ -225,11 +223,14 @@ public partial class Player
                         case "harvestNeighborResidenceByRegEx":
                         case "harvestResidenceByRegEx":
                         {
-                            if (itemName is null)
-                                throw new Exception("Can't validate byRegEx action without itemName");
-
-                            if (Regex.IsMatch(itemName, taskType, RegexOptions.None, TimeSpan.FromMilliseconds(100)))
-                                quest.Progress[index] += 1;
+                            if (itemName is null) break;
+                            try
+                            {
+                                if (Regex.IsMatch(itemName, taskType, RegexOptions.None, TimeSpan.FromMilliseconds(100)))
+                                    quest.Progress[index] += 1;
+                            }
+                            catch (ArgumentException) { }
+                            catch (RegexMatchTimeoutException) { }
 
                             break;
                         }
@@ -241,11 +242,7 @@ public partial class Player
                         case "openBusinessByKeyword":
                         case "finishConstructionByKeyword":
                         case "storeItemInMechanicUserByKeyword":
-                            if (itemName is null)
-                                throw new Exception("Can't validate byKeyword action without itemName");
-
-                            if (gameItem is null)
-                                throw new Exception("Can't validate byKeyword action without gameItem");
+                            if (itemName is null || gameItem is null) break;
 
                             quest.Progress[index] += (splitType ?? [taskType]).Count(gameItem.HasKeyword);
 
@@ -273,8 +270,7 @@ public partial class Player
                             break;
                         case "capturePreyByID":
                             // itemName is the prey id, className the prey group
-                            if (itemName is null)
-                                throw new Exception("Can't validate capturePreyByID action without itemName");
+                            if (itemName is null) break;
 
                             if ((taskType == "" || taskType.Equals(itemName) || (splitType is not null && splitType.Contains(itemName))) && (task.GroupId is null || task.GroupId == className))
                                 quest.Progress[index] += 1;
@@ -373,8 +369,13 @@ public partial class Player
                     }
                     case "countWorldObjectByRegEx":
                     {
-                        if (!calculatedResults.TryGetValue(resultKey, out value))
-                            calculatedResults[resultKey] = value = GetWorld().CountBuildingByRegex(task.Type);
+                        try
+                        {
+                            if (!calculatedResults.TryGetValue(resultKey, out value))
+                                calculatedResults[resultKey] = value = GetWorld().CountBuildingByRegex(task.Type);
+                        }
+                        catch (ArgumentException) { continue; }
+                        catch (RegexMatchTimeoutException) { continue; }
 
                         quest.Progress[index] = value;
                         continue;
