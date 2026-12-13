@@ -186,3 +186,8 @@ With AI assistance I verified 27 macro items with rectangles; 17 repeat identica
 ### HTML5 batch 27 — shared original archive routes
 
 With AI assistance I ported only the 24 routes and tests from CI-approved Classic 21, allowing the native client to receive the same relocated original PNGs with audited provenance. No proprietary assets, saves or whole-branch merge. CI and browser validation pending.
+
+
+### HTML5 batch 28 — layered composition
+
+With AI assistance I audited archive groups: 1,771 have two to eight surviving layers under an initial filter, not all supported by the renderer. I added explicit compatible-group preview using XML order, offsets, cells and FPS; up to eight layers, excludes shaders and unresolved anchors, bounds bytes and pixels, pauses and releases bitmaps. It does not reproduce Flash anchors or change the map or saves. Node regressions and browser validation pending.
