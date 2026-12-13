@@ -1,3 +1,4 @@
+using CityVilleDotnet.Api.Data;
 using CityVilleDotnet.Api.Pages;
 using CityVilleDotnet.Domain.Entities;
 using CityVilleDotnet.Domain.Enums;
@@ -98,5 +99,32 @@ public sealed class NativeCitySnapshotTests
         Assert.Equal(station.ActivationTime,item.ActivationTime);
         Assert.Null(item.InactiveTime);
         Assert.Equal(5,station.EnergyModifier);
+    }
+
+    [Fact]
+    public void MaterialCountsIncludeOnlyRelevantUnstoredInventoryAndZeroForMissingKeys()
+    {
+        var item=new NativeVisualItem("station",null,null,null,[])
+        {
+            Gates=[
+                new NativeGate("build","composite",null,[new NativeGateKey("materials","1",null,null,null)]),
+                new NativeGate("materials","inventory",null,[new NativeGateKey("wood","12",null,null,null),new NativeGateKey("glass","4",null,null,null)]),
+                new NativeGate("crew","crew",null,[new NativeGateKey("staff","4",null,null,null)]),
+                new NativeGate("upgrade","mechanic_inventory","currentInventory",[new NativeGateKey("wood","5",null,null,null)])
+            ]
+        };
+        InventoryItem[] inventory=[new("wood",3),new("wood",4),new("wood",99,"warehouse"),new("staff",4),new("unrelated",7)];
+        var counts=NativeMaterialCount.ForGates([item],inventory);
+        Assert.Equal(new[]{new NativeMaterialCount("glass",0),new NativeMaterialCount("wood",7)},counts);
+        Assert.Equal(99,inventory[2].Amount);
+    }
+    [Fact]
+    public void CorruptNegativeCountsRemainUnknownRatherThanAvailable()
+    {
+        var item=new NativeVisualItem("station",null,null,null,[])
+        {
+            Gates=[new NativeGate("build",null,null,[new NativeGateKey("wood","12",null,null,null)])]
+        };
+        Assert.Equal(new NativeMaterialCount("wood",null),Assert.Single(NativeMaterialCount.ForGates([item],[new InventoryItem("wood",10),new InventoryItem("wood",-1)])));
     }
 }
