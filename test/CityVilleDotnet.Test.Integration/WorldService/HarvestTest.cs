@@ -308,4 +308,23 @@ public class HarvestTest(DatabaseFixture fixture) : IntegrationTest(fixture)
             .HandlePacket(CreateHarvestRequest(10,10),player.Id,TestContext.Current.CancellationToken);
         Assert.Equal((int)CityVilleDotnet.Common.Enums.GameErrorType.ForceReload,Convert.ToInt32(response["errorType"]));
     }
+
+    [Fact]
+    public async Task Harvest_QuestRefreshUsesOtherBuildingsAndCompletedPredecessors()
+    {
+        var residence=Faker.WorldObject(itemName:"res_cottage3",className:BuildingClassType.Residence,state:WorldObjectState.Grown,x:10,y:10,worldFlatId:1);
+        var bakery=Faker.WorldObject(itemName:"bus_bakery",className:BuildingClassType.Business,state:WorldObjectState.Closed,x:20,y:20,worldFlatId:2);
+        var player=Faker.Player(world:Faker.World(objects:[residence,bakery]));
+        player.Quests.Add(Quest.Create("qm_test_quest_with_init",1,QuestType.Completed));
+        player.Quests.Add(Quest.Create("qm_test_harvest_full_snapshot",3,QuestType.Active));
+        await Context.AddAsync(player,TestContext.Current.CancellationToken);
+        await Context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        Context.ChangeTracker.Clear();
+        var handler=new Harvest(Context,NullLogger<Harvest>.Instance,new ConfigurationBuilder().Build());
+        var result=await handler.HandlePacket(CreateHarvestRequest(10,10),player.Id,TestContext.Current.CancellationToken);
+        Assert.Equal(0,Convert.ToInt32(result["errorType"]));
+        Context.ChangeTracker.Clear();
+        var saved=await Context.Set<Player>().Include(p=>p.Quests).SingleAsync(p=>p.Id==player.Id,TestContext.Current.CancellationToken);
+        Assert.Equal(new[]{1,1,1},saved.Quests.Single(q=>q.Name=="qm_test_harvest_full_snapshot").Progress);
+    }
 }
