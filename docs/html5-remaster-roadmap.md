@@ -141,3 +141,8 @@ I added read-only material counts for the authenticated player's exact inventory
 ### HTML5 batch 18 — prototype performance
 
 With AI assistance, I cached terrain projection and searchable metadata per snapshot, clipped off-screen terrain with a stroke margin, bounded materialized search results, reused a number formatter, removed per-tick sprite-plan array copies and avoided redundant footprint projection during picking. Four Node tests cover clipping, camera scaling, search and fallback picking. No original art, projection, rules or saves changed; real-browser benchmarks remain pending.
+
+
+### HTML5 batch 19 — prototype diagnostics
+
+With AI assistance, I added a saved-city summary for construction gates, invalid counters, infrastructure states and valid recorded modifiers, excluding ambiguous IDs. I added a navigator filter for inconsistent states and reused the material index per snapshot. Three Node tests; this does not calculate live readiness, eligibility or modify saves. Real-browser validation is pending.
