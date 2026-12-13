@@ -43,4 +43,47 @@ public sealed class NativeQuestDiagnosticTests
         Assert.Null(d.Tasks[0].Progress);
         Assert.Empty(quest.Progress);
     }
+
+    [Fact]
+    public void IncludesEnergyAndSpecialBuildingDefinitionsAndPreservesDeclaredThreshold()
+    {
+        var dam=Definition("qf_dam_3");
+        dam.Tasks.Tasks[0].Action="checkStreakEffect";
+        dam.Tasks.Tasks[0].Type="mun_dam";
+        dam.Tasks.Tasks[0].Streak=3;
+        var island=Definition("q_island_ferry");
+        var result=NativeQuestDiagnostic.From([dam,island],[]);
+        var power=result.Single(r=>r.Name==dam.Name);
+        Assert.Equal("power",power.Category);
+        Assert.Equal(3,Assert.Single(power.Tasks).Streak);
+        Assert.Equal("special-buildings",result.Single(r=>r.Name==island.Name).Category);
+    }
+
+    [Fact]
+    public void RetainsActivePowerQuestWithinBoundedResults()
+    {
+        var active=Definition("qf_dam_4");
+        var definitions=Enumerable.Range(0,300).Select(i=>Definition("governor_"+i.ToString("D3"))).Append(active);
+        var result=NativeQuestDiagnostic.From(definitions,[Quest.Create(active.Name,1,QuestType.Active)]);
+        Assert.Equal(256,result.Length);
+        Assert.Equal(active.Name,result[0].Name);
+    }
+
+    [Fact]
+    public void ReportsParentAmbiguityAndInvalidCountersWithoutMutation()
+    {
+        var parent=Definition("governor_parent");
+        var child=Definition("governor_child","governor_next");
+        child.SpawnsFrom=parent.Name;
+        var next=Definition("governor_next");
+        var row=new Quest(child.Name,[-1],[0,1],QuestType.Active);
+        var result=NativeQuestDiagnostic.From([parent,child,next,Definition(next.Name)],
+            [row,Quest.Create(parent.Name,1,QuestType.Completed),Quest.Create(parent.Name,1,QuestType.Active)]);
+        var diagnostic=result.Single(r=>r.Name==child.Name);
+        Assert.Equal("ambiguous",diagnostic.ParentStatus);
+        Assert.Equal(next.Name,Assert.Single(diagnostic.AmbiguousSequels));
+        Assert.True(diagnostic.CounterLengthMismatch);
+        Assert.True(Assert.Single(diagnostic.Tasks).InvalidCounters);
+        Assert.Equal(-1,row.Progress[0]);
+    }
 }
