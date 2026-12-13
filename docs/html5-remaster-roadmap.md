@@ -181,3 +181,8 @@ With AI assistance I audited the archive XML: 9,553 items, 1,455 derivesFrom dec
 ### HTML5 batch 26 — atlas clocks and repeated macro declarations
 
 With AI assistance I verified 27 macro items with rectangles; 17 repeat identical rectangle/prefix/gate across modes and two differ (district and equality). I deduplicate only equivalent declarations; conflicting layouts remain unresolved. Opt-in map playback uses valid declared FPS, six FPS fallback, and a maximum 24 Hz sample rate (fast atlases may skip frames). Audited original aliases are accepted by provenance, not generic substitutions. No city writes. CI and browser validation pending.
+
+
+### HTML5 batch 27 — shared original archive routes
+
+With AI assistance I ported only the 24 routes and tests from CI-approved Classic 21, allowing the native client to receive the same relocated original PNGs with audited provenance. No proprietary assets, saves or whole-branch merge. CI and browser validation pending.
