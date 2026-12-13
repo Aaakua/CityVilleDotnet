@@ -289,7 +289,16 @@ var logger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
 ServerUtils.CheckRequiredFiles(logger);
 
 GameSettingsManager.Instance.Initialize(scope.ServiceProvider.GetRequiredService<ILogger<GameSettingsManager>>());
-QuestSettingsManager.Instance.Initialize(scope.ServiceProvider.GetRequiredService<ILogger<QuestSettingsManager>>());
+var questPath = Path.Combine(app.Environment.WebRootPath,"questSettings.xml");
+var questOriginal = File.Exists(questPath) ? File.ReadAllBytes(questPath) : null;
+var questCompatible = questOriginal is null ? null : GovernorQuestCompatibility.Normalize(questOriginal);
+QuestSettingsManager.Instance.Initialize(scope.ServiceProvider.GetRequiredService<ILogger<QuestSettingsManager>>(),questPath,questCompatible);
+if (questCompatible is not null)
+    app.MapGet("/questSettings.compat.xml",(HttpContext ctx) =>
+    {
+        ctx.Response.Headers.CacheControl="no-store";
+        return Results.File(questCompatible,"application/xml");
+    });
 
 var compatibilitySettings = app.Services.GetRequiredService<CompatibleSettingsSnapshot>();
 app.MapGet("/gameSettings.compat.xml", (HttpContext context) => compatibilitySettings.Response(context));
