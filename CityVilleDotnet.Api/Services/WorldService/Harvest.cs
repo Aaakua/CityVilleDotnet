@@ -118,6 +118,14 @@ internal sealed class Harvest(CityVilleDbContext context, ILogger<Harvest> logge
             logger.LogDebug("Secure rands {Join}", string.Join(",", secureRands));
         logger.LogDebug("Secure rands {SecureRandsCount}", secureRands.Count);
 
+        // Recount objectives only against the complete object set and quest history.
+        // The initial filtered query is deliberately small for ordinary harvests.
+        if (user.Quests.Any(q=>q.QuestType==QuestType.Active))
+        {
+            await context.Entry(world).Collection(w=>w.Objects).Query().LoadAsync(cancellationToken);
+            await context.Entry(user).Collection(p=>p.Quests).Query().LoadAsync(cancellationToken);
+        }
+
         user.HandleQuestsProgress("harvestByClass", className: className.ToString());
         user.HandleQuestsProgress("harvestByKeyword", itemName: itemName); 
         user.HandleQuestsProgress("harvestResidenceByName", itemName: obj.ItemName);
@@ -145,10 +153,7 @@ internal sealed class Harvest(CityVilleDbContext context, ILogger<Harvest> logge
         }
 
         if (user.HasActiveGlassFactoryQuest())
-        {
-            await context.Entry(world).Collection(w => w.Objects).Query().LoadAsync(cancellationToken);
             user.RefreshGlassFactoryObjectives();
-        }
 
         var objectPopulation = gameItem.Population?.Min ?? -1;
         var worldPopulation = world.GetCurrentPopulation();
