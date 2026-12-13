@@ -342,15 +342,22 @@ public class GameSettingsManager
         if (!_isInitialized)
             throw new InvalidOperationException("GameSettingsManager not initialized");
 
-        var chain = new List<string>();
-        var item = GetItem(root);
+        return ResolveUpgradeChain(root, GetItem);
+    }
 
+    // Reject malformed cyclic upgrade metadata instead of hanging a request.
+    public static List<string> ResolveUpgradeChain(string root, Func<string, GameItem?> find)
+    {
+        var chain = new List<string>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var item = find(root);
         while (item is not null)
         {
+            if (!seen.Add(item.Name))
+                throw new InvalidOperationException($"Cyclic upgrade chain at {item.Name}");
             chain.Add(item.Name);
-            item = item.Upgrade?.Name is not null ? GetItem(item.Upgrade.Name) : null;
+            item = item.Upgrade?.Name is { } name ? find(name) : null;
         }
-
         return chain;
     }
 
