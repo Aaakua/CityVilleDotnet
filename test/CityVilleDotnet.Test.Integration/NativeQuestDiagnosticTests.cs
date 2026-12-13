@@ -7,9 +7,9 @@ namespace CityVilleDotnet.Test.Integration;
 
 public sealed class NativeQuestDiagnosticTests
 {
-    private static QuestItem Definition(string name,string? next=null)=>new(){
-        Name=name,SpawnsFrom="_manual",Visible="true",RequiredLevel=10,
-        Tasks=new TasksContainer{Tasks=[new QuestTask{Action="harvestItemByName",Type="theater",Total="3"}]},
+    private static QuestItem Definition(string name,string? next=null,string parent="_manual",QuestTask? task=null)=>new(){
+        Name=name,SpawnsFrom=parent,Visible="true",RequiredLevel=10,
+        Tasks=new TasksContainer{Tasks=[task??new QuestTask{Action="harvestItemByName",Type="theater",Total="3"}]},
         Sequels=next is null?null:new SequelsContainer{Sequels=[new Sequel{Name=next}]}
     };
     [Fact]
@@ -47,10 +47,7 @@ public sealed class NativeQuestDiagnosticTests
     [Fact]
     public void IncludesEnergyAndSpecialBuildingDefinitionsAndPreservesDeclaredThreshold()
     {
-        var dam=Definition("qf_dam_3");
-        dam.Tasks.Tasks[0].Action="checkStreakEffect";
-        dam.Tasks.Tasks[0].Type="mun_dam";
-        dam.Tasks.Tasks[0].Streak=3;
+        var dam=Definition("qf_dam_3",task:new QuestTask{Action="checkStreakEffect",Type="mun_dam",Total="1",Streak=3});
         var island=Definition("q_island_ferry");
         var result=NativeQuestDiagnostic.From([dam,island],[]);
         var power=result.Single(r=>r.Name==dam.Name);
@@ -73,8 +70,7 @@ public sealed class NativeQuestDiagnosticTests
     public void ReportsParentAmbiguityAndInvalidCountersWithoutMutation()
     {
         var parent=Definition("governor_parent");
-        var child=Definition("governor_child","governor_next");
-        child.SpawnsFrom=parent.Name;
+        var child=Definition("governor_child","governor_next",parent.Name);
         var next=Definition("governor_next");
         var row=new Quest(child.Name,[-1],[0,1],QuestType.Active);
         var result=NativeQuestDiagnostic.From([parent,child,next,Definition(next.Name)],
