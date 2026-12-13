@@ -699,6 +699,42 @@ public static class CompatibleGameSettings
         }
     }
 
+    // Archive audit: each sign atlas has four 88x45 frames; each spotlight
+    // atlas has thirty 206x130 frames. Preserve offsets and the original cycle time.
+    private static void RepairTheaterAtlases(XDocument doc, HashSet<string> exact, string root, ILogger logger)
+    {
+        const string folder = "assets/municipals/mun_theater/";
+        foreach (var item in doc.Descendants("items").Elements("item").Where(i =>
+                     (string?)i.Attribute("name") is "mun_theater" or "mun_theater_2"))
+        foreach (var layer in item.Descendants("image").Where(i => (string?)i.Attribute("className") == "AnimatedBitmap"))
+        {
+            var assets = layer.Elements("asset").ToArray();
+            if (assets.Length != 1 || (string?)assets[0].Attribute("name") != "base") continue;
+            var path = (string?)assets[0].Attribute("url");
+            if (path is null || exact.Contains(path)) continue;
+            foreach (var angle in new[] { "SE", "SW" })
+            {
+                var sign = path == folder + $"mun_theater_sign_anim_{angle}_88x46.png";
+                var spot = path == folder + $"mun_theater_spot_anim_{angle}_15_206x130.png";
+                if (!sign && !spot) continue;
+                if (!WholeNumber((string?)layer.Attribute("numFrames"), out var frames) ||
+                    !WholeNumber((string?)layer.Attribute("frameWidth"), out var fw) ||
+                    !WholeNumber((string?)layer.Attribute("frameHeight"), out var fh) ||
+                    !WholeNumber((string?)layer.Attribute("fps"), out var fps) ||
+                    (sign ? frames != 4 || fw != 88 || fh != 46 || fps != 4
+                          : frames != 15 || fw != 206 || fh != 130 || fps != 9)) continue;
+                var donor = folder + (sign ? $"mun_theater_sign_anim_{angle}.png" : $"mun_theater_spot_anim_{angle}_206x130.png");
+                if (!exact.Contains(donor) ||
+                    !TryReadAtlasDimensions(Path.Combine(root, donor), logger, out var w, out var h) ||
+                    (sign ? w != 176 || h != 90 : w != 1236 || h != 650)) continue;
+                assets[0].SetAttributeValue("url", donor);
+                if (sign) layer.SetAttributeValue("frameHeight", 45);
+                else { layer.SetAttributeValue("numFrames", 30); layer.SetAttributeValue("fps", 18); }
+                logger.LogInformation("Theater atlas repaired with surviving same-orientation original: {Asset}", path);
+            }
+        }
+    }
+
     public static byte[] Build(string root, ILogger logger)
     {
         var doc = XDocument.Load(Path.Combine(root, "gameSettings.xml"), LoadOptions.PreserveWhitespace);
@@ -714,6 +750,7 @@ public static class CompatibleGameSettings
         RepairElectricCompany(doc, exact);
         RepairSimpleStaticOrientations(doc, exact, logger);
         RepairFoxShader(doc, exact, root, logger);
+        RepairTheaterAtlases(doc, exact, root, logger);
         RepairCollectionIcons(doc, exact, logger);
         RepairAlienShipVisuals(doc, exact, root, logger);
         RepairAgnosticHoodAndWaterTower(doc, exact, root, logger);
