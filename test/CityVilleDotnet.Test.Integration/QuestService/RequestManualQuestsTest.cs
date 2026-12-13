@@ -91,4 +91,44 @@ public class RequestManualQuestsTest(DatabaseFixture fixture) : IntegrationTest(
         quest.Should().NotBeNull();
         quest.QuestType.Should().Be(Domain.Enums.QuestType.Active);
     }
+
+    [Theory]
+    [InlineData(14,false)]
+    [InlineData(15,true)]
+    public async Task SingularManualQuestHonorsLevelAndGrantsOriginalStartItemExactlyOnce(int level,bool starts)
+    {
+        var user=Faker.Player();
+        user.SetLevel(level);
+        await Context.AddAsync(user,TestContext.Current.CancellationToken);
+        await Context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        Context.ChangeTracker.Clear();
+        var handler=new RequestManualQuest(Context,NullLogger<RequestManualQuest>.Instance);
+        var request=new object[] {"qm_visitor_center"};
+        var response=await handler.HandlePacket(request,user.Id,TestContext.Current.CancellationToken);
+        var data=Assert.IsType<ASObject>(response["data"]);
+        Assert.Equal(starts?1:0,Convert.ToInt32(data["questStarted"]));
+        Context.ChangeTracker.Clear();
+        var replay=await handler.HandlePacket(request,user.Id,TestContext.Current.CancellationToken);
+        Assert.Equal(0,Convert.ToInt32(Assert.IsType<ASObject>(replay["data"])["questStarted"]));
+        Context.ChangeTracker.Clear();
+        var stored=await Context.Set<Player>().Include(p=>p.Quests).Include(p=>p.InventoryItems)
+            .SingleAsync(p=>p.Id==user.Id,TestContext.Current.CancellationToken);
+        Assert.Equal(starts?1:0,stored.Quests.Count(q=>q.Name=="qm_visitor_center"));
+        Assert.Equal(starts?1:0,stored.CountInventoryItem("mun_visitorcenter"));
+    }
+
+    [Fact]
+    public async Task SingularManualQuestRejectsMissingAndMalformedNames()
+    {
+        var user=Faker.Player();
+        await Context.AddAsync(user,TestContext.Current.CancellationToken);
+        await Context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var handler=new RequestManualQuest(Context,NullLogger<RequestManualQuest>.Instance);
+        foreach(var value in new object?[]{null,""," ","unknown_campaign_quest",42})
+        {
+            var response=await handler.HandlePacket([value!],user.Id,TestContext.Current.CancellationToken);
+            Assert.Equal(0,Convert.ToInt32(Assert.IsType<ASObject>(response["data"])["questStarted"]));
+        }
+        Assert.Empty(await Context.Set<Quest>().Where(q=>q.Name=="unknown_campaign_quest").ToListAsync(TestContext.Current.CancellationToken));
+    }
 }
