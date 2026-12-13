@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {project,unproject,depthOrder,zoomAt,hitDiamond,validateSnapshot,footprintCorners,hitFootprint,fitCity,cityBounds,focusBounds,resizeView,dragResult,pickObject,indexVisualItems,restoreSelection,constructionProgress,infrastructureStatus,findCityObjects,focusObject,declaredRequirements,indexMaterialCounts,terrainPlan,visibleTerrainPolygon,buildObjectSearchIndex,searchObjectIndex,summarizeCityDiagnostics,powerClock} from '../../CityVilleDotnet.Api/wwwroot/native/iso-core.mjs';
+import {project,unproject,depthOrder,zoomAt,hitDiamond,validateSnapshot,footprintCorners,hitFootprint,fitCity,cityBounds,focusBounds,resizeView,dragResult,pickObject,indexVisualItems,restoreSelection,constructionProgress,infrastructureStatus,findCityObjects,focusObject,declaredRequirements,indexMaterialCounts,terrainPlan,visibleTerrainPolygon,buildObjectSearchIndex,searchObjectIndex,summarizeCityDiagnostics,powerClock,harvestClock} from '../../CityVilleDotnet.Api/wwwroot/native/iso-core.mjs';
 test('projection origin and axes',()=>{assert.deepEqual(project(0,0),{x:0,y:0});assert.deepEqual(project(1,0),{x:32,y:16});assert.deepEqual(project(0,1),{x:-32,y:16});});
 test('inverse supports negative coordinates and elevation',()=>{for(const p of [[2,8,0],[-9,4,3],[0,-1,4]]){const q=project(...p);assert.deepEqual(unproject(q.x,q.y,p[2]),{x:p[0],y:p[1]});}});
 test('depth ordering deterministic and nonmutating',()=>{const a=[{id:2,x:3,y:1,z:0},{id:3,x:1,y:1,z:0},{id:1,x:3,y:1,z:0}];assert.deepEqual(depthOrder(a).map(o=>o.id),[3,1,2]);assert.equal(a[0].id,2);});
@@ -327,4 +327,24 @@ test('macro integrity reports ambiguous parents and children, duplicate and wron
  assert.equal(r.comparable,false);
  assert.equal(inspectMacro(index,'absent',null).status,'missing-parent');
  assert.equal(inspectMacro(indexMacros([record,record],objects),'m',null).status,'ambiguous-parent');
+});
+
+const timedPark={className:'Municipal',state:'planted',plantTime:100000,harvestRule:{durationMs:999.999999504,energyCost:3,baseCoinYield:100}};
+test('short harvest clock preserves milliseconds and exact declared cycle',()=>{
+ const before=harvestClock(timedPark,100999);
+ assert.equal(before.status,'growing');assert.ok(before.remainingMs>0&&before.remainingMs<1);
+ const ready=harvestClock(timedPark,101000);
+ assert.equal(ready.status,'estimated-ready');assert.equal(ready.remainingMs,0);
+ assert.equal(ready.energyCost,3);assert.equal(ready.baseCoinYield,100);
+ assert.equal(timedPark.state,'planted');assert.equal(timedPark.plantTime,100000);
+});
+test('harvest clock distinguishes saved grown, unknown, future and invalid metadata',()=>{
+ assert.equal(harvestClock({...timedPark,state:'grown',plantTime:null},null).status,'recorded-grown');
+ assert.equal(harvestClock({...timedPark,plantTime:null},101000).status,'unknown');
+ assert.equal(harvestClock(timedPark,99999).status,'future-timestamp');
+ assert.equal(harvestClock({...timedPark,harvestRule:{durationMs:0}},101000).status,'invalid');
+ assert.equal(harvestClock({...timedPark,harvestRule:{durationMs:1000,energyCost:-1}},101000).status,'invalid');
+ assert.equal(harvestClock({...timedPark,targetBuildingName:'park'},101000),null);
+ assert.equal(harvestClock({...timedPark,className:'Business'},101000),null);
+ assert.equal(harvestClock({...timedPark,state:'static'},101000),null);
 });
