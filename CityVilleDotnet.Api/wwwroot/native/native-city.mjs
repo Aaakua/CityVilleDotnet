@@ -154,6 +154,7 @@ async function load(){
         terrain=terrainPlan(next.rects);objectIndex=buildObjectSearchIndex(objects);materialCounts=indexMaterialCounts(next.materialCounts);
         upgradeChains=new Map((Array.isArray(next.upgradeChains)?next.upgradeChains:[]).filter(c=>c&&typeof c.root==='string'&&Array.isArray(c.steps)).map(c=>[c.root,c]));
         renderQuestDiagnostics(next.questDiagnostics);
+        renderGovernorCampaign(next.governorCampaign);
         const d=summarizeCityDiagnostics(objects);
         document.querySelector('#city-diagnostics').textContent='Obras: '+d.construction+' · En puerta: '+d.atGate+' · Inconsistentes: '+d.invalidConstruction+
             ' · Infraestructura: '+d.infrastructure+' · Inconsistente: '+d.invalidInfrastructure+' · Activación registrada: '+d.recordedActive+
@@ -253,6 +254,23 @@ async function previewLayer(path,layer,output){
         }
     }catch(e){if(id===previewSequence&&output.isConnected)output.textContent='No disponible: '+(e.name==='AbortError'?'Tiempo de espera agotado':e.message);}
     finally{clearTimeout(timeout);if(previewController===controller)previewController=null;bitmap?.close();}
+}
+function renderGovernorCampaign(campaign){
+    const panel=document.querySelector('#governor-campaign');panel.replaceChildren();
+    if(!campaign){panel.textContent='Definición no disponible.';return;}
+    const rewardText=rows=>(rows??[]).map(r=>r.type+': '+r.value).join(' · ');
+    const reward=document.createElement('p');reward.textContent='Recompensa de campaña: '+rewardText(campaign.rewards);panel.append(reward);
+    for(const act of campaign.acts??[]){
+        const section=document.createElement('section'),title=document.createElement('h3');
+        title.textContent=act.name+' · '+rewardText(act.rewards);section.append(title);
+        for(const group of act.groups??[]){
+            const details=document.createElement('details'),summary=document.createElement('summary'),list=document.createElement('ol');
+            summary.textContent=group.name+' · '+group.completed+'/'+(group.quests??[]).length+' · '+group.status;details.append(summary);
+            for(const quest of group.quests??[]){const li=document.createElement('li');li.textContent=quest.name+' · '+quest.status+(quest.linkMismatch?' · Enlace ausente/incorrecto hacia '+quest.expectedNext:'');list.append(li);}
+            details.append(list);section.append(details);
+        }
+        panel.append(section);
+    }
 }
 function renderQuestDiagnostics(records){
     const panel=document.querySelector('#quest-diagnostics');panel.replaceChildren();
