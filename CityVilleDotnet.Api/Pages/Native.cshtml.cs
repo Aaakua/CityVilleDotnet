@@ -49,8 +49,10 @@ public sealed class NativeModel(UserManager<ApplicationUser> users, CityVilleDbC
             var item = GameSettingsManager.Instance.GetItem(o.GetItemName());
             return item is null ? (0, 0) : o.GetSize(item);
         });
-        var visualItems = settings.NativeVisuals.Value.ForItems(snapshot.Objects.SelectMany(o => new[] { o.ItemName, o.EffectiveItemName ?? o.ItemName, o.TargetBuildingName ?? o.ItemName }));
-        return new JsonResult(snapshot with { VisualItems = visualItems, MaterialCounts = NativeMaterialCount.ForGates(visualItems, player.InventoryItems) },
+        var names = snapshot.Objects.SelectMany(o => new[] { o.ItemName, o.EffectiveItemName ?? o.ItemName, o.TargetBuildingName ?? o.ItemName }).Distinct(StringComparer.Ordinal).ToArray();
+        var catalog = settings.NativeVisuals.Value;
+        var visualItems = catalog.ForItems(names);
+        return new JsonResult(snapshot with { VisualItems = visualItems, MaterialCounts = NativeMaterialCount.ForGates(visualItems, player.InventoryItems), UpgradeChains = catalog.ForUpgradeChains(names) },
             new JsonSerializerOptions(JsonSerializerDefaults.Web));
     }
 }
@@ -60,6 +62,7 @@ public sealed record NativeCitySnapshot(int Version, string CityName, int Level,
     NativeRect[] Rects, NativeObject[] Objects)
 {
     public NativeVisualItem[] VisualItems { get; init; } = [];
+    public NativeUpgradeChain[] UpgradeChains { get; init; } = [];
     public NativeMaterialCount[] MaterialCounts { get; init; } = [];
 
     public static NativeCitySnapshot From(Player player, World world, Func<WorldObject, (int Width, int Height)>? footprint = null) => new(1, world.WorldName, player.Level,
