@@ -10,6 +10,16 @@ const hillParts=new Map([
     ['res_key_hillside_house_three',['house3',39,-26]],['res_key_hillside_house_four',['house4',50,-55]],
     ['res_key_hillside_house_five',['house5',-12,-99]]
 ]);
+const starterAssets=new Map([
+    ['wilderness_02','wilderness/tree02'],
+    ['res_ritahouse','residences/res_countryhome/res_countryhome_{dir}'],
+    ['train_tracks_ne','road/train/ttrack_NE'],
+    ['storage_barn','storage/storage_barn/storage_barn_{dir}'],
+    ['train_platform','train/trainplatform/trainplatform_{dir}'],
+    ['deco_roadsign4','decorations/deco_roadsign04/signs_oceansign_{dir}'],
+    ['deco_roadsign2','decorations/deco_roadsign02/deco_roadsign02_{dir}'],
+    ['biz_lotsite_4x4','businesses/bus_franchise/franchiselot']
+]);
 const stages=new Map([['broadway_dogs',1],['broadway_tigerprince',2],['broadway_fantasm',3]]);
 export function districtSprite(o){
     if(!o||![0,1].includes(o.direction)||o.contractName)return null;
@@ -17,6 +27,11 @@ export function districtSprite(o){
     if(typeof name!=='string')return null;
     const building=name.startsWith('construction_broadway_');
     if(!building&&(o.targetBuildingName||o.constructionState!=null))return null;
+    // Single static day layers verified in the base (non-seasonal) settings.
+    if(!building){
+        const standard=starterAssets.get(name);
+        if(standard)return {path:'assets/'+standard.replace('{dir}',angle)+'.png'};
+    }
     if(hillParts.has(name)){
         const [part,dx,dy]=hillParts.get(name);
         return {path:hillside+part+'_SW.png',dx,dy,ground:part==='base'};

@@ -149,8 +149,8 @@ function draw(){
     }
     syncAnimationClock();
     const sample=metrics(started,performance.now()-started,spritePixels);
-    document.querySelector('#render-metrics').textContent='Carga '+loadMs+' ms ? Dibujo '+sample.drawMs+
-        ' ms ? FPS activos '+(sample.fps??'?')+' ? Pico de im?genes '+sample.peakMiB+' MiB ? Capas recreadas '+replacements;
+    document.querySelector('#render-metrics').textContent='Carga '+loadMs+' ms · Dibujo '+sample.drawMs+
+        ' ms · FPS activos '+(sample.fps??'—')+' · Pico de imágenes '+sample.peakMiB+' MiB · Capas recreadas '+replacements;
 }
 function resize(){const r=canvas.getBoundingClientRect(),oldWidth=width,oldHeight=height,budget=canvasBudget(r.width,r.height,window.devicePixelRatio||1);if(!budget)return;
     if(width===r.width&&height===r.height&&dpr===budget.scale&&canvas.width===budget.width&&canvas.height===budget.height)return;

@@ -36,3 +36,10 @@ test('idle time is excluded from active FPS and peak memory persists',()=>{
     assert.equal(sample(41,1,0).fps,50);
     assert.deepEqual(sample(700,1,0),{fps:null,drawMs:'1.0',peakMiB:'4.0'});
 });
+
+test('starter city uses its reviewed daytime images and respects construction',()=>{
+    assert.equal(plan('wilderness_02').path,'assets/wilderness/tree02.png');
+    assert.equal(plan('train_platform',1).path,'assets/train/trainplatform/trainplatform_SE.png');
+    assert.equal(plan('res_ritahouse').path,'assets/residences/res_countryhome/res_countryhome_SW.png');
+    assert.equal(districtSprite({itemName:'storage_barn',direction:0,constructionState:0}),null);
+});
