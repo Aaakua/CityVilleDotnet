@@ -439,8 +439,15 @@ public class FallbackAssetMiddleware(
         {
             try
             {
-                // Decode and serve the same snapshot; do not read the donor twice.
-                var original = await File.ReadAllBytesAsync(source, context.RequestAborted);
+                // Read only a bounded snapshot. A huge or growing recovered
+                // file must not consume arbitrary memory before PNG validation.
+                await using var stream = File.OpenRead(source);
+                if (stream.Length is < 33 or > 8_388_608)
+                    throw new InvalidDataException("Icon donor exceeds byte budget");
+                var original = new byte[(int)stream.Length];
+                await stream.ReadExactlyAsync(original, context.RequestAborted);
+                if (stream.ReadByte() != -1)
+                    throw new InvalidDataException("Icon donor changed during read");
                 if (original.Length < 33 ||
                     !original.AsSpan(0, 8).SequenceEqual(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }) ||
                     BinaryPrimitives.ReadUInt32BigEndian(original.AsSpan(8, 4)) != 13 ||
@@ -448,7 +455,7 @@ public class FallbackAssetMiddleware(
                     throw new InvalidDataException("Icon donor is not a PNG");
                 var sourceWidth = BinaryPrimitives.ReadInt32BigEndian(original.AsSpan(16, 4));
                 var sourceHeight = BinaryPrimitives.ReadInt32BigEndian(original.AsSpan(20, 4));
-                if (sourceWidth <= 0 || sourceHeight <= 0 || (long)sourceWidth * sourceHeight > 32_000_000)
+                if (sourceWidth <= 0 || sourceHeight <= 0 || sourceWidth > 8192 || sourceHeight > 8192 || (long)sourceWidth * sourceHeight > 8_000_000)
                     throw new InvalidDataException("Invalid icon donor dimensions");
                 using var image = SKBitmap.Decode(original);
                 if (image is null || image.Width != sourceWidth || image.Height != sourceHeight)
