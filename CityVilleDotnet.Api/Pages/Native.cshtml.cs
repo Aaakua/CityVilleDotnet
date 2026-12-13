@@ -54,7 +54,7 @@ public sealed class NativeModel(UserManager<ApplicationUser> users, CityVilleDbC
         var names = snapshot.Objects.SelectMany(o => new[] { o.ItemName, o.EffectiveItemName ?? o.ItemName, o.TargetBuildingName ?? o.ItemName }).Concat(world.MacroObjects.Select(m=>m.ParentItemName)).Distinct(StringComparer.Ordinal).ToArray();
         var catalog = settings.NativeVisuals.Value;
         var visualItems = catalog.ForItems(names);
-        return new JsonResult(snapshot with { VisualItems = visualItems, MaterialCounts = NativeMaterialCount.ForGates(visualItems, player.InventoryItems), UpgradeChains = catalog.ForUpgradeChains(names), QuestDiagnostics = NativeQuestDiagnostic.From(QuestSettingsManager.Instance.GetAllQuests(),player.Quests), GovernorCampaign = settings.GovernorSaga.Value?.Inspect(QuestSettingsManager.Instance.GetAllQuests(),player.Quests), SavedMacros=world.MacroObjects.Select(m=>new NativeSavedMacro(m.Name,m.ParentItemName,snapshot.Objects.Where(o=>o.ParentMacroObjectId==m.Name).Select(o=>o.Id).ToArray())).ToArray() },
+        return new JsonResult(snapshot with { ServerTime = DateTimeOffset.UtcNow.ToUnixTimeSeconds(), VisualItems = visualItems, MaterialCounts = NativeMaterialCount.ForGates(visualItems, player.InventoryItems), UpgradeChains = catalog.ForUpgradeChains(names), QuestDiagnostics = NativeQuestDiagnostic.From(QuestSettingsManager.Instance.GetAllQuests(),player.Quests), GovernorCampaign = settings.GovernorSaga.Value?.Inspect(QuestSettingsManager.Instance.GetAllQuests(),player.Quests), SavedMacros=world.MacroObjects.Select(m=>new NativeSavedMacro(m.Name,m.ParentItemName,snapshot.Objects.Where(o=>o.ParentMacroObjectId==m.Name).Select(o=>o.Id).ToArray())).ToArray() },
             new JsonSerializerOptions(JsonSerializerDefaults.Web));
     }
 }
@@ -63,6 +63,7 @@ public sealed record NativeCitySnapshot(int Version, string CityName, int Level,
     int Goods, int Population, int PopulationCap, int SizeX, int SizeY,
     NativeRect[] Rects, NativeObject[] Objects)
 {
+    public long? ServerTime { get; init; }
     public NativeVisualItem[] VisualItems { get; init; } = [];
     public NativeUpgradeChain[] UpgradeChains { get; init; } = [];
     public NativeQuestDiagnostic[] QuestDiagnostics { get; init; } = [];
