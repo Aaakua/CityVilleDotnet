@@ -1,10 +1,10 @@
 import {localPng,atlasGrid,frameRect,previewFit,pngDimensions,staticMapSprite,staticMapRect,originalPngResponse,atlasPlaybackFrame,overlapsViewport,pointBounds,selectSpriteDemand,animatedMapSprite,mapSpriteFrame} from './sprite-preview.mjs';
-import {project,depthOrder,zoomAt,hitDiamond,validateSnapshot,TILE_WIDTH,TILE_HEIGHT,footprintCorners,hitFootprint,fitCity,cityBounds,focusBounds,resizeView,dragResult,pickObject,indexVisualItems,restoreSelection,constructionProgress,infrastructureStatus,buildObjectSearchIndex,searchObjectIndex,terrainPlan,visibleTerrainPolygon,focusObject,declaredRequirements,indexMaterialCounts} from './iso-core.mjs';
+import {project,depthOrder,zoomAt,hitDiamond,validateSnapshot,TILE_WIDTH,TILE_HEIGHT,footprintCorners,hitFootprint,fitCity,cityBounds,focusBounds,resizeView,dragResult,pickObject,indexVisualItems,restoreSelection,constructionProgress,infrastructureStatus,buildObjectSearchIndex,searchObjectIndex,summarizeCityDiagnostics,terrainPlan,visibleTerrainPolygon,focusObject,declaredRequirements,indexMaterialCounts} from './iso-core.mjs';
 const canvas=document.querySelector('#city'), ctx=canvas.getContext('2d');
 const status=document.querySelector('#status'), selection=document.querySelector('#selection');
 let visualItems=new Map(), previewSequence=0, atlasPlayer=null;
 function clearAtlasPlayer(){atlasPlayer?.dispose();atlasPlayer=null;}
-let terrain=[],objectIndex=[];
+let terrain=[],objectIndex=[],materialCounts=new Map();
 let city=null, view={x:0,y:0,zoom:1}, selected=null, drag=null, objects=[], requestId=0, width=0,height=0;
 let dpr=1, frame=0, snapshotController=null, previewController=null;
 const geometry=new Map(), spritePlans=new Map(), sprites=new Map();
@@ -151,7 +151,12 @@ async function load(){
         const nextObjects=depthOrder(next.objects), nextVisuals=indexVisualItems(next.visualItems);
         const retained=restoreSelection(nextObjects,selected);
         city=next;objects=nextObjects;selected=retained?.id??null;geometry.clear();for(const o of objects)geometry.set(o.id,footprintCorners(o));
-        terrain=terrainPlan(next.rects);objectIndex=buildObjectSearchIndex(objects);
+        terrain=terrainPlan(next.rects);objectIndex=buildObjectSearchIndex(objects);materialCounts=indexMaterialCounts(next.materialCounts);
+        const d=summarizeCityDiagnostics(objects);
+        document.querySelector('#city-diagnostics').textContent='Obras: '+d.construction+' · En puerta: '+d.atGate+' · Inconsistentes: '+d.invalidConstruction+
+            ' · Infraestructura: '+d.infrastructure+' · Inconsistente: '+d.invalidInfrastructure+' · Activación registrada: '+d.recordedActive+
+            ' · Inactividad registrada: '+d.recordedInactive+' · Sin registro: '+d.recordedUnknown+' · Suma de modificadores guardados válidos: '+d.recordedEnergy+
+            ' · Objetos excluidos por ID ambiguo: '+d.ambiguousObjects;
         visualItems=nextVisuals;
         rebuildSpritePlans();
         inspectVisuals(retained);refreshObjectNavigator();
@@ -248,7 +253,7 @@ async function previewLayer(path,layer,output){
     finally{clearTimeout(timeout);if(previewController===controller)previewController=null;bitmap?.close();}
 }
 function appendDeclaredRequirements(target,item,label){
-    const requirements=declaredRequirements(item,indexMaterialCounts(city?.materialCounts));
+    const requirements=declaredRequirements(item,materialCounts);
     if(!requirements)return;
     const details=document.createElement('details'),title=document.createElement('summary');
     title.textContent=label+' · Requisitos XML e inventario guardado (no confirma elegibilidad)';
