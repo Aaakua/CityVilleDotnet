@@ -210,3 +210,8 @@ With AI assistance I verified 32 GovernorSaga quests in nine groups. Vlad/vampir
 ### Lab 28 — archive atlases and amphitheater
 
 With AI assistance I added six audited atlas routes (lumberjack, two ski hill layers, two soccer stadium layers and bird sanctuary). Declared frame count, FPS and geometry are retained; full animation equivalence is not claimed. The base stage-3/4 amphitheater definitions have 30 state/orientation/contract variants with no surviving original layers; I use the surviving 319x227 stage-3 upgrade composite as a static substitute only when all original layers are missing. Contracts and progression are unchanged. Stages 1/2 and historical sunset remain open. CI and Flash validation pending.
+
+
+### Lab 29 — Fortune Island
+
+Reported: all five purchased material counters show 10/10 but Finish has no visible effect. Original XML declares macro_keys_dubai, pre_upgrade (five materials x10, unit price 4), ExplodableMacroObjectMechanic and macro_dubai_rect with seven children. I preserved the declared macro_fishing_rect prefix. With AI assistance I guarded capped inventory purchases and price overflow; preflighted rectangle definitions, temporary IDs, parent state and gate balance before consumption. Synthetic SQL tests use original names and offsets. The exact client blockage is not yet confirmed. The scaffold and component textures are absent; SW/SE composites survive, but I did not assign the full island to all seven objects because that would overlap art and risk breaking clicks. CI and client testing remain pending.
