@@ -30,7 +30,16 @@ public sealed class NativeVisualCatalog
                         .Where(IsLocalPng).Distinct(StringComparer.Ordinal).ToArray())).ToArray())).ToArray();
             items.TryAdd(name, new NativeVisualItem(name, (string?)element.Attribute("extends"),
                 (string?)element.Element("sizeX") ?? (string?)element.Attribute("sizeX"),
-                (string?)element.Element("sizeY") ?? (string?)element.Attribute("sizeY"), groups));
+                (string?)element.Element("sizeY") ?? (string?)element.Attribute("sizeY"), groups)
+            {
+                Gates = element.Element("gates")?.Elements("gate").Select(gate => new NativeGate(
+                    (string?)gate.Attribute("name"), (string?)gate.Attribute("type"), (string?)gate.Attribute("data"),
+                    gate.Elements("key").Select(key => new NativeGateKey(
+                        (string?)key.Attribute("name"), (string?)key.Attribute("amount"), (string?)key.Attribute("viral"),
+                        (string?)key.Attribute("keepOnComplete"), (string?)key.Attribute("removeAllOnComplete"))).ToArray())).ToArray() ?? [],
+                UpgradeTarget = (string?)element.Element("upgrade")?.Attribute("item"),
+                UpgradePrice = (string?)element.Element("upgrade")?.Attribute("cashcost")
+            });
         }
         return new NativeVisualCatalog(items);
     }
@@ -48,7 +57,14 @@ public sealed class NativeVisualCatalog
             .Where(_items.ContainsKey).Select(n => _items[n]).ToArray();
 }
 
-public sealed record NativeVisualItem(string Name,string? Extends,string? SizeX,string? SizeY,NativeVisualGroup[] Groups);
+public sealed record NativeVisualItem(string Name,string? Extends,string? SizeX,string? SizeY,NativeVisualGroup[] Groups)
+{
+    public NativeGate[] Gates { get; init; } = [];
+    public string? UpgradeTarget { get; init; }
+    public string? UpgradePrice { get; init; }
+}
+public sealed record NativeGate(string? Name,string? Type,string? Data,NativeGateKey[] Keys);
+public sealed record NativeGateKey(string? Name,string? Amount,string? Viral,string? KeepOnComplete,string? RemoveAllOnComplete);
 public sealed record NativeVisualGroup(string? Name,string? Direction,string? Width,string? Height,NativeVisualLayer[] Layers);
 public sealed record NativeVisualLayer(string? ClassName,string? OffsetX,string? OffsetY,string? HotX,string? HotY,
     string? NumFrames,string? FrameWidth,string? FrameHeight,string[] Assets);
