@@ -1,7 +1,7 @@
 import {compositionPlan,compositionFrame} from './composition-preview.mjs';
 import {indexMacros,inspectMacro} from './macro-integrity.mjs';
 import {buildRenderCache,cachedRenderSource} from './render-cache.mjs';
-import {localPng,atlasGrid,frameRect,previewFit,pngDimensions,staticMapSprite,staticMapRect,originalPngResponse,atlasPlaybackFrame,overlapsViewport,pointBounds,selectSpriteDemand,animatedMapSprite,mapSpriteFrame,declaredAtlasFps,visibleAnimationChanged,canvasBudget} from './sprite-preview.mjs';
+import {localPng,atlasGrid,frameRect,previewFit,pngDimensions,staticMapSprite,staticMapRect,originalPngResponse,atlasPlaybackFrame,overlapsViewport,pointBounds,selectSpriteDemand,animatedMapSprite,mapSpriteFrame,declaredAtlasFps,visibleAnimationChanged,animationSampleKey,canvasBudget} from './sprite-preview.mjs';
 import {project,depthOrder,zoomAt,hitDiamond,validateSnapshot,TILE_WIDTH,TILE_HEIGHT,footprintCorners,hitFootprint,fitCity,cityBounds,focusBounds,resizeView,dragResult,pickObject,indexVisualItems,restoreSelection,constructionProgress,infrastructureStatus,buildObjectSearchIndex,searchObjectIndex,summarizeCityDiagnostics,terrainPlan,visibleTerrainPolygon,focusObject,declaredRequirements,indexMaterialCounts,powerClock} from './iso-core.mjs';
 const canvas=document.querySelector('#city'), ctx=canvas.getContext('2d');
 const status=document.querySelector('#status'), selection=document.querySelector('#selection');
@@ -96,12 +96,15 @@ function draw(){
         renderDirty=false;
     }
     for(const corners of renderCache.terrainPolygons)polygon(corners,'#90bb69','#66954d');
-    const frameSources=new Map();
+    const frameSources=new Map(),sampledAnimations=new Set();
     for(const entry of renderCache.entries){
         const {object:o,p,corners,fill,plan,bitmap,rect}=entry;
         const source=cachedRenderSource(entry,elapsed,frameSources);
         if(rect&&source){
-            if(entry.animated)visibleAnimations.push({plan,bitmap,source});
+            if(entry.animated){
+                const key=animationSampleKey(plan,bitmap);
+                if(key!==null&&!sampledAnimations.has(key)){sampledAnimations.add(key);visibleAnimations.push({plan,bitmap,source});}
+            }
             ctx.drawImage(bitmap,source.x,source.y,source.width,source.height,rect.x,rect.y,rect.width,rect.height);
             if(o.id===selected){if(corners){ctx.beginPath();corners.forEach((q,i)=>i?ctx.lineTo(q.x,q.y):ctx.moveTo(q.x,q.y));ctx.closePath();ctx.strokeStyle='#fff';ctx.stroke();}else diamond(p,'rgba(255,255,255,.15)','#fff');}
             continue;
