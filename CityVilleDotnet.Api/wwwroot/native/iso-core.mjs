@@ -154,23 +154,46 @@ export function infrastructureStatus(object){
 
 // Read-only navigator for special buildings and construction sites. Duplicate
 // IDs are not selectable, even if only one of the duplicates matches a filter.
+// Snapshot diagnostics only; no live readiness, corrections or write actions.
+export function summarizeCityDiagnostics(objects){
+    const ids=new Map();
+    for(const object of objects)ids.set(object.id,(ids.get(object.id)??0)+1);
+    const result={objects:objects.length,ambiguousObjects:0,construction:0,atGate:0,invalidConstruction:0,
+        infrastructure:0,invalidInfrastructure:0,recordedActive:0,recordedInactive:0,recordedUnknown:0,recordedEnergy:0};
+    for(const object of objects){
+        if(ids.get(object.id)!==1){result.ambiguousObjects++;continue;}
+        const construction=constructionProgress(object), infrastructure=infrastructureStatus(object);
+        if(construction){result.construction++;if(!construction.valid)result.invalidConstruction++;else if(construction.atGate)result.atGate++;}
+        if(infrastructure){
+            result.infrastructure++;
+            if(!infrastructure.valid){result.invalidInfrastructure++;continue;}
+            if(infrastructure.recordedState==='active')result.recordedActive++;
+            else if(infrastructure.recordedState==='inactive')result.recordedInactive++;
+            else result.recordedUnknown++;
+            result.recordedEnergy=Math.min(Number.MAX_SAFE_INTEGER,result.recordedEnergy+infrastructure.energyModifier);
+        }
+    }
+    return result;
+}
 export function buildObjectSearchIndex(objects){
     const counts=new Map();
     for(const o of objects)counts.set(o.id,(counts.get(o.id)??0)+1);
     const entries=[];
     for(const o of objects){
         if(counts.get(o.id)!==1)continue;
-        entries.push({object:o,construction:constructionProgress(o)!==null,infrastructure:infrastructureStatus(o)!==null,
+        const construction=constructionProgress(o),infrastructure=infrastructureStatus(o);
+        entries.push({object:o,construction:construction!==null,infrastructure:infrastructure!==null,
+            inconsistent:construction?.valid===false||infrastructure?.valid===false,
             text:[o.id,o.itemName,o.effectiveItemName,o.targetBuildingName,o.className].filter(v=>v!=null).join(' ').toLowerCase()});
     }
     return entries.sort((a,b)=>a.object.id-b.object.id);
 }
 export function searchObjectIndex(index,query='',category='all',limit=200){
-    if(!Number.isSafeInteger(limit)||limit<1||limit>500||!['all','construction','infrastructure'].includes(category))return {total:0,items:[]};
+    if(!Number.isSafeInteger(limit)||limit<1||limit>500||!['all','construction','infrastructure','inconsistent'].includes(category))return {total:0,items:[]};
     const terms=String(query).trim().toLowerCase().split(/\s+/).filter(Boolean);
     const items=[];let total=0;
     for(const entry of index){
-        if(category==='construction'&&!entry.construction || category==='infrastructure'&&!entry.infrastructure)continue;
+        if(category==='construction'&&!entry.construction || category==='infrastructure'&&!entry.infrastructure || category==='inconsistent'&&!entry.inconsistent)continue;
         if(!terms.every(term=>entry.text.includes(term)))continue;
         ++total;if(items.length<limit)items.push(entry.object);
     }
