@@ -428,4 +428,28 @@ public class UpgradeBuildingTest(DatabaseFixture fixture) : IntegrationTest(fixt
         Assert.Equal(12,saved.CountInventoryItem("material_whalerescue_spyglass"));
         Assert.Equal("deco_whale_rescue_mama_1",saved.GetWorld().GetBuildingById(7)!.ItemName);
     }
+
+    [Theory]
+    [InlineData(19,false)]
+    [InlineData(20,true)]
+    public async Task CitySignStageFourRequiresMaterialsAndAcceptsUniqueTemporaryId(int outlines,bool success)
+    {
+        var sign=Faker.WorldObject(itemName:"citySign_2x12_lvl4",className:BuildingClassType.CitySign,x:10,y:10,worldFlatId:7,tempId:90);
+        var player=Faker.Player(world:Faker.World(objects:[sign]));
+        player.SetCash(10000);
+        player.AddItem("material_citysign_letter_stands",12);
+        player.AddItem("material_citysign_brace",8);
+        player.AddItem("material_citysign_steel_letters",6);
+        player.AddItem("material_citysign_steel_outlines",outlines);
+        await Context.AddAsync(player,TestContext.Current.CancellationToken);
+        await Context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        Context.ChangeTracker.Clear();
+        var request=CreateUpgradeBuildingRequest(10,10);request.Building.Id=90;
+        var result=await new UpgradeBuilding(Context).HandlePacket(request,player.Id,TestContext.Current.CancellationToken);
+        Assert.Equal((int)(success?GameErrorType.NoError:GameErrorType.InvalidState),Convert.ToInt32(result["errorType"]));
+        var saved=await LoadPlayerAsync(player.Id);
+        Assert.Equal(10000,saved.Cash);
+        Assert.Equal(success?0:outlines,saved.CountInventoryItem("material_citysign_steel_outlines"));
+        Assert.Equal(success?"citySign_2x12_lvl5":"citySign_2x12_lvl4",saved.GetWorld().GetBuildingById(7)!.ItemName);
+    }
 }
