@@ -45,6 +45,7 @@ on:
       - validation-2012-html5-batch-13
       - validation-2012-html5-batch-14
       - validation-2012-html5-batch-15
+      - validation-2012-html5-batch-16-timeline-input
   pull_request:
     branches:
       - main
