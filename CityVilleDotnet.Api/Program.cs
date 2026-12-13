@@ -213,6 +213,7 @@ app.Use(async (ctx, next) =>
 });
 app.UseStaticFiles(new StaticFileOptions
 {
+    ContentTypeProvider = LegacyVideoAssets.CreateContentTypeProvider(),
     OnPrepareResponse = ctx =>
     {
         if (ctx.Context.Request.Path.StartsWithSegments("/assets"))
