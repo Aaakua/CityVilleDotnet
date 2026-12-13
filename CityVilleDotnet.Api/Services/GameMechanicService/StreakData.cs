@@ -14,33 +14,35 @@ internal sealed class StreakData(CityVilleDbContext context) : AmfService<Streak
 {
     public override async Task<ASObject> HandlePacket(StreakDataRequest request, Guid playerId, CancellationToken cancellationToken)
     {
+        if (request.ObjectId == -1 || string.IsNullOrWhiteSpace(request.GameMode) ||
+            request.ExtraData is null || !request.ExtraData.TryGetValue("action", out var rawAction) ||
+            rawAction is not string action || string.IsNullOrWhiteSpace(action))
+            return new CityVilleResponse().Error(GameErrorType.InvalidData);
+
         var player = await context.Set<Player>()
             .AsSplitQuery()
             .Include(x => x.Worlds.Where(w => w.Type == w.Player!.LastPlayedWorldType))
             .ThenInclude(x => x!.Objects.Where(o => o.WorldFlatId == request.ObjectId || o.TempId == request.ObjectId ||
-                (!o.Deleted && o.StoredInId == null && (o.EnergyModifier > 0 || o.StreakLength > 0))))
-            .Include(x => x.Quests.Where(q => q.QuestType == QuestType.Active))
+                (!o.Deleted && o.StoredInId == null && (o.EnergyModifier > 0 || o.StreakLength > 0 || o.ActivationTime != null || o.InactiveTime != null))))
+            .Include(x => x.Quests)
             .FirstOrDefaultAsync(x => x.Id == playerId, cancellationToken);
 
         if (player is null) throw new Exception("Player not found");
 
         var world = player.GetWorld();
 
+        if (world.Objects.Count(o => o.WorldFlatId == request.ObjectId || o.TempId == request.ObjectId) > 1)
+            return new CityVilleResponse().Error(GameErrorType.InvalidData);
         var obj = world.GetBuildingByClientId(request.ObjectId);
 
         if (obj.Deleted || obj.StoredInId is not null)
             return new CityVilleResponse().Error(GameErrorType.InvalidState);
 
-        if (string.IsNullOrWhiteSpace(request.GameMode))
-            return new CityVilleResponse().Error(GameErrorType.InvalidData);
         var gameItem = GameSettingsManager.Instance.GetItem(obj.ItemName);
         var mechanic = gameItem?.Mechanics?.GetMechanicByGameMode(request.GameMode)?.GetMechanicItemByType("streakData");
         if (gameItem is null || mechanic is null || mechanic.ActiveDuration < 0 || mechanic.InactiveDuration < 0)
             return new CityVilleResponse().Error(GameErrorType.InvalidData);
 
-        if (request.ExtraData is null || !request.ExtraData.TryGetValue("action", out var rawAction) ||
-            rawAction is not string action || string.IsNullOrWhiteSpace(action))
-            return new CityVilleResponse().Error(GameErrorType.InvalidData);
 
         int[] negativeStreakRewards;
         int[] positiveStreakRewards;
@@ -53,7 +55,8 @@ internal sealed class StreakData(CityVilleDbContext context) : AmfService<Streak
         {
             return new CityVilleResponse().Error(GameErrorType.InvalidData);
         }
-        if (action == "supply" && mechanic.ConsumableQuantity < 0)
+        if (negativeStreakRewards.Any(n => n < 0) || positiveStreakRewards.Any(n => n < 0) ||
+            mechanic.MaxStreakLength < 0 || (action == "supply" && mechanic.ConsumableQuantity < 0))
             return new CityVilleResponse().Error(GameErrorType.InvalidData);
 
         obj.UpdateStreakData(mechanic.ActiveDuration, mechanic.InactiveDuration, mechanic.MaxStreakLength, negativeStreakRewards);
@@ -90,6 +93,7 @@ internal sealed class StreakData(CityVilleDbContext context) : AmfService<Streak
             player.RecordStreakSupply(obj);
         }
 
+        player.RefreshPowerTimers(obj);
         player.RefreshEnergyBonusObjectives();
         await context.SaveChangesAsync(cancellationToken);
 
