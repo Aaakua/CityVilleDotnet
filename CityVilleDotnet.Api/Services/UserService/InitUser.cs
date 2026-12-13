@@ -65,6 +65,10 @@ internal sealed class InitUser(CityVilleDbContext context, ILogger<InitUser>? lo
         trackedUser.GetWorld().CleanTempIDs();
         trackedUser.SpawnEligibleQuests();
         trackedUser.RefreshGlassFactoryObjectives();
+        // Re-evaluate recorded power objectives after loading the complete owned world.
+        // Supply counters remain event-driven; this does not grant new supply or rewards.
+        if (!trackedUser.IsNew)
+            trackedUser.RefreshEnergyBonusObjectives();
         trackedUser.ResumeGovernorVampireFourth();
         
 
