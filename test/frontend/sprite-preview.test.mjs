@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {localPng,atlasGrid,frameRect,previewFit,pngDimensions,staticMapSprite,staticMapRect,originalPngResponse,atlasPlaybackFrame,overlapsViewport,pointBounds,selectSpriteDemand,animatedMapSprite,mapSpriteFrame,declaredAtlasFps} from '../../CityVilleDotnet.Api/wwwroot/native/sprite-preview.mjs';
+import {localPng,atlasGrid,frameRect,previewFit,pngDimensions,staticMapSprite,staticMapRect,originalPngResponse,atlasPlaybackFrame,overlapsViewport,pointBounds,selectSpriteDemand,animatedMapSprite,mapSpriteFrame,declaredAtlasFps,visibleAnimationChanged} from '../../CityVilleDotnet.Api/wwwroot/native/sprite-preview.mjs';
 test('local PNG path policy',()=>{assert.equal(localPng('assets/house/SW.PNG'),true);for(const p of ['https://x/a.png','assets/../a.png','assets/%2e%2e/a.png','assets/a.png?x=1','assets//a.png','assets/a\\b.png','assets/a.jpg'])assert.equal(localPng(p),false);});
 test('atlas uses exact cell divisibility and declared capacity',()=>{const layer={frameWidth:'10',frameHeight:'20',numFrames:'5'};assert.deepEqual(atlasGrid(30,40,layer),{fw:10,fh:20,count:5,columns:3});assert.equal(atlasGrid(31,40,layer),null);assert.equal(atlasGrid(30,40,{...layer,numFrames:'7'}),null);assert.equal(atlasGrid(30,40,{...layer,frameWidth:'0'}),null);});
 test('frame coordinate range',()=>{const grid={fw:10,fh:20,count:5,columns:3};assert.deepEqual(frameRect(grid,4),{x:10,y:20,width:10,height:20});assert.equal(frameRect(grid,5),null);assert.equal(frameRect(grid,-1),null);});
@@ -174,4 +174,22 @@ test('audited original PNG aliases are accepted but generic replacements remain 
  assert.equal(originalPngResponse('image/png','audited-archive-alias'),true);
  assert.equal(originalPngResponse('image/png','folder-alias'),false);
  assert.equal(originalPngResponse('text/html','audited-archive-alias'),false);
+});
+
+
+test('visible animation sampling skips unchanged frames and static sprites',()=>{
+ const plan=animatedMapSprite(atlasObject,{groups:[{...atlasGroup,layers:[{...atlasLayer,fps:'0.5'}]}]});
+ const bitmap={width:408,height:240},source=mapSpriteFrame(plan,bitmap,0);
+ const entries=[{plan,bitmap,source}];
+ assert.equal(visibleAnimationChanged(entries,1999),false);
+ assert.equal(visibleAnimationChanged(entries,2000),true);
+ assert.equal(visibleAnimationChanged(entries,60000),false);
+ assert.equal(visibleAnimationChanged([],2000),false);
+ assert.equal(visibleAnimationChanged([{plan:{path:'assets/a.png'},bitmap,source}],2000),false);
+ assert.equal(visibleAnimationChanged([{plan,bitmap:null,source}],2000),false);
+});
+test('single cell animation does not trigger needless map redraws',()=>{
+ const plan={path:'assets/a.png',atlas:{frameWidth:'10',frameHeight:'10',numFrames:'1'},fps:60};
+ const bitmap={width:10,height:10};
+ assert.equal(visibleAnimationChanged([{plan,bitmap,source:mapSpriteFrame(plan,bitmap,0)}],99999),false);
 });
