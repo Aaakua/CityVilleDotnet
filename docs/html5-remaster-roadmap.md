@@ -171,3 +171,8 @@ With AI assistance, I added FLV/SWF/ISO BMFF/EBML/Ogg header inspection, a 128 M
 ### HTML5 batch 24 — original Governor campaign
 
 With AI assistance I implemented a GovernorSaga catalog from XML, with three acts and nine groups in the audited archive, declared rewards, saved quest counts, invalid-group and sequel diagnostics. Definitions are cached per process. No other player data, eligibility inference or reward granting. Synthetic tests; CI and browser validation remain pending.
+
+
+### HTML5 batch 25 — original catalog and island macro groups
+
+With AI assistance I audited the archive XML: 9,553 items, 1,455 derivesFrom declarations, 532 phase groups and 6,998 FPS layers. The catalog preserves derivation, phase, hotspots, layer type, asset roles and FPS. The inspector supports whole-decimal geometry and declared rates between 0.5 and 60. The map does not infer phase states. I exposed original macro layouts and own saved groups, with a local preview of the surviving Fortune Island SW composite, without inferring construction state or duplicating the sprite across its children. This is not full layer rendering or write access. CI and browser validation remain pending.
