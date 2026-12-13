@@ -17,3 +17,5 @@ Batch 21: with AI assistance I added 24 archive-audited PNG routes (10 punctuati
 Batch 22: with AI assistance I verified 33 additional archive routes: 14 freighter orientations, 11 wonder sprites and 8 material/infrastructure images. Same-name donors with validated PNG dimensions; no seasonal, 2013 or cross-stage substitutions. Synthetic tests and client validation pending.
 
 Batch 23: with AI assistance I verified 28 orientations of two trucks and two Russian ballet sprites directly in the ZIP. Each has the same basename and verified dimensions; I excluded night lighting and other non-equivalent variants. This does not fix traffic AI or gameplay. CI and client validation pending.
+
+Batch 24: with AI assistance I verified seven LakeHoliday routes for carolers, snow fort and tree shoppers, with identical basenames and PNG dimensions read from the ZIP. Four are 45-frame atlases; I did not alter frame metadata or substitute seasons. CI and client validation pending.
