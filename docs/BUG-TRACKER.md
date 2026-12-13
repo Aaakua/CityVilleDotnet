@@ -215,3 +215,8 @@ With AI assistance I added six audited atlas routes (lumberjack, two ski hill la
 ### Lab 29 — Fortune Island
 
 Reported: all five purchased material counters show 10/10 but Finish has no visible effect. Original XML declares macro_keys_dubai, pre_upgrade (five materials x10, unit price 4), ExplodableMacroObjectMechanic and macro_dubai_rect with seven children. I preserved the declared macro_fishing_rect prefix. With AI assistance I guarded capped inventory purchases and price overflow; preflighted rectangle definitions, temporary IDs, parent state and gate balance before consumption. Synthetic SQL tests use original names and offsets. The exact client blockage is not yet confirmed. The scaffold and component textures are absent; SW/SE composites survive, but I did not assign the full island to all seven objects because that would overlap art and risk breaking clicks. CI and client testing remain pending.
+
+
+### Lab 30 — safe rectangle transformations
+
+With AI assistance I audited 49 referenced explode/macroObject rectangles in the ZIP; declared IDs are unique and child definitions exist. Both RPCs share preflight for parent state, child definitions, construction metadata, coordinate and ID-counter overflow, and duplicate temporary IDs, preserving the -1 sentinel and partial maps. Explode checks inventory before consumption. Non-inventory gates and art are unchanged. Synthetic tests and client validation pending.
