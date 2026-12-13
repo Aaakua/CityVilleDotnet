@@ -83,4 +83,35 @@ public sealed class NativeVisualCatalogTests
         Assert.Equal("invalid",gate.Keys[1].Amount);
         Assert.Null(item.UpgradePrice);
     }
+
+    [Fact]
+    public void DeclaredUpgradeChainSupportsTwentyLevelsAndRawPrices()
+    {
+        var xml="<settings><items>"+string.Concat(Enumerable.Range(1,20).Select(i=>
+            $"<item name='station_{i}'>"+(i<20?$"<upgrade item='station_{i+1}' cashcost='{i}'/>":"")+"</item>"))+"</items></settings>";
+        var chain=Assert.Single(NativeVisualCatalog.Read(Encoding.UTF8.GetBytes(xml)).ForUpgradeChains(["station_1","station_1"]));
+        Assert.Equal(19,chain.Steps.Length);
+        Assert.Equal("station_20",chain.Steps[^1].Target);
+        Assert.Equal("19",chain.Steps[^1].Price);
+        Assert.Equal("end",chain.Status);
+    }
+    [Theory]
+    [InlineData("a","cycle")]
+    [InlineData("missing","missing")]
+    public void DeclaredUpgradeChainReportsBrokenReferences(string target,string status)
+    {
+        var xml=$"<settings><items><item name='a'><upgrade item='b'/></item><item name='b'><upgrade item='{target}'/></item></items></settings>";
+        var chain=Assert.Single(NativeVisualCatalog.Read(Encoding.UTF8.GetBytes(xml)).ForUpgradeChains(["a"]));
+        Assert.Equal(status,chain.Status);
+        Assert.Equal(target,chain.Steps[^1].Target);
+    }
+    [Fact]
+    public void DeclaredUpgradeChainHasBoundedLengthAndNoInventedInheritance()
+    {
+        var xml="<settings><items>"+string.Concat(Enumerable.Range(1,40).Select(i=>
+            $"<item name='s{i}'><upgrade item='s{i+1}'/></item>"))+"<item name='derived' extends='s1'/></items></settings>";
+        var chain=Assert.Single(NativeVisualCatalog.Read(Encoding.UTF8.GetBytes(xml)).ForUpgradeChains(["s1","derived","absent"]));
+        Assert.Equal("limit",chain.Status);
+        Assert.Equal(32,chain.Steps.Length);
+    }
 }
