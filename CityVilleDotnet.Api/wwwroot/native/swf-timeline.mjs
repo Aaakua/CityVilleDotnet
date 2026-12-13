@@ -60,41 +60,55 @@ export function validateMetadata(data){
     }
     return data;
 }
-export function sampleTimeline(t,frame){
-    if(!t||!integer(t.observedFrames,1,65535)||!integer(frame,0,t.observedFrames-1)||!Array.isArray(t.events))throw new Error('Invalid frame');
+// A sampler owns its playback cursor. Forward frames process only new events;
+// backward seeks and loops restart the display list. Returned values are detached.
+export function createTimelineSampler(t){
+    if(!t||!integer(t.observedFrames,1,65535)||!Array.isArray(t.events))throw new Error('Invalid frame');
+    validateEvents(t);
     const display=new Map(),labels=[],warnings=[];
-    let previous=-1;
-    for(const e of t.events){
-        if(!integer(e.frame,0,t.observedFrames)||e.frame<previous)throw new Error('Unordered timeline event');
-        previous=e.frame;if(e.frame>frame)break;
-        if(e.type==='FrameLabel'){
-            if(typeof e.label!=='string')throw new Error('Invalid label');
-            labels.push({frame:e.frame,label:e.label});continue;
-        }
-        if(!integer(e.depth,1,65535))throw new Error('Invalid depth');
-        const prior=display.get(e.depth);
-        if(removeTypes.has(e.type)){
-            if(!prior||(e.type==='RemoveObject'&&e.characterId!==prior.characterId)){
-                warnings.push('Unmatched removal at depth '+e.depth);continue;
+    let cursor=0,lastFrame=-1;
+    return frame=>{
+        if(!integer(frame,0,t.observedFrames-1))throw new Error('Invalid frame');
+        if(frame<lastFrame){display.clear();labels.length=0;warnings.length=0;cursor=0;}
+        for(;cursor<t.events.length;cursor++){
+            const e=t.events[cursor];
+            if(e.frame>frame)break;
+            if(e.type==='FrameLabel'){
+                if(typeof e.label!=='string')throw new Error('Invalid label');
+                labels.push({frame:e.frame,label:e.label});continue;
             }
-            display.delete(e.depth);continue;
+            if(!integer(e.depth,1,65535))throw new Error('Invalid depth');
+            const prior=display.get(e.depth);
+            if(removeTypes.has(e.type)){
+                if(!prior||(e.type==='RemoveObject'&&e.characterId!==prior.characterId)){
+                    warnings.push('Unmatched removal at depth '+e.depth);continue;
+                }
+                display.delete(e.depth);continue;
+            }
+            if(!placeTypes.has(e.type))throw new Error('Unsupported timeline event');
+            if(typeof e.move!=='boolean')throw new Error('Invalid move flag');
+            if(e.move&&!prior){warnings.push('Move without existing object at depth '+e.depth);continue;}
+            if(!e.move&&!integer(e.characterId,1,65535)&&typeof e.className!=='string'){
+                warnings.push('Placement without character at depth '+e.depth);continue;
+            }
+            if(e.characterId!==undefined&&!integer(e.characterId,1,65535))throw new Error('Invalid character ID');
+            if(!e.move&&prior)warnings.push('Placement at occupied depth '+e.depth);
+            const next=e.move?{...prior}:{depth:e.depth,matrix:identity()};
+            for(const key of ['characterId','className','name','ratio','clipDepth']){
+                if(e[key]!==undefined)next[key]=e[key];
+            }
+            if(e.matrix!==undefined)next.matrix=checkedMatrix(e.matrix);
+            if(e.colorTransform!==undefined)next.colorTransform=checkedColor(e.colorTransform);
+            if(e.unparsedTailBytes>0)warnings.push('Unparsed placement data at frame '+e.frame+' depth '+e.depth);
+            display.set(e.depth,next);
         }
-        if(!placeTypes.has(e.type))throw new Error('Unsupported timeline event');
-        if(typeof e.move!=='boolean')throw new Error('Invalid move flag');
-        if(e.move&&!prior){warnings.push('Move without existing object at depth '+e.depth);continue;}
-        if(!e.move&&!integer(e.characterId,1,65535)&&typeof e.className!=='string'){
-            warnings.push('Placement without character at depth '+e.depth);continue;
-        }
-        if(e.characterId!==undefined&&!integer(e.characterId,1,65535))throw new Error('Invalid character ID');
-        if(!e.move&&prior)warnings.push('Placement at occupied depth '+e.depth);
-        const next=e.move?{...prior}:{depth:e.depth,matrix:identity()};
-        for(const key of ['characterId','className','name','ratio','clipDepth']){
-            if(e[key]!==undefined)next[key]=e[key];
-        }
-        if(e.matrix!==undefined)next.matrix=checkedMatrix(e.matrix);
-        if(e.colorTransform!==undefined)next.colorTransform=checkedColor(e.colorTransform);
-        if(e.unparsedTailBytes>0)warnings.push('Unparsed placement data at frame '+e.frame+' depth '+e.depth);
-        display.set(e.depth,next);
-    }
-    return {frame,layers:[...display.values()].sort((a,b)=>a.depth-b.depth),labels,warnings};
+        lastFrame=frame;
+        const layers=[...display.values()].sort((a,b)=>a.depth-b.depth).map(layer=>{
+            const m=layer.matrix, color=layer.colorTransform;
+            return {...layer,matrix:{...m,translateTwips:[...m.translateTwips],translatePx:[...m.translatePx]},
+                ...(color?{colorTransform:{multiply256:[...color.multiply256],add:[...color.add]}}:{})};
+        });
+        return {frame,layers,labels:labels.map(label=>({...label})),warnings:[...warnings]};
+    };
 }
+export function sampleTimeline(t,frame){return createTimelineSampler(t)(frame);}
