@@ -44,7 +44,8 @@ public sealed class Finish(CityVilleDbContext context) : AmfService<FinishReques
 
         var world = player.GetWorld();
 
-        var obj = world.GetBuildingByCoord(request.Building.Position.X, request.Building.Position.Y, request.Building.Position.Z) ?? throw new Exception($"Can't find building with ID {request.Building.Id}");
+        var obj = world.GetBuildingByCoord(request.Building.Position.X, request.Building.Position.Y, request.Building.Position.Z);
+        if (obj is null) return new CityVilleResponse().Error(GameErrorType.ForceReload);
 
         if (obj.Builds is null)
             return new CityVilleResponse().Error(GameErrorType.ForceReload);
