@@ -1,5 +1,6 @@
 <?xml version="1.0"?>
 <quests>
+    <quest name="qm_test_harvest_full_snapshot" spawns_from="_manual" visible="true" delay="1"><tasks><task action="countWorldObjectByName" type="bus_bakery" total="2"/><task action="isQuestCompleted" type="qm_test_quest_with_init" total="1"/><task action="harvestItemByName" type="res_cottage3" total="2"/></tasks></quest>
     <quest name="qm_test_quest" delay="1" visible="true" spawns_from="_manual" level_block="5">
         <tasks>
             <task action="seenQuest" type="qm_test_quest" total="1"/>
