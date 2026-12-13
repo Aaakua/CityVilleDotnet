@@ -14,6 +14,7 @@ public sealed class NativeVisualCatalog
         using var source = new MemoryStream(bytes, writable: false);
         var doc = XDocument.Load(source);
         var items = new Dictionary<string, NativeVisualItem>(StringComparer.Ordinal);
+        var rects=(doc.Root?.Element("worldRects")?.Elements("worldRect")??[]).Where(r=>r.Attribute("name") is not null).ToLookup(r=>(string)r.Attribute("name")!,StringComparer.Ordinal);
         foreach (var element in doc.Root?.Element("items")?.Elements("item") ?? Enumerable.Empty<XElement>())
         {
             var name = (string?)element.Attribute("name");
@@ -27,8 +28,17 @@ public sealed class NativeVisualCatalog
                     (string?)layer.Attribute("hotY"), (string?)layer.Attribute("numFrames"),
                     (string?)layer.Attribute("frameWidth"), (string?)layer.Attribute("frameHeight"),
                     layer.DescendantsAndSelf().Attributes("url").Select(a => a.Value)
-                        .Where(IsLocalPng).Distinct(StringComparer.Ordinal).ToArray())).ToArray())).ToArray();
-            items.TryAdd(name, new NativeVisualItem(name, (string?)element.Attribute("extends"),
+                        .Where(IsLocalPng).Distinct(StringComparer.Ordinal).ToArray())
+                    {
+                        Fps=(string?)layer.Attribute("fps"),Type=(string?)layer.Attribute("type"),
+                        AssetRoles=layer.Elements("asset").Where(a=>IsLocalPng((string?)a.Attribute("url")??""))
+                            .Select(a=>new NativeVisualAsset((string?)a.Attribute("name"),(string)a.Attribute("url")!)).ToArray()
+                    }).ToArray())
+                {
+                    Phase=(string?)group.Attribute("phase"),
+                    Hotspots=group.Elements("hotspots").Elements("hotspot").Select(h=>new NativeHotspot((string?)h.Attribute("x"),(string?)h.Attribute("y"))).ToArray()
+                }).ToArray();
+            items.TryAdd(name, new NativeVisualItem(name, (string?)element.Attribute("derivesFrom") ?? (string?)element.Attribute("extends"),
                 (string?)element.Element("sizeX") ?? (string?)element.Attribute("sizeX"),
                 (string?)element.Element("sizeY") ?? (string?)element.Attribute("sizeY"), groups)
             {
@@ -38,10 +48,33 @@ public sealed class NativeVisualCatalog
                         (string?)key.Attribute("name"), (string?)key.Attribute("amount"), (string?)key.Attribute("viral"),
                         (string?)key.Attribute("keepOnComplete"), (string?)key.Attribute("removeAllOnComplete"))).ToArray())).ToArray() ?? [],
                 UpgradeTarget = (string?)element.Element("upgrade")?.Attribute("item"),
-                UpgradePrice = (string?)element.Element("upgrade")?.Attribute("cashcost")
+                UpgradePrice = (string?)element.Element("upgrade")?.Attribute("cashcost"),
+                MacroLayout=ReadMacroLayout(element,rects),
+                CompositePreview=name=="macro_keys_dubai"?"assets/keys/key_dubaiisland/key_dubaiisland_SW.png":null
             });
         }
         return new NativeVisualCatalog(items);
+    }
+
+    // The original XML declares the layout independently of the saved island.
+    private static NativeMacroLayout? ReadMacroLayout(XElement item, ILookup<string,XElement> rects)
+    {
+        var mechanics=item.Elements("mechanics").Elements("gameEventMechanics").Elements("mechanic")
+            .Where(m=>(string?)m.Attribute("type")=="macroObject" && m.Attribute("explodeToRect") is not null).ToArray();
+        if(mechanics.Length!=1)return null;
+        var mechanic=mechanics[0];
+        var name=(string)mechanic.Attribute("explodeToRect")!;
+        var matches=rects[name].ToArray();
+        var gate=(string?)mechanic.Attribute("gateName");
+        var prefix=(string?)mechanic.Attribute("macroPrefix");
+        if(matches.Length!=1)return new NativeMacroLayout(name,prefix,gate,null,null,matches.Length==0?"missing":"ambiguous",[]);
+        var rect=matches[0];
+        var children=rect.Elements("objects").Elements("object").Select(o=>new NativeMacroChild(
+            (string?)o.Attribute("id"),(string?)o.Attribute("itemName"),(string?)o.Attribute("x"),(string?)o.Attribute("y"),
+            (string?)o.Attribute("direction"),(string?)o.Attribute("useConstructionSite"),(string?)o.Attribute("contract"))).ToArray();
+        var valid=children.Length>0&&children.All(c=>!string.IsNullOrWhiteSpace(c.Id)&&!string.IsNullOrWhiteSpace(c.ItemName))
+            &&children.Select(c=>c.Id).Distinct(StringComparer.Ordinal).Count()==children.Length;
+        return new NativeMacroLayout(name,prefix,gate,(string?)rect.Element("width"),(string?)rect.Element("height"),valid?"declared":"invalid",children);
     }
 
     // Only same-origin relative PNGs. Raw paths are metadata, not proof
@@ -91,9 +124,24 @@ public sealed record NativeVisualItem(string Name,string? Extends,string? SizeX,
     public NativeGate[] Gates { get; init; } = [];
     public string? UpgradeTarget { get; init; }
     public string? UpgradePrice { get; init; }
+    public NativeMacroLayout? MacroLayout { get; init; }
+    public string? CompositePreview { get; init; }
 }
 public sealed record NativeGate(string? Name,string? Type,string? Data,NativeGateKey[] Keys);
 public sealed record NativeGateKey(string? Name,string? Amount,string? Viral,string? KeepOnComplete,string? RemoveAllOnComplete);
-public sealed record NativeVisualGroup(string? Name,string? Direction,string? Width,string? Height,NativeVisualLayer[] Layers);
+public sealed record NativeVisualGroup(string? Name,string? Direction,string? Width,string? Height,NativeVisualLayer[] Layers)
+{
+    public string? Phase { get; init; }
+    public NativeHotspot[] Hotspots { get; init; }=[];
+}
 public sealed record NativeVisualLayer(string? ClassName,string? OffsetX,string? OffsetY,string? HotX,string? HotY,
-    string? NumFrames,string? FrameWidth,string? FrameHeight,string[] Assets);
+    string? NumFrames,string? FrameWidth,string? FrameHeight,string[] Assets)
+{
+    public string? Fps { get; init; }
+    public string? Type { get; init; }
+    public NativeVisualAsset[] AssetRoles { get; init; }=[];
+}
+public sealed record NativeVisualAsset(string? Name,string Path);
+public sealed record NativeHotspot(string? X,string? Y);
+public sealed record NativeMacroChild(string? Id,string? ItemName,string? X,string? Y,string? Direction,string? UseConstructionSite,string? Contract);
+public sealed record NativeMacroLayout(string Name,string? Prefix,string? Gate,string? Width,string? Height,string Status,NativeMacroChild[] Children);
