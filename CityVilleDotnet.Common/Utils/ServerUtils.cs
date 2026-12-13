@@ -59,6 +59,8 @@ public static class ServerUtils
 
         if (clientEnqueueTimeSeconds is null or <= 0) return now;
 
+        // A malformed AMF timestamp must never wrap into the past.
+        if (clientEnqueueTimeSeconds.Value > long.MaxValue / 1000) return now;
         return Math.Clamp(clientEnqueueTimeSeconds.Value * 1000, now - MaxClientEnqueueDriftMs, now);
     }
 
