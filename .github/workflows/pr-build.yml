@@ -3,6 +3,7 @@ name: Build & test
 on:
   push:
     branches:
+      - validation-2012-html5-batch-39-macro-integrity
       - validation-2012-html5-batch-38-power-clock
       - validation-2012-html5-batch-37-render-cache
       - validation-2012-html5-batch-36-gate-inspector
