@@ -25,6 +25,7 @@ export function buildRenderCache(objects,geometry,terrain,view,width,height,plan
             source=frames.get(key);
         }
         const rect=source?staticMapRect(bounds,source.width,source.height,view.zoom):null;
+        if(rect){rect.x+=(plan.dx??0)*view.zoom;rect.y+=(plan.dy??0)*view.zoom;}
         if(!overlapsViewport(footprint,width,height,64)&&!overlapsViewport(rect,width,height))continue;
         const kind=String(object.className).toLowerCase();
         const road=kind==='road'||kind==='sidewalk';

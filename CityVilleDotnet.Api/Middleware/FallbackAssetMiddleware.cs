@@ -15,6 +15,7 @@ public class FallbackAssetMiddleware(
     IConfiguration configuration,
     ILogger<FallbackAssetMiddleware> logger)
 {
+    private readonly Lazy<Dictionary<string, string>> _localArt = new(() => LocalArtwork.Index(env.WebRootPath, logger));
     private readonly Dictionary<string, string> _fallbacks = new(configuration.GetSection("assetFallbacks").Get<Dictionary<string, string>>() ?? [], StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<(string File, int Height), byte[]> _resizedPlaceholders = new();
     private readonly ConcurrentDictionary<string, byte[]> _resizedViralIcons = new(StringComparer.Ordinal);
@@ -76,6 +77,13 @@ public class FallbackAssetMiddleware(
                     logger.LogDebug("Recovered asset with different casing: {RequestPath}", logPath);
                     context.Response.Headers["X-CityVille-Asset"] = "case-recovered";
                     await SendFallbackAsync(context, recoveredFile, contentType);
+                    return;
+                }
+
+                if (extension == ".png" && _localArt.Value.TryGetValue(requestPath, out var sprite) && File.Exists(sprite))
+                {
+                    context.Response.Headers["X-CityVille-Asset"] = "generated-local";
+                    await SendFallbackAsync(context, sprite, contentType);
                     return;
                 }
 

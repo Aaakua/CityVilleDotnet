@@ -238,6 +238,29 @@ StaticLogger.Configure(app.Services.GetRequiredService<ILoggerFactory>());
 
 using var scope = app.Services.CreateScope();
 await using var context = scope.ServiceProvider.GetRequiredService<CityVilleDbContext>();
+// Docker Desktop can resume containers before SQL is ready. Probe master only:
+// the application database may legitimately be absent on the first installation.
+if (context.Database.IsSqlServer())
+{
+    var probe = new Microsoft.Data.SqlClient.SqlConnectionStringBuilder(context.Database.GetConnectionString())
+    {
+        InitialCatalog = "master", ConnectTimeout = 4, Pooling = false, ConnectRetryCount = 0
+    };
+    for (var attempt = 1; ; attempt++)
+    {
+        await using var sql = new Microsoft.Data.SqlClient.SqlConnection(probe.ConnectionString);
+        try
+        {
+            await sql.OpenAsync(app.Lifetime.ApplicationStopping);
+            break;
+        }
+        catch (Microsoft.Data.SqlClient.SqlException ex) when (attempt < 12 && ex.Number != 18456)
+        {
+            app.Logger.LogWarning("Waiting for SQL Server before migration, attempt {Attempt}/12", attempt);
+            await Task.Delay(TimeSpan.FromSeconds(3), app.Lifetime.ApplicationStopping);
+        }
+    }
+}
 await context.Database.MigrateAsync();
 
 // Independent additive wall storage: no existing city tables or saves are altered.

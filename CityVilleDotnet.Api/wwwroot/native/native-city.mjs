@@ -1,3 +1,6 @@
+import {districtSprite,mapPng,drawOrder,mapMetrics} from './district-sprites.mjs';
+const metrics=mapMetrics();
+let loadMs=0;
 import {compositionPlan,compositionFrame} from './composition-preview.mjs';
 import {indexMacros,inspectMacro} from './macro-integrity.mjs';
 import {buildRenderCache,cachedRenderSource} from './render-cache.mjs';
@@ -29,7 +32,8 @@ async function loadMapSprite(path){
         const url=new URL(path,new URL('.',new URL(canvas.dataset.snapshotUrl,location.href)));
         if(!localPng(path)||url.origin!==location.origin)throw Error('Ruta no local');
         const response=await fetch(url,{credentials:'same-origin',cache:'no-store',redirect:'error',signal:controller.signal});
-        if(!response.ok||!originalPngResponse(response.headers.get('content-type'),response.headers.get('X-CityVille-Asset')))throw Error('PNG original no disponible');
+        entry.generated=response.headers.get('X-CityVille-Asset')==='generated-local';
+        if(!response.ok||!mapPng(response.headers.get('content-type'),response.headers.get('X-CityVille-Asset'),originalPngResponse))throw Error('PNG no disponible');
         const limit=4*1024*1024;
         if(Number(response.headers.get('content-length'))>limit||!response.body)throw Error('PNG demasiado grande');
         const reader=response.body.getReader(),chunks=[];let size=0;
@@ -56,7 +60,9 @@ function refreshSpriteDemand(){
         const source=mapSpriteFrame(plan,bitmap,0);
         const rect=source?staticMapRect(bounds,source.width,source.height,view.zoom):null;
         if(!overlapsViewport(footprint,width,height,Math.max(64,256*view.zoom))&&!overlapsViewport(rect,width,height))continue;
-        candidates.push({path:plan.path,distance:Math.hypot(p.x-width/2,p.y-height/2)});
+        const distance=Math.hypot(p.x-width/2,p.y-height/2);
+        candidates.push({path:plan.path,distance});
+        if(plan.overlay)candidates.push({path:plan.overlay,distance:distance+1});
     }
     const wanted=selectSpriteDemand(candidates,spriteLimit), keep=new Set(wanted);
     for(const [path,entry] of sprites){
@@ -69,12 +75,14 @@ function refreshSpriteDemand(){
 }
 function scheduleDraw(refresh=true){if(refresh){demandDirty=true;renderDirty=true;}if(!frame)frame=requestAnimationFrame(()=>{frame=0;draw();});}
 function syncAnimationClock(){
+    const active=spriteEnabled&&animateSprites&&!document.hidden&&visibleAnimations.length>0;
+    if(active===Boolean(animationTimer))return;
     if(animationTimer){clearInterval(animationTimer);animationTimer=0;}
-    if(spriteEnabled&&animateSprites&&!document.hidden){animationStart=performance.now();animationTimer=setInterval(()=>{if(visibleAnimationChanged(visibleAnimations,Math.max(0,performance.now()-animationStart)))scheduleDraw(false);},1000/24);}
+    if(active){animationStart=performance.now();animationTimer=setInterval(()=>{if(visibleAnimationChanged(visibleAnimations,Math.max(0,performance.now()-animationStart)))scheduleDraw(false);},1000/24);}
 }
 function rebuildSpritePlans(){
     resetSprites();spritePlans.clear();
-    for(const o of objects){const item=visualItems.get(o.effectiveItemName??o.itemName);const plan=staticMapSprite(o,item)??(animateSprites?animatedMapSprite(o,item):null)??parkMapSprite(o);if(plan)spritePlans.set(o.id,plan);}
+    for(const o of objects){const item=visualItems.get(o.effectiveItemName??o.itemName);const plan=districtSprite(o)??staticMapSprite(o,item)??(animateSprites?animatedMapSprite(o,item):null)??parkMapSprite(o);if(plan)spritePlans.set(o.id,plan);}
 }
 const moneyFormatter=new Intl.NumberFormat('es-CO');
 const money=n=>moneyFormatter.format(n);
@@ -86,6 +94,7 @@ function point(x,y,z=0){const p=project(x,y,z);return {x:view.x+p.x*view.zoom,y:
 function polygon(points,fill,stroke){ctx.beginPath();points.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.closePath();ctx.fillStyle=fill;ctx.fill();if(stroke){ctx.strokeStyle=stroke;ctx.stroke();}}
 function diamond(p,fill,stroke){const w=TILE_WIDTH*view.zoom/2,h=TILE_HEIGHT*view.zoom/2;polygon([{x:p.x,y:p.y-h},{x:p.x+w,y:p.y},{x:p.x,y:p.y+h},{x:p.x-w,y:p.y}],fill,stroke);}
 function draw(){
+    const started=performance.now();let replacements=0;
     visibleAnimations=[];
     ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,width,height);
     if(!city)return;
@@ -93,6 +102,7 @@ function draw(){
     const elapsed=Math.max(0,performance.now()-animationStart);
     if(renderDirty||!renderCache){
         renderCache=buildRenderCache(objects,geometry,terrain,view,width,height,spriteEnabled?spritePlans:new Map(),sprites);
+        if(spriteEnabled)renderCache.entries=drawOrder(renderCache.entries);
         renderDirty=false;
     }
     for(const corners of renderCache.terrainPolygons)polygon(corners,'#90bb69','#66954d');
@@ -106,6 +116,27 @@ function draw(){
                 if(key!==null&&!sampledAnimations.has(key)){sampledAnimations.add(key);visibleAnimations.push({plan,bitmap,source});}
             }
             ctx.drawImage(bitmap,source.x,source.y,source.width,source.height,rect.x,rect.y,rect.width,rect.height);
+            if(sprites.get(plan.path)?.generated)replacements++;
+            const overlay=sprites.get(plan.overlay);
+            if(overlay?.bitmap){
+                const h=overlay.bitmap.height*view.zoom,w=overlay.bitmap.width*view.zoom;
+                ctx.drawImage(overlay.bitmap,rect.x+(rect.width-w)/2,rect.y+rect.height-h,w,h);
+                if(overlay.generated)replacements++;
+            }
+            if(plan.stage){
+                ctx.save();ctx.fillStyle='#233847';ctx.font='bold 12px sans-serif';
+                ctx.fillText('N'+plan.stage,rect.x,rect.y+12);ctx.restore();
+                if(typeof o.signText==='string'){
+                    const letters=Array.from(o.signText).slice(0,[0,1,3,5,7,10][plan.stage]);
+                    ctx.save();ctx.font='bold '+Math.max(1,26*view.zoom)+'px sans-serif';
+                    ctx.fillStyle='#fffdf0';ctx.strokeStyle='#59554e';ctx.lineWidth=2*view.zoom;
+                    letters.forEach((c,i)=>{
+                        const t=(i+1)/11, x=rect.x+rect.width*t;
+                        const y=rect.y+rect.height*(0.16+0.74*(o.direction===0?t:1-t));
+                        ctx.strokeText(c,x,y);ctx.fillText(c,x,y);
+                    });ctx.restore();
+                }
+            }
             if(plan?.approximate){ctx.save();ctx.font='11px sans-serif';ctx.fillStyle='#fff';ctx.strokeStyle='#263238';ctx.lineWidth=3;ctx.strokeText('Ref. N1 SE',rect.x,rect.y+12);ctx.fillText('Ref. N1 SE',rect.x,rect.y+12);ctx.restore();}
             if(o.id===selected){if(corners){ctx.beginPath();corners.forEach((q,i)=>i?ctx.lineTo(q.x,q.y):ctx.moveTo(q.x,q.y));ctx.closePath();ctx.strokeStyle='#fff';ctx.stroke();}else diamond(p,'rgba(255,255,255,.15)','#fff');}
             continue;
@@ -116,6 +147,10 @@ function draw(){
             ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(p.x,p.y-2,Math.max(2,4*view.zoom),0,Math.PI*2);ctx.fill();
         }
     }
+    syncAnimationClock();
+    const sample=metrics(started,performance.now()-started,spritePixels);
+    document.querySelector('#render-metrics').textContent='Carga '+loadMs+' ms ? Dibujo '+sample.drawMs+
+        ' ms ? FPS activos '+(sample.fps??'?')+' ? Pico de im?genes '+sample.peakMiB+' MiB ? Capas recreadas '+replacements;
 }
 function resize(){const r=canvas.getBoundingClientRect(),oldWidth=width,oldHeight=height,budget=canvasBudget(r.width,r.height,window.devicePixelRatio||1);if(!budget)return;
     if(width===r.width&&height===r.height&&dpr===budget.scale&&canvas.width===budget.width&&canvas.height===budget.height)return;
@@ -142,6 +177,7 @@ function chooseObject(obj){
     inspectVisuals(obj);
 }
 async function load(){
+    const loadStarted=performance.now();
     const id=++requestId;snapshotController?.abort();const controller=new AbortController();snapshotController=controller;
     const timeout=setTimeout(()=>controller.abort(),30000);status.textContent='Cargando ciudad…';
     try {
@@ -169,6 +205,7 @@ async function load(){
         document.querySelector('#city-name').textContent=city.cityName||'Mi ciudad';
         document.querySelector('#resources').textContent='Nivel '+city.level+'  ·  Monedas '+money(city.gold)+'  ·  CV Cash '+money(city.cash)+'  ·  Energía '+money(city.energy)+'  ·  Productos '+money(city.goods)+'  ·  Población '+money(city.population)+' / '+money(city.populationCap);
         selection.textContent=retained?retained.itemName+' · '+retained.state+' · ('+retained.x+', '+retained.y+', '+retained.z+') · Dirección '+retained.direction:'Selecciona un objeto para consultar su estado.';
+        loadMs=Math.round(performance.now()-loadStarted);
         status.textContent=objects.length+' objetos guardados · Solo lectura';
         if(firstLoad)center();else scheduleDraw();
     } catch(e){if(id===requestId)status.textContent='Error: '+(e.name==='AbortError'?'Tiempo de espera agotado al cargar la ciudad':e.message);}

@@ -95,7 +95,7 @@ public sealed record NativeCitySnapshot(int Version, string CityName, int Level,
                     size.Item1 > 0 && size.Item2 > 0 ? size.Item1 : null,
                     size.Item1 > 0 && size.Item2 > 0 ? size.Item2 : null,
                     o.GetItemName(), o.ContractName, o.TargetBuildingName, o.Stage,
-                    o.CurrentState is null ? null : (int)o.CurrentState.Value, o.FinishedBuilds, o.RequiredStages, o.StreakLength, o.EnergyModifier, o.ActivationTime, o.InactiveTime) { ParentMacroObjectId=o.ParentMacroObjectId, PlantTime=o.PlantTime, HarvestRule=harvest?.Invoke(o) };
+                    o.CurrentState is null ? null : (int)o.CurrentState.Value, o.FinishedBuilds, o.RequiredStages, o.StreakLength, o.EnergyModifier, o.ActivationTime, o.InactiveTime) { SignText=o.ItemName.StartsWith("citySign_2x12", StringComparison.Ordinal) ? o.CustomName : null, ParentMacroObjectId=o.ParentMacroObjectId, PlantTime=o.PlantTime, HarvestRule=harvest?.Invoke(o) };
             }).ToArray());
 }
 
@@ -104,6 +104,7 @@ public sealed record NativeObject(int Id,string ItemName,string ClassName,string
     string? ContractName = null, string? TargetBuildingName = null, int? ConstructionStage = null,
     int? ConstructionState = null, int? FinishedBuilds = null, int? RequiredStages = null, int StreakLength = 0, int EnergyModifier = 0, long? ActivationTime = null, long? InactiveTime = null)
 {
+    public string? SignText { get; init; }
     public string? ParentMacroObjectId { get; init; }
     public double? PlantTime { get; init; }
     public NativeHarvestRule? HarvestRule { get; init; }
