@@ -165,6 +165,33 @@ export function infrastructureStatus(object){
 }
 
 
+// Estimate only from the saved timestamps and explicit XML load durations.
+// No currency, energy, quest progress or object state is changed here.
+export function powerClock(object,rule,serverTime){
+    if(!rule)return null;
+    if(rule.status!=='declared')return {status:rule.status==='ambiguous'?'ambiguous':'invalid'};
+    const number=v=>typeof v==='string'&&/^\d+$/.test(v)&&Number.isSafeInteger(Number(v))?Number(v):null;
+    const active=number(rule.activeDuration),inactive=number(rule.inactiveDuration),cap=number(rule.maxStreakLength),quantity=number(rule.consumableQuantity);
+    const metadata={active,inactive,cap,quantity,consumableType:rule.consumableType??null};
+    if(active===null||active<=0||inactive===null||inactive<=0||cap===null||
+        quantity===null||(quantity>0&&!['goods','premium_goods'].includes(rule.consumableType)))
+        return {status:'invalid',...metadata};
+    const saved=infrastructureStatus(object);
+    if(!saved?.valid||!Number.isSafeInteger(serverTime)||serverTime<0||object.targetBuildingName)
+        return {status:'unknown',...metadata};
+    const {activationTime:a,inactiveTime:b}=object;
+    if(a==null&&b==null)return {status:'unrecorded',...metadata};
+    if((a??b)>serverTime)return {status:'future-timestamp',...metadata};
+    const ended=a==null?b:a+active;
+    if(!Number.isSafeInteger(ended))return {status:'invalid',...metadata};
+    if(a!=null&&serverTime<ended)return {status:'active',remaining:ended-serverTime,...metadata};
+    const elapsed=serverTime-ended;
+    // Same strict inactive boundary as the server: decay starts one second
+    // after each full interval, and no supply is implied by the estimate.
+    const periods=Math.max(0,Math.floor((elapsed-1)/inactive));
+    return {status:'inactive',periods,remaining:inactive-(elapsed===0?0:((elapsed-1)%inactive+1))+1,...metadata};
+}
+
 // Read-only navigator for special buildings and construction sites. Duplicate
 // IDs are not selectable, even if only one of the duplicates matches a filter.
 // Snapshot diagnostics only; no live readiness, corrections or write actions.
