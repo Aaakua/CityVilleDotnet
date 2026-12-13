@@ -70,7 +70,7 @@ export function staticMapRect(points,width,height,zoom){
 }
 export function originalPngResponse(contentType,provenance){
     return typeof contentType==='string'&&contentType.split(';')[0].trim().toLowerCase()==='image/png'&&
-        (provenance==null||provenance==='case-recovered');
+        (provenance==null||provenance==='case-recovered'||provenance==='audited-archive-alias');
 }
 
 
@@ -133,13 +133,14 @@ export function animatedMapSprite(object,item){
     const fields=[layer.frameWidth,layer.frameHeight,layer.numFrames];
     if(!fields.every(v=>Number.isSafeInteger(atlasInteger(v))))return null;
     if(Number(layer.frameWidth)>2048||Number(layer.frameHeight)>2048||Number(layer.numFrames)>256)return null;
-    return {path:layer.assets[0],atlas:{frameWidth:layer.frameWidth,frameHeight:layer.frameHeight,numFrames:layer.numFrames}};
+    const fps=declaredAtlasFps(layer.fps);
+    return {path:layer.assets[0],atlas:{frameWidth:layer.frameWidth,frameHeight:layer.frameHeight,numFrames:layer.numFrames},...(fps===null?{}:{fps})};
 }
 export function mapSpriteFrame(plan,bitmap,elapsedMs){
     if(!plan||!bitmap)return null;
     if(!plan.atlas)return {x:0,y:0,width:bitmap.width,height:bitmap.height};
     const grid=atlasGrid(bitmap.width,bitmap.height,plan.atlas);
     if(!grid)return null;
-    const index=atlasPlaybackFrame(0,elapsedMs,6,grid.count);
+    const index=atlasPlaybackFrame(0,elapsedMs,plan.fps??6,grid.count);
     return frameRect(grid,index);
 }
