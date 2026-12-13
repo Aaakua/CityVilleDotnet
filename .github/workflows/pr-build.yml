@@ -33,6 +33,7 @@ on:
       - validation-2012-classic-batch-17-chains
       - validation-2012-classic-batch-18-diagnostics
       - validation-2012-classic-batch-19-media-audit
+      - validation-2012-classic-batch-20-archive-audit
   pull_request:
     branches:
       - main
@@ -81,3 +82,5 @@ jobs:
         run: .\tools\check-classic-health.ps1 -SelfTest
       - shell: powershell
         run: .\tools\check-local-media.ps1 -SelfTest
+      - shell: powershell
+        run: .\tools\check-campaign-theater.ps1 -SelfTest
