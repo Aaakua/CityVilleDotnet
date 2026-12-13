@@ -38,6 +38,7 @@ on:
       - validation-2012-classic-batch-22-archive-routes
       - validation-2012-classic-batch-23-traffic
       - validation-2012-classic-batch-24-diagnostics
+      - validation-2012-classic-batch-25-asset-probe
   pull_request:
     branches:
       - main
