@@ -173,4 +173,26 @@ public sealed class NativeVisualCatalogTests
         Assert.Equal("player_love",item.Gates[2].DynamicTuning);
         Assert.Equal("material_whalerescue_krill",Assert.Single(item.Gates[2].Keys).Name);
     }
+
+    [Fact]
+    public void PowerRulePreservesLoadModeDurationsCostsAndCap()
+    {
+        const string xml="""
+        <settings><items><item name="mun_dam">
+          <mechanics><gameEventMechanics gameMode="GMPlay"><mechanic type="streakData" activeDuration="1"/></gameEventMechanics>
+          <gameEventMechanics gameMode="load"><mechanic type="streakData" activeDuration="43200" inactiveDuration="86400" maxStreakLength="7" consumableType="goods" consumableQuantity="600"/></gameEventMechanics></mechanics>
+        </item></items></settings>
+        """;
+        var rule=Assert.Single(NativeVisualCatalog.Read(Encoding.UTF8.GetBytes(xml)).ForItems(["mun_dam"])).PowerRule;
+        Assert.Equal(new NativePowerRule("declared","43200","86400","7","goods","600"),rule);
+    }
+
+    [Fact]
+    public void AmbiguousLoadMechanicsAreNotResolvedByGuessing()
+    {
+        const string xml="<settings><items><item name='power'><mechanics><gameEventMechanics gameMode='load'><mechanic type='streakData'/><mechanic type='streakData'/></gameEventMechanics></mechanics></item><item name='ordinary'/></items></settings>";
+        var items=NativeVisualCatalog.Read(Encoding.UTF8.GetBytes(xml)).ForItems(["power","ordinary"]);
+        Assert.Null(items.Single(i=>i.Name=="ordinary").PowerRule);
+        Assert.Equal("ambiguous",items.Single(i=>i.Name=="power").PowerRule!.Status);
+    }
 }
