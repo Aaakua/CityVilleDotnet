@@ -99,3 +99,8 @@ I consolidated the nine exact 104px same-object portrait recoveries previously t
 ### validation-2012-classic-batch-12 — candidate
 
 I bounded recovered UI portrait reads to a single snapshot of at most 8 MiB and rejected PNG dimensions exceeding 8192 pixels on either axis or eight million pixels overall before decode. A truncated or growing donor is rejected rather than allocating beyond the budget. Three regression cases cover oversized file and header dimensions. Exact originals served by static middleware are unaffected; this safeguard only applies to recovered UI thumbnails, not all assets or total process memory. I used AI assistance.
+
+
+### validation-2012-classic-batch-13 — candidate
+
+I corrected emulator failure visibility for both early and late script-load failures and layered the error and CDN contingency notices above the mobile game canvas. Local remains default, pinned CDN choices remain voluntary, and no gameplay data or runtime settings changed. Two static regression checks cover the event timing and CSS layering; real mobile browser layout remains unverified. I used AI assistance.
