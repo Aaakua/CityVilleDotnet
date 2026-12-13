@@ -1,5 +1,5 @@
 import {localPng,atlasGrid,frameRect,previewFit,pngDimensions,staticMapSprite,staticMapRect,originalPngResponse,atlasPlaybackFrame,overlapsViewport,pointBounds,selectSpriteDemand,animatedMapSprite,mapSpriteFrame} from './sprite-preview.mjs';
-import {project,depthOrder,zoomAt,hitDiamond,validateSnapshot,TILE_WIDTH,TILE_HEIGHT,footprintCorners,hitFootprint,fitCity,cityBounds,focusBounds,resizeView,dragResult,pickObject,indexVisualItems,restoreSelection,constructionProgress,infrastructureStatus,findCityObjects,focusObject,declaredRequirements} from './iso-core.mjs';
+import {project,depthOrder,zoomAt,hitDiamond,validateSnapshot,TILE_WIDTH,TILE_HEIGHT,footprintCorners,hitFootprint,fitCity,cityBounds,focusBounds,resizeView,dragResult,pickObject,indexVisualItems,restoreSelection,constructionProgress,infrastructureStatus,findCityObjects,focusObject,declaredRequirements,indexMaterialCounts} from './iso-core.mjs';
 const canvas=document.querySelector('#city'), ctx=canvas.getContext('2d');
 const status=document.querySelector('#status'), selection=document.querySelector('#selection');
 let visualItems=new Map(), previewSequence=0, atlasPlayer=null;
@@ -248,10 +248,10 @@ async function previewLayer(path,layer,output){
     finally{clearTimeout(timeout);if(previewController===controller)previewController=null;bitmap?.close();}
 }
 function appendDeclaredRequirements(target,item,label){
-    const requirements=declaredRequirements(item);
+    const requirements=declaredRequirements(item,indexMaterialCounts(city?.materialCounts));
     if(!requirements)return;
     const details=document.createElement('details'),title=document.createElement('summary');
-    title.textContent=label+' · Requisitos XML declarados (no verifica disponibilidad)';
+    title.textContent=label+' · Requisitos XML e inventario guardado (no confirma elegibilidad)';
     details.append(title);
     if(requirements.upgrade){
         const p=document.createElement('p');p.textContent='Evolución declarada: '+requirements.upgrade;details.append(p);
