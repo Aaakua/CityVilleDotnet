@@ -3,6 +3,7 @@ name: Build & test
 on:
   push:
     branches:
+      - validation-2012-html5-batch-41-harvest-preview
       - validation-2012-html5-batch-40-animation-map
       - validation-2012-html5-batch-39-macro-integrity
       - validation-2012-html5-batch-38-power-clock
