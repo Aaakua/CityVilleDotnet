@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {project,unproject,depthOrder,zoomAt,hitDiamond,validateSnapshot,footprintCorners,hitFootprint,fitCity,cityBounds,focusBounds,resizeView,dragResult,pickObject,indexVisualItems,restoreSelection,constructionProgress,infrastructureStatus,findCityObjects,focusObject,declaredRequirements,indexMaterialCounts,terrainPlan,visibleTerrainPolygon,buildObjectSearchIndex,searchObjectIndex} from '../../CityVilleDotnet.Api/wwwroot/native/iso-core.mjs';
+import {project,unproject,depthOrder,zoomAt,hitDiamond,validateSnapshot,footprintCorners,hitFootprint,fitCity,cityBounds,focusBounds,resizeView,dragResult,pickObject,indexVisualItems,restoreSelection,constructionProgress,infrastructureStatus,findCityObjects,focusObject,declaredRequirements,indexMaterialCounts,terrainPlan,visibleTerrainPolygon,buildObjectSearchIndex,searchObjectIndex,summarizeCityDiagnostics} from '../../CityVilleDotnet.Api/wwwroot/native/iso-core.mjs';
 test('projection origin and axes',()=>{assert.deepEqual(project(0,0),{x:0,y:0});assert.deepEqual(project(1,0),{x:32,y:16});assert.deepEqual(project(0,1),{x:-32,y:16});});
 test('inverse supports negative coordinates and elevation',()=>{for(const p of [[2,8,0],[-9,4,3],[0,-1,4]]){const q=project(...p);assert.deepEqual(unproject(q.x,q.y,p[2]),{x:p[0],y:p[1]});}});
 test('depth ordering deterministic and nonmutating',()=>{const a=[{id:2,x:3,y:1,z:0},{id:3,x:1,y:1,z:0},{id:1,x:3,y:1,z:0}];assert.deepEqual(depthOrder(a).map(o=>o.id),[3,1,2]);assert.equal(a[0].id,2);});
@@ -192,4 +192,29 @@ test('picking skips unnecessary footprint generation and retains fallback',()=>{
  const o={id:1,x:0,y:0,z:0,footprintWidth:0,footprintHeight:3};
  assert.equal(hitFootprint(o,{x:0,y:0,zoom:1},0,0),null);
  assert.equal(pickObject([o],{x:0,y:0,zoom:1},0,0),o);
+});
+
+
+test('diagnostic summary distinguishes incomplete, at gate and inconsistent construction',()=>{
+ const objects=[
+  {id:1,targetBuildingName:'bridge',finishedBuilds:1,requiredStages:2},
+  {id:2,targetBuildingName:'airport',finishedBuilds:2,requiredStages:2},
+  {id:3,targetBuildingName:'park',finishedBuilds:3,requiredStages:2}
+ ];
+ const result=summarizeCityDiagnostics(objects);
+ assert.equal(result.construction,3);assert.equal(result.atGate,1);assert.equal(result.invalidConstruction,1);
+ assert.deepEqual(findCityObjects(objects,'','inconsistent').items.map(o=>o.id),[3]);
+});
+test('diagnostic summary uses recorded energy only, excludes ambiguous and invalid rows',()=>{
+ const station=(id,patch)=>({id,className:'PowerStation',streakLength:1,energyModifier:5,...patch});
+ const objects=[station(1,{activationTime:10}),station(2,{inactiveTime:10}),station(3,{}),
+  station(4,{energyModifier:-1}),station(5,{}),station(5,{energyModifier:100})];
+ const result=summarizeCityDiagnostics(objects);
+ assert.equal(result.infrastructure,4);assert.equal(result.invalidInfrastructure,1);
+ assert.equal(result.recordedActive,1);assert.equal(result.recordedInactive,1);assert.equal(result.recordedUnknown,1);
+ assert.equal(result.recordedEnergy,15);assert.equal(result.ambiguousObjects,2);
+ assert.deepEqual(findCityObjects(objects,'','inconsistent').items.map(o=>o.id),[4]);
+});
+test('empty city has zero diagnostic counts and no inferred states',()=>{
+ assert.ok(Object.values(summarizeCityDiagnostics([])).every(n=>n===0));
 });
