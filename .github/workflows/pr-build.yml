@@ -58,6 +58,7 @@ on:
       - validation-2012-lab-batch-26-quest-safety
       - validation-2012-lab-batch-27-governor
       - validation-2012-lab-batch-28-archive-atlases
+      - validation-2012-lab-batch-29-fortune-island
   pull_request:
     branches:
       - main
