@@ -53,6 +53,7 @@ on:
       - validation-2012-html5-batch-21
       - validation-2012-html5-batch-22-quest-diagnostics
       - validation-2012-html5-batch-23-media-probe
+      - validation-2012-html5-batch-24-governor-saga
   pull_request:
     branches:
       - main
