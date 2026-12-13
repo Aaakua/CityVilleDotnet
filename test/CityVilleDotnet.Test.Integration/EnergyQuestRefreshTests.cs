@@ -128,4 +128,18 @@ public class EnergyQuestRefreshTests(DatabaseFixture fixture) : IntegrationTest(
         Assert.Equal(QuestType.Active,player.Quests.Single(q=>q.Name==GovernorQuestCompatibility.Wrong).QuestType);
         Assert.Equal(gold,player.Gold);
     }
+
+    [Fact]
+    public void InvalidActionContextAndRegexDoNotInterruptOtherObjectives()
+    {
+        var player=Faker.Player(world:Faker.World(objects:[Faker.WorldObject(itemName:"res_cottage3",className:BuildingClassType.Residence)]));
+        var quest=Quest.Create("qm_test_resilient_actions",8,QuestType.Active);
+        player.Quests.Add(quest);
+        foreach(var action in new[]{"harvestByClass","harvestItemByName","harvestByKeyword","capturePreyByID","harvestResidenceByRegEx"})
+            player.HandleQuestsProgress(action);
+        player.HandleQuestsProgress("harvestByKeyword",itemName:"unknown_item");
+        player.HandleQuestsProgress("harvestResidenceByRegEx",itemName:"res_cottage3");
+        player.HandleQuestsProgress("harvestItemByName",itemName:"res_cottage3");
+        Assert.Equal(new[]{0,1,0,0,0,1,0,1},quest.Progress);
+    }
 }
