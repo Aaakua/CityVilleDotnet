@@ -1,5 +1,5 @@
 import {localPng,atlasGrid,frameRect,previewFit,pngDimensions,staticMapSprite,staticMapRect,originalPngResponse,atlasPlaybackFrame,overlapsViewport,pointBounds,selectSpriteDemand,animatedMapSprite,mapSpriteFrame} from './sprite-preview.mjs';
-import {project,depthOrder,zoomAt,hitDiamond,validateSnapshot,TILE_WIDTH,TILE_HEIGHT,footprintCorners,hitFootprint,fitCity,cityBounds,focusBounds,resizeView,dragResult,pickObject,indexVisualItems,restoreSelection,constructionProgress,infrastructureStatus,findCityObjects,focusObject} from './iso-core.mjs';
+import {project,depthOrder,zoomAt,hitDiamond,validateSnapshot,TILE_WIDTH,TILE_HEIGHT,footprintCorners,hitFootprint,fitCity,cityBounds,focusBounds,resizeView,dragResult,pickObject,indexVisualItems,restoreSelection,constructionProgress,infrastructureStatus,findCityObjects,focusObject,declaredRequirements} from './iso-core.mjs';
 const canvas=document.querySelector('#city'), ctx=canvas.getContext('2d');
 const status=document.querySelector('#status'), selection=document.querySelector('#selection');
 let visualItems=new Map(), previewSequence=0, atlasPlayer=null;
@@ -247,6 +247,23 @@ async function previewLayer(path,layer,output){
     }catch(e){if(id===previewSequence&&output.isConnected)output.textContent='No disponible: '+(e.name==='AbortError'?'Tiempo de espera agotado':e.message);}
     finally{clearTimeout(timeout);if(previewController===controller)previewController=null;bitmap?.close();}
 }
+function appendDeclaredRequirements(target,item,label){
+    const requirements=declaredRequirements(item);
+    if(!requirements)return;
+    const details=document.createElement('details'),title=document.createElement('summary');
+    title.textContent=label+' · Requisitos XML declarados (no verifica disponibilidad)';
+    details.append(title);
+    if(requirements.upgrade){
+        const p=document.createElement('p');p.textContent='Evolución declarada: '+requirements.upgrade;details.append(p);
+    }
+    for(const gate of requirements.gates){
+        const heading=document.createElement('p');heading.textContent=gate.title;details.append(heading);
+        const list=document.createElement('ul');
+        for(const key of gate.keys){const li=document.createElement('li');li.textContent=key;list.append(li);}
+        details.append(list);
+    }
+    target.append(details);
+}
 function inspectVisuals(object){
     ++previewSequence;previewController?.abort();clearAtlasPlayer();
     const panel=document.querySelector('#visual-inspector'), target=document.querySelector('#visual-groups');
@@ -273,6 +290,10 @@ function inspectVisuals(object){
         }
     }
     const item=visualItems.get(object.effectiveItemName??object.itemName)??visualItems.get(object.itemName);
+    if(object.targetBuildingName)
+        appendDeclaredRequirements(target,visualItems.get(object.targetBuildingName),'Edificio final: '+object.targetBuildingName);
+    if(item?.name!==object.targetBuildingName)
+        appendDeclaredRequirements(target,item,'Objeto actual: '+object.itemName);
     if(!item){const p=document.createElement('p');p.textContent='No hay metadatos directos para este objeto.';target.append(p);return;}
     const summary=document.createElement('p');
     summary.textContent='Objeto visual: '+(object.effectiveItemName??object.itemName)+' · Estado: '+object.state+(object.contractName?' · Contrato: '+object.contractName:'')+(object.targetBuildingName?' · Construcción: '+object.targetBuildingName+' · Etapa '+(object.constructionStage??'?'):'')+' · Huella orientada: '+(object.footprintWidth??'?')+' × '+(object.footprintHeight??'?')+' · Huella XML: '+(item.sizeX??'?')+' × '+(item.sizeY??'?')+(item.extends?' · Hereda de '+item.extends:'');
