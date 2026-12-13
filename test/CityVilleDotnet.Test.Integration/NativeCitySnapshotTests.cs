@@ -127,4 +127,18 @@ public sealed class NativeCitySnapshotTests
         };
         Assert.Equal(new NativeMaterialCount("wood",null),Assert.Single(NativeMaterialCount.ForGates([item],[new InventoryItem("wood",10),new InventoryItem("wood",-1)])));
     }
+
+    [Fact]
+    public void SnapshotPreservesTimedHarvestMetadataWithoutAdvancingSavedClock()
+    {
+        var park=new WorldObject("mun_national_park_hq_4",BuildingClassType.Municipal,null,false,-1,WorldObjectState.Planted,1,null,1234567890.0,4,8,0,9);
+        var world=new World("test",36,36,30,0,30,100,30,[],[park]);
+        var rule=new NativeHarvestRule(999.999999504,3,100);
+        var obj=Assert.Single(NativeCitySnapshot.From(new Player(),world,harvest:_=>rule).Objects);
+        Assert.Equal(park.PlantTime,obj.PlantTime);
+        Assert.Equal(rule,obj.HarvestRule);
+        Assert.Equal(WorldObjectState.Planted,park.State);
+        Assert.Equal(1234567890.0,park.PlantTime);
+        Assert.Null(Assert.Single(NativeCitySnapshot.From(new Player(),world).Objects).HarvestRule);
+    }
 }
