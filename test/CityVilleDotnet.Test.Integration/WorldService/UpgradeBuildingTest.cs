@@ -177,6 +177,7 @@ public class UpgradeBuildingTest(DatabaseFixture fixture) : IntegrationTest(fixt
             .Include(x => x.FeatureRollCounters)
             .Include(x => x.Collections)
             .Include(x => x.InventoryItems)
+            .Include(x => x.Quests)
             .FirstAsync(x => x.Id == playerId, TestContext.Current.CancellationToken);
     }
 
