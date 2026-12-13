@@ -126,3 +126,8 @@ I exposed persisted streak length, energy modifier, activation and inactivity ti
 ### validation-2012-html5-batch-14 — candidate
 
 I added a local read-only building navigator: case-insensitive multi-term search across IDs, class, item/effective/target names; independent construction and infrastructure filters; sorted results capped at 200 with total and refinement notice; globally ambiguous IDs excluded; retained result when possible; camera focus on a selected footprint or point; inspector reuse without writes. Four pure Node regressions cover search, filters, limits, duplicates and projection. Browser interaction and real city performance remain unverified. I used AI assistance.
+
+
+### validation-2012-html5-batch-15 — candidate
+
+I added direct XML gate metadata (ordered gate kinds, keys, amounts, viral and consumption attributes) and declared upgrade target/price to the native catalog. Snapshot includes the construction target's direct metadata; inspector displays it separately from the current construction site. Composite references remain references; missing or malformed amounts are not guessed. Two .NET and two Node tests cover raw extraction/display. This is not an eligibility engine, does not resolve inherited gates or nested validators, does not expose player inventory or enable write actions. Browser verification pending. I used AI assistance.
