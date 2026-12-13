@@ -38,24 +38,38 @@ public partial class Player
     }
 
     // Requires the addressed world object and every active positive energy modifier
-    // in the current world to be loaded. No other quest objectives are recalculated.
+    // or positive streak in the current world to be loaded. No unrelated objectives are recalculated.
     public void RefreshEnergyBonusObjectives()
     {
         int? total = null;
         foreach (var quest in Quests.Where(q => q.QuestType == QuestType.Active))
         {
             var tasks = QuestSettingsManager.Instance.GetItem(quest.Name)?.Tasks.Tasks;
-            if (tasks is null || !tasks.Any(t => t.Action == "haveEnergyBonus")) continue;
+            if (tasks is null || !tasks.Any(t => t.Action is "haveEnergyBonus" or "checkStreakEffect" or "countNumAtThisStreak")) continue;
             quest.EnsureTaskCount(tasks.Count);
             for (var i = 0; i < tasks.Count; i++)
             {
                 var task = tasks[i];
-                if (task.Action != "haveEnergyBonus" ||
-                    !int.TryParse(task.Total, out var required) || required <= 0 ||
-                    (long)quest.Progress[i] + quest.Purchased[i] >= required ||
-                    !int.TryParse(task.Type, out var threshold) || threshold <= 0) continue;
-                total ??= GetEnergyModifierTotal();
-                quest.Progress[i] = total.Value >= threshold ? 1 : 0;
+                if (!int.TryParse(task.Total, out var required) || required <= 0 ||
+                    (long)quest.Progress[i] + quest.Purchased[i] >= required) continue;
+                if (task.Action == "haveEnergyBonus")
+                {
+                    if (!int.TryParse(task.Type, out var threshold) || threshold <= 0) continue;
+                    total ??= GetEnergyModifierTotal();
+                    quest.Progress[i] = total.Value >= threshold ? 1 : 0;
+                }
+                else if (task.Action is "checkStreakEffect" or "countNumAtThisStreak")
+                {
+                    // Snapshot only: multi-supply counters still advance only on accepted supply.
+                    if (required != 1 || (task.Streak ?? 1) <= 0) continue;
+                    var names = (task.Type ?? "").Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+                    if (names.Length == 0) continue;
+                    var value = task.Action == "checkStreakEffect"
+                        ? GetWorld().GetStreakEffectByItemNames(names)
+                        : GetWorld().CountStreakByItemNames(names);
+                    if (value >= (task.Streak ?? 1))
+                        quest.Progress[i] = Math.Max(quest.Progress[i], 1);
+                }
             }
         }
     }
