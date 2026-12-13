@@ -15,6 +15,9 @@ public sealed class Finish(CityVilleDbContext context) : AmfService<FinishReques
 {
     public override async Task<ASObject> HandlePacket(FinishRequest request, Guid playerId, CancellationToken cancellationToken)
     {
+        if (request.Building?.Position is null)
+            return new CityVilleResponse().Error(GameErrorType.InvalidData);
+
         var player = await context.Set<Player>()
             .AsSplitQuery()
             .Include(x => x.Worlds.Where(w => w.Type == w.Player!.LastPlayedWorldType))
