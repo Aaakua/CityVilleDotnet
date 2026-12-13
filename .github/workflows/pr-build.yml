@@ -60,6 +60,7 @@ on:
       - validation-2012-lab-batch-28-archive-atlases
       - validation-2012-lab-batch-29-fortune-island
       - validation-2012-lab-batch-30-macro-safety
+      - validation-2012-lab-batch-31-shared-archive
   pull_request:
     branches:
       - main
