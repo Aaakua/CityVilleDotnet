@@ -112,6 +112,7 @@ public partial class Player
         if (StaticLogger.IsReady()) StaticLogger.Current.LogDebug("Handle quest actionType = {ActionType}, className = {ClassName}, itemName = {ItemName}, amount = {Amount}", actionType, className, itemName, amount);
 
         var calculatedResults = new Dictionary<string, int>();
+        int? energyModifierTotal = null;
         var gameItem = itemName is not null ? GameSettingsManager.Instance.GetItem(itemName) : null;
 
         foreach (var quest in Quests.Where(x => x.QuestType == QuestType.Active))
@@ -423,7 +424,8 @@ public partial class Player
                     {
                         var names = splitType ?? [taskType];
 
-                        quest.Progress[index] = names.Max(GetMasteryLevel);
+                        if (names.Length > 0 && names.All(n => !string.IsNullOrWhiteSpace(n)))
+                            quest.Progress[index] = names.Max(GetMasteryLevel);
                         continue;
                     }
                     case "countStorageObjectsByType":
@@ -455,7 +457,11 @@ public partial class Player
                         continue;
                     }
                     case "haveEnergyBonus":
-                        quest.Progress[index] = int.TryParse(taskType, out var energyBonus) && GetEnergyModifierTotal() >= energyBonus ? 1 : 0;
+                        if (int.TryParse(taskType, out var energyBonus) && energyBonus > 0)
+                        {
+                            energyModifierTotal ??= GetEnergyModifierTotal();
+                            quest.Progress[index] = energyModifierTotal.Value >= energyBonus ? 1 : 0;
+                        }
                         continue;
                     case "countWorldObjectByKeyword":
                         if (!calculatedResults.TryGetValue(resultKey, out value))
@@ -472,8 +478,17 @@ public partial class Player
                         quest.Progress[index] = value;
                         continue;
                     case "checkThemeparkSlots":
-                        quest.Progress[index] = GetWorld().GetMaxFilledSlots(splitType ?? [taskType], task.Slots?.Split(',').Select(int.Parse).ToList() ?? []);
+                    {
+                        var slots = new List<int>();
+                        var valid = true;
+                        foreach (var token in task.Slots?.Split(',') ?? [])
+                        {
+                            if (!int.TryParse(token, out var slot)) { valid = false; break; }
+                            slots.Add(slot);
+                        }
+                        if (valid) quest.Progress[index] = GetWorld().GetMaxFilledSlots(splitType ?? [taskType], slots);
                         continue;
+                    }
                     case "countAnimalsObjects":
                         if (!calculatedResults.TryGetValue(resultKey, out value))
                             calculatedResults[resultKey] = value = GetWorld().CountZooAnimals(taskType);
@@ -529,7 +544,7 @@ public partial class Player
 
                         continue;
                     case "haveEachCar":
-                        if ((splitType ?? [taskType]).All(x => GetCarAmount(x) > 0))
+                        if ((splitType ?? [taskType]) is { Length: > 0 } carNames && carNames.All(x => !string.IsNullOrWhiteSpace(x) && GetCarAmount(x) > 0))
                         {
                             quest.Progress[index] = 1;
                         }
@@ -549,11 +564,11 @@ public partial class Player
                     case "getExpansionByCoord":
                     {
                         // x,y[,worldId]
-                        var coords = taskType.Split(',');
+                        var coords = taskType.Split(',', StringSplitOptions.TrimEntries);
+                        if (coords.Length is < 2 or > 3 || !int.TryParse(coords[0], out var x) || !int.TryParse(coords[1], out var y)) continue;
+                        if (coords.Length == 3 && coords[2] != GetWorld().Type.ToDescriptionString()) continue;
 
-                        if (coords.Length > 2 && coords[2] != GetWorld().Type.ToDescriptionString()) continue;
-
-                        if (GetWorld().IsPointInTerritory(int.Parse(coords[0]), int.Parse(coords[1])))
+                        if (GetWorld().IsPointInTerritory(x, y))
                         {
                             quest.Progress[index] = 1;
                         }
