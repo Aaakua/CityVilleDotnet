@@ -156,3 +156,8 @@ With AI assistance, I retained an event cursor for forward playback, rebuilt on 
 ### HTML5 batch 21 — declared evolution paths
 
 With AI assistance, I added authenticated read-only lookup of explicit upgrade targets for saved buildings, starting from the saved item. I bounded chains to 32 steps and reported cycles and missing targets, retained raw prices and exposed the path in the inspector. Four synthetic cases include a 20-level chain. This does not infer absolute level, eligibility, random or inherited upgrades.
+
+
+### HTML5 batch 22 — campaign and theater diagnostics
+
+With AI assistance, I added authenticated read-only inspection of related quest definitions and saved status (up to 256), tasks, progress, purchased counters, level/population gates, experiments, missing sequels and ambiguous rows. Three synthetic tests. No availability inference or wonder unlocks. The exact reported vampire voter's ID is still unknown; local XML and client testing are required.
