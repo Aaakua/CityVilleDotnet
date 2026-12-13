@@ -136,3 +136,8 @@ I added direct XML gate metadata (ordered gate kinds, keys, amounts, viral and c
 ### validation-2012-html5-batch-16 — candidate
 
 I added read-only material counts for the authenticated player's exact inventory keys referenced by direct gate metadata of visible objects and construction targets. Only un-stored inventory is counted; irrelevant items, crew and composite reference names are excluded unless independently referenced as real material keys. Missing stock is zero; malformed negative or duplicate client entries remain unknown. The inspector shows recorded quantities without claiming all gates are satisfied, reserving items, or writing saves. Two .NET and two Node regressions cover scoped counts, malformed quantities and gate distinctions. Inherited and nested conditions and real browser performance still require validation. I used AI assistance.
+
+
+### HTML5 batch 18 — prototype performance
+
+With AI assistance, I cached terrain projection and searchable metadata per snapshot, clipped off-screen terrain with a stroke margin, bounded materialized search results, reused a number formatter, removed per-tick sprite-plan array copies and avoided redundant footprint projection during picking. Four Node tests cover clipping, camera scaling, search and fallback picking. No original art, projection, rules or saves changed; real-browser benchmarks remain pending.
