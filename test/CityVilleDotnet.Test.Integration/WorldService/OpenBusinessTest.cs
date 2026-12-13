@@ -148,4 +148,37 @@ public class OpenBusinessTest(DatabaseFixture fixture) : IntegrationTest(fixture
         Assert.Equal(100,saved.Goods);
         Assert.Equal(WorldObjectState.Closed,saved.GetWorld().GetBuildingById(5)!.State);
     }
+
+    [Theory]
+    [InlineData(10,4, false,10,4)]
+    [InlineData(10,5, true,0,0)]
+    [InlineData(15,5, true,0,5)]
+    [InlineData(0,15, true,0,0)]
+    public async Task OpenBusiness_MixedGoodsSupplyIsAtomic(int goods,int premium,bool success,int expectedGoods,int expectedPremium)
+    {
+        var business=Faker.WorldObject(itemName:"test_bus",className:BuildingClassType.Business,state:WorldObjectState.Closed);
+        var player=Faker.Player(world:Faker.World(objects:[business]));
+        player.SetGoods(goods);player.SetPremiumGoods(premium);
+        await Context.AddAsync(player,TestContext.Current.CancellationToken);
+        await Context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        Context.ChangeTracker.Clear();
+        var handler=new OpenBusiness(Context);
+        var request=CreateOpenBusinessRequest(business.WorldFlatId);
+        if(success)
+        {
+            var response=await handler.HandlePacket(request,player.Id,TestContext.Current.CancellationToken);
+            Assert.Equal(0,Convert.ToInt32(response["errorType"]));
+        }
+        else
+        {
+            var ex=await Assert.ThrowsAsync<DomainException>(()=>handler.HandlePacket(request,player.Id,TestContext.Current.CancellationToken));
+            Assert.Equal(GameErrorType.NotEnoughMoney,ex.Reason);
+        }
+        await Context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        Context.ChangeTracker.Clear();
+        var saved=await Context.Set<Player>().Include(x=>x.Worlds).ThenInclude(x=>x.Objects)
+            .FirstAsync(x=>x.Id==player.Id,TestContext.Current.CancellationToken);
+        Assert.Equal(expectedGoods,saved.Goods);Assert.Equal(expectedPremium,saved.PremiumGoods);
+        Assert.Equal(success?WorldObjectState.Open:WorldObjectState.Closed,saved.GetWorld().GetBuildingById(business.WorldFlatId)!.State);
+    }
 }
