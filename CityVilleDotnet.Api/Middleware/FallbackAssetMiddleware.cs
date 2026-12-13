@@ -442,9 +442,10 @@ public class FallbackAssetMiddleware(
                 // Read only a bounded snapshot. A huge or growing recovered
                 // file must not consume arbitrary memory before PNG validation.
                 await using var stream = File.OpenRead(source);
-                if (stream.Length is < 33 or > 8_388_608)
+                var length = stream.Length;
+                if (length is < 33 or > 8_388_608)
                     throw new InvalidDataException("Icon donor exceeds byte budget");
-                var original = new byte[(int)stream.Length];
+                var original = new byte[(int)length];
                 await stream.ReadExactlyAsync(original, context.RequestAborted);
                 if (stream.ReadByte() != -1)
                     throw new InvalidDataException("Icon donor changed during read");
