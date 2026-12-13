@@ -34,7 +34,8 @@
         const cvQuality = cvOptions.get("quality");
         function cvShowEngineError() {
             const show = () => {
-                cvShowEngineError();
+                const notice = document.getElementById("cvLocalEngineError");
+                if (notice) notice.hidden = false;
             };
             if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", show, {once:true});
             else show();
@@ -124,8 +125,7 @@
             }
             } catch (error) {
                 console.error("CityVille emulator initialization failed", error);
-                const notice = document.getElementById("cvLocalEngineError");
-                if (notice) notice.hidden = false;
+                cvShowEngineError();
             }
 		</script>
 	}
