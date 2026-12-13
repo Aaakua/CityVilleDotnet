@@ -14,7 +14,7 @@ internal sealed class RequestManualQuest(CityVilleDbContext context, ILogger<Req
 {
     public override async Task<ASObject> HandlePacket(object[] @params, Guid playerId, CancellationToken cancellationToken)
     {
-        if (@params.Length < 1)
+        if (@params is not { Length: > 0 })
             return GatewayService.CreateEmptyResponse();
 
         if (@params[0] is not string questName || string.IsNullOrWhiteSpace(questName))
@@ -24,14 +24,15 @@ internal sealed class RequestManualQuest(CityVilleDbContext context, ILogger<Req
             .AsSplitQuery()
             .Include(x => x.Quests)
             .Include(x => x.InventoryItems)
-            .Include(x => x.Worlds.Where(w => w.Type == w.Player!.LastPlayedWorldType))
+            .Include(x => x.Worlds.Where(w => w.Type == w.Player!.LastPlayedWorldType)).ThenInclude(w => w.Objects)
             .FirstOrDefaultAsync(x => x.Id == playerId, cancellationToken);
 
         if (player is null)
             throw new Exception("Player not found");
 
         if (player.Quests.Any(x => x.Name == questName))
-            return new CityVilleResponse().Data(new ASObject { { "questStarted", 0 } });
+            return new CityVilleResponse().Data(new ASObject { { "questStarted", 0 } }).MetaData(new ASObject
+            { ["QuestComponent"] = AmfConverter.Convert(player.Quests.ToQuestComponent()) });
 
         var quest = QuestSettingsManager.Instance.GetItem(questName);
 
@@ -48,6 +49,9 @@ internal sealed class RequestManualQuest(CityVilleDbContext context, ILogger<Req
         if (!player.StartQuest(quest))
             return new CityVilleResponse().Data(new ASObject { { "questStarted", 0 } });
 
+        player.RefreshPowerTimers();
+        player.RefreshEnergyBonusObjectives();
+        player.RefreshGlassFactoryObjectives();
         await context.SaveChangesAsync(cancellationToken);
 
         logger.LogDebug("Started new quest {QuestName}", questName);
