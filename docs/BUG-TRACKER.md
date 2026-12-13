@@ -225,3 +225,8 @@ With AI assistance I audited 49 referenced explode/macroObject rectangles in the
 ### Lab 31 — shared archive recovery
 
 With AI assistance I selectively ported the 24 audited routes and tests from Classic 21, which passed before and after integration. Lab media and atlas handling are preserved; no whole-branch merge or save changes. CI and client verification pending.
+
+
+### Lab 32 — harvest and quest progress
+
+With AI assistance I corrected harvest quest refresh: when active quests exist, I load all world objects and quest history before evaluation. A stale construction position returns ForceReload without material consumption. Synthetic SQL regressions. This does not establish that energy or vampire quests work in the client; not all object navigations are loaded and full-query cost is not yet optimized.
