@@ -4,7 +4,7 @@ const canvas=document.querySelector('#city'), ctx=canvas.getContext('2d');
 const status=document.querySelector('#status'), selection=document.querySelector('#selection');
 let visualItems=new Map(), previewSequence=0, atlasPlayer=null;
 function clearAtlasPlayer(){atlasPlayer?.dispose();atlasPlayer=null;}
-let terrain=[],objectIndex=[],materialCounts=new Map();
+let terrain=[],objectIndex=[],materialCounts=new Map(),upgradeChains=new Map();
 let city=null, view={x:0,y:0,zoom:1}, selected=null, drag=null, objects=[], requestId=0, width=0,height=0;
 let dpr=1, frame=0, snapshotController=null, previewController=null;
 const geometry=new Map(), spritePlans=new Map(), sprites=new Map();
@@ -152,6 +152,7 @@ async function load(){
         const retained=restoreSelection(nextObjects,selected);
         city=next;objects=nextObjects;selected=retained?.id??null;geometry.clear();for(const o of objects)geometry.set(o.id,footprintCorners(o));
         terrain=terrainPlan(next.rects);objectIndex=buildObjectSearchIndex(objects);materialCounts=indexMaterialCounts(next.materialCounts);
+        upgradeChains=new Map((Array.isArray(next.upgradeChains)?next.upgradeChains:[]).filter(c=>c&&typeof c.root==='string'&&Array.isArray(c.steps)).map(c=>[c.root,c]));
         const d=summarizeCityDiagnostics(objects);
         document.querySelector('#city-diagnostics').textContent='Obras: '+d.construction+' · En puerta: '+d.atGate+' · Inconsistentes: '+d.invalidConstruction+
             ' · Infraestructura: '+d.infrastructure+' · Inconsistente: '+d.invalidInfrastructure+' · Activación registrada: '+d.recordedActive+
@@ -299,6 +300,13 @@ function inspectVisuals(object){
         appendDeclaredRequirements(target,visualItems.get(object.targetBuildingName),'Edificio final: '+object.targetBuildingName);
     if(item?.name!==object.targetBuildingName)
         appendDeclaredRequirements(target,item,'Objeto actual: '+object.itemName);
+    const chain=upgradeChains.get(object.targetBuildingName??object.itemName);
+    if(chain){
+        const details=document.createElement('details'),title=document.createElement('summary'),list=document.createElement('ol');
+        title.textContent='Cadena de evolución XML desde este objeto ('+chain.steps.length+' pasos declarados)';details.append(title);
+        for(const step of chain.steps.slice(0,32)){const li=document.createElement('li');li.textContent=step.from+' → '+step.target+(step.price==null?'':' · cashcost='+step.price);list.append(li);}
+        details.append(list);const note=document.createElement('p');note.textContent=({end:'Fin de referencias directas',cycle:'Referencia circular',missing:'Destino ausente',limit:'Límite de 32 pasos'})[chain.status]??'Estado desconocido';note.textContent+=' · No confirma nivel absoluto ni elegibilidad.';details.append(note);target.append(details);
+    }
     if(!item){const p=document.createElement('p');p.textContent='No hay metadatos directos para este objeto.';target.append(p);return;}
     const summary=document.createElement('p');
     summary.textContent='Objeto visual: '+(object.effectiveItemName??object.itemName)+' · Estado: '+object.state+(object.contractName?' · Contrato: '+object.contractName:'')+(object.targetBuildingName?' · Construcción: '+object.targetBuildingName+' · Etapa '+(object.constructionStage??'?'):'')+' · Huella orientada: '+(object.footprintWidth??'?')+' × '+(object.footprintHeight??'?')+' · Huella XML: '+(item.sizeX??'?')+' × '+(item.sizeY??'?')+(item.extends?' · Hereda de '+item.extends:'');
