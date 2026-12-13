@@ -96,6 +96,13 @@ public sealed class AuditedArchiveAliasTests : IDisposable
     [InlineData("/assets/npcs/car_rustytruck/car_rustytruck_W.png","/assets/NPC/Car_rustytruck/car_rustytruck_W.png",48,35)]
     [InlineData("/assets/airportUpgrades/content/mun_russia_ballet/mun_russia_ballet_SE.png","/assets/municipals/mun_russia_ballet/mun_russia_ballet_SE.png",179,148)]
     [InlineData("/assets/airportUpgrades/content/mun_russia_ballet/mun_russia_ballet_SW.png","/assets/municipals/mun_russia_ballet/mun_russia_ballet_SW.png",196,148)]
+    [InlineData("/assets/holiday/LakeHoliday/deco_carolers/SE_people_dog_45_98x72.png","/assets/decorations/deco_carolers/SE_people_dog_45_98x72.png",686,504)]
+    [InlineData("/assets/holiday/LakeHoliday/deco_carolers/SW_people_dog_45_98x72.png","/assets/decorations/deco_carolers/SW_people_dog_45_98x72.png",686,504)]
+    [InlineData("/assets/holiday/LakeHoliday/deco_super_snow_fort/deco_super_snow_fort_SW.png","/assets/decorations/deco_super_snow_fort/deco_super_snow_fort_SW.png",106,165)]
+    [InlineData("/assets/holiday/LakeHoliday/deco_tree_shoppers/deco_tree_shoppers_teaser_SE.png","/assets/decorations/deco_tree_shoppers/deco_tree_shoppers_teaser_SE.png",94,100)]
+    [InlineData("/assets/holiday/LakeHoliday/deco_tree_shoppers/deco_tree_shoppers_teaser_SW.png","/assets/decorations/deco_tree_shoppers/deco_tree_shoppers_teaser_SW.png",94,100)]
+    [InlineData("/assets/holiday/LakeHoliday/deco_tree_shoppers/SE_deco_tree_shoppers_teaser_anim_45_74x46.png","/assets/decorations/deco_tree_shoppers/SE_deco_tree_shoppers_teaser_anim_45_74x46.png",518,322)]
+    [InlineData("/assets/holiday/LakeHoliday/deco_tree_shoppers/SW_deco_tree_shoppers_teaser_anim_45_74x46.png","/assets/decorations/deco_tree_shoppers/SW_deco_tree_shoppers_teaser_anim_45_74x46.png",518,322)]
     public void ResolvesOnlyAuditedDonorWithMatchingGeometry(string request,string donor,int width,int height)
     {
         var path=Path.Combine(root,donor.TrimStart('/'));
