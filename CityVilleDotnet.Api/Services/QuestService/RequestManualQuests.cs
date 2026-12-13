@@ -30,6 +30,7 @@ public class RequestManualQuests(CityVilleDbContext context, ILogger<RequestManu
 
         foreach (var questName in request.Quests)
         {
+            if (string.IsNullOrWhiteSpace(questName)) continue;
             var questItem = QuestSettingsManager.Instance.GetItem(questName);
 
             if (questItem is null)
@@ -43,12 +44,9 @@ public class RequestManualQuests(CityVilleDbContext context, ILogger<RequestManu
             if (questItem.RequiredLevel is not null && player.Level < questItem.RequiredLevel) continue;
             if (questItem.RequiredPopulation is not null && player.GetWorld().Population < questItem.RequiredPopulation) continue;
 
-            var newQuest = Quest.Create(questName, questItem.Tasks.Tasks.Count, QuestType.Active);
-            player.Quests.Add(newQuest);
+            if (!player.StartQuest(questItem)) continue;
 
             logger.LogDebug("Starting quest {QuestName}", questName);
-
-            player.GrantQuestStartItems(questItem);
 
             results.Add(new ASObject
             {
