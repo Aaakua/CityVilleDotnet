@@ -35,7 +35,7 @@ export function footprintCorners(o){
     return [[o.x,o.y],[o.x+w,o.y],[o.x+w,o.y+h],[o.x,o.y+h]].map(([x,y])=>project(x,y,o.z));
 }
 export function hitFootprint(o,view,px,py){
-    if(!footprintCorners(o))return null;
+    if(![o.footprintWidth,o.footprintHeight].every(v=>Number.isSafeInteger(v)&&v>0))return null;
     const p=unproject((px-view.x)/view.zoom,(py-view.y)/view.zoom,o.z);
     return p.x>=o.x&&p.y>=o.y&&p.x<=o.x+o.footprintWidth&&p.y<=o.y+o.footprintHeight;
 }
@@ -49,6 +49,20 @@ export function fitCity(points,width,height,padding=32){
     // Fitting must not impose a minimum zoom: distant infrastructure can exceed the viewport.
     const zoom=Math.min(.95,Math.max(1,width-2*pad)/Math.max(1,maxX-minX),Math.max(1,height-2*pad)/Math.max(1,maxY-minY));
     return {x:width/2-(minX+maxX)*zoom/2,y:height/2-(minY+maxY)*zoom/2,zoom};
+}
+// Cache projected terrain once per snapshot; clip only its schematic polygon,
+// never infer the bounds of an original sprite from the ground footprint.
+export function terrainPlan(rects){
+    return rects.map(r=>{
+        const corners=[project(r.x,r.y),project(r.x+r.width,r.y),project(r.x+r.width,r.y+r.height),project(r.x,r.y+r.height)];
+        const xs=corners.map(p=>p.x),ys=corners.map(p=>p.y);
+        return {corners,minX:Math.min(...xs),maxX:Math.max(...xs),minY:Math.min(...ys),maxY:Math.max(...ys)};
+    });
+}
+export function visibleTerrainPolygon(plan,view,width,height){
+    if(view.x+plan.maxX*view.zoom < -1 || view.y+plan.maxY*view.zoom < -1 ||
+       view.x+plan.minX*view.zoom > width+1 || view.y+plan.minY*view.zoom > height+1)return null;
+    return plan.corners.map(p=>({x:view.x+p.x*view.zoom,y:view.y+p.y*view.zoom}));
 }
 export function cityBounds(city){
     return [...city.rects.flatMap(r=>[project(r.x,r.y),project(r.x+r.width,r.y),project(r.x+r.width,r.y+r.height),project(r.x,r.y+r.height)]),
@@ -75,8 +89,9 @@ export function dragResult(drag,point,threshold=4){
 }
 export function pickObject(objects,view,x,y){
     for(let i=objects.length-1;i>=0;i--){
-        const object=objects[i],p=project(object.x,object.y,object.z);
-        const hit=hitFootprint(object,view,x,y)??hitDiamond(x,y,view.x+p.x*view.zoom,view.y+p.y*view.zoom,view.zoom);
+        const object=objects[i];
+        let hit=hitFootprint(object,view,x,y);
+        if(hit===null){const p=project(object.x,object.y,object.z);hit=hitDiamond(x,y,view.x+p.x*view.zoom,view.y+p.y*view.zoom,view.zoom);}
         if(hit)return object;
     }
     return null;
@@ -139,20 +154,30 @@ export function infrastructureStatus(object){
 
 // Read-only navigator for special buildings and construction sites. Duplicate
 // IDs are not selectable, even if only one of the duplicates matches a filter.
-export function findCityObjects(objects,query='',category='all',limit=200){
-    if(!Number.isSafeInteger(limit)||limit<1||limit>500)return {total:0,items:[]};
+export function buildObjectSearchIndex(objects){
     const counts=new Map();
     for(const o of objects)counts.set(o.id,(counts.get(o.id)??0)+1);
+    const entries=[];
+    for(const o of objects){
+        if(counts.get(o.id)!==1)continue;
+        entries.push({object:o,construction:constructionProgress(o)!==null,infrastructure:infrastructureStatus(o)!==null,
+            text:[o.id,o.itemName,o.effectiveItemName,o.targetBuildingName,o.className].filter(v=>v!=null).join(' ').toLowerCase()});
+    }
+    return entries.sort((a,b)=>a.object.id-b.object.id);
+}
+export function searchObjectIndex(index,query='',category='all',limit=200){
+    if(!Number.isSafeInteger(limit)||limit<1||limit>500||!['all','construction','infrastructure'].includes(category))return {total:0,items:[]};
     const terms=String(query).trim().toLowerCase().split(/\s+/).filter(Boolean);
-    const items=objects.filter(o=>{
-        if(counts.get(o.id)!==1)return false;
-        if(category==='construction'&&!constructionProgress(o))return false;
-        if(category==='infrastructure'&&!infrastructureStatus(o))return false;
-        if(!['all','construction','infrastructure'].includes(category))return false;
-        const text=[o.id,o.itemName,o.effectiveItemName,o.targetBuildingName,o.className].filter(v=>v!=null).join(' ').toLowerCase();
-        return terms.every(term=>text.includes(term));
-    }).sort((a,b)=>a.id-b.id);
-    return {total:items.length,items:items.slice(0,limit)};
+    const items=[];let total=0;
+    for(const entry of index){
+        if(category==='construction'&&!entry.construction || category==='infrastructure'&&!entry.infrastructure)continue;
+        if(!terms.every(term=>entry.text.includes(term)))continue;
+        ++total;if(items.length<limit)items.push(entry.object);
+    }
+    return {total,items};
+}
+export function findCityObjects(objects,query='',category='all',limit=200){
+    return searchObjectIndex(buildObjectSearchIndex(objects),query,category,limit);
 }
 export function focusObject(object,width,height){
     if(!object)return null;
