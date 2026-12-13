@@ -318,7 +318,20 @@ function renderGovernorCampaign(campaign){
         for(const group of act.groups??[]){
             const details=document.createElement('details'),summary=document.createElement('summary'),list=document.createElement('ol');
             summary.textContent=group.name+' · '+group.completed+'/'+(group.quests??[]).length+' · '+group.status;details.append(summary);
-            for(const quest of group.quests??[]){const li=document.createElement('li');li.textContent=quest.name+' · '+quest.status+(quest.linkMismatch?' · Enlace ausente/incorrecto hacia '+quest.expectedNext:'');list.append(li);}
+            if(group.firstUnresolved){const note=document.createElement('p');note.textContent='Primer registro no completado: '+group.firstUnresolved+(group.completedAfterGap?' · Completadas después: '+group.completedAfterGap:'')+' (no implica elegibilidad)';details.append(note);}
+            for(const quest of group.quests??[]){
+                const li=document.createElement('li'), notes=[];
+                if(quest.linkMismatch)notes.push('Enlace ausente/incorrecto hacia '+quest.expectedNext);
+                if(quest.parentMismatch)notes.push('Predecesor declarado '+(quest.parent??'?')+'; orden del grupo '+quest.expectedPrevious);
+                if(quest.expectedNext)notes.push('Siguiente '+quest.expectedNext+': '+(quest.nextStatus??'?'));
+                if(quest.missingLinks?.length)notes.push('Secuelas sin definición: '+quest.missingLinks.join(', '));
+                if(quest.ambiguousLinks?.length)notes.push('Secuelas ambiguas: '+quest.ambiguousLinks.join(', '));
+                if(quest.duplicateLinks)notes.push('Secuelas repetidas');
+                if(quest.selfLink)notes.push('Referencia a sí misma');
+                if(quest.repeatedAcrossGroups)notes.push('Repetida en grupos');
+                li.textContent=quest.name+' · '+quest.status+(notes.length?' · '+notes.join(' · '):'');
+                list.append(li);
+            }
             details.append(list);section.append(details);
         }
         panel.append(section);
