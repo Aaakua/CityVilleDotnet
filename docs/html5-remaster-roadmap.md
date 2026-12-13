@@ -191,3 +191,8 @@ With AI assistance I ported only the 24 routes and tests from CI-approved Classi
 ### HTML5 batch 28 — layered composition
 
 With AI assistance I audited archive groups: 1,771 have two to eight surviving layers under an initial filter, not all supported by the renderer. I added explicit compatible-group preview using XML order, offsets, cells and FPS; up to eight layers, excludes shaders and unresolved anchors, bounds bytes and pixels, pauses and releases bitmaps. It does not reproduce Flash anchors or change the map or saves. Node regressions and browser validation pending.
+
+
+### HTML5 batch 29 — on-demand animation redraw
+
+With AI assistance I changed animation sampling to compare rendered visible atlas cells and request redraw only when a cell changes, rather than scanning all sprite plans each tick. Slow, static and one-frame atlas regressions. Actual FPS has not been measured. I also ported 63 routes and tests previously approved in Classic 23, without proprietary assets. CI and browser validation pending.
