@@ -161,3 +161,8 @@ With AI assistance, I added authenticated read-only lookup of explicit upgrade t
 ### HTML5 batch 22 — campaign and theater diagnostics
 
 With AI assistance, I added authenticated read-only inspection of related quest definitions and saved status (up to 256), tasks, progress, purchased counters, level/population gates, experiments, missing sequels and ambiguous rows. Three synthetic tests. No availability inference or wonder unlocks. The exact reported vampire voter's ID is still unknown; local XML and client testing are required.
+
+
+### HTML5 batch 23 — local media diagnostics
+
+With AI assistance, I added FLV/SWF/ISO BMFF/EBML/Ogg header inspection, a 128 MiB cap, voluntary local blob playback, codec error messages and cleanup on file changes/page exit. No Flash execution, uploads or SWF cutscene replacement; header detection does not certify codecs. Synthetic Node tests.
