@@ -392,9 +392,24 @@ public class FallbackAssetMiddleware(
             var stem = $"/assets/municipals/mun_powerstation/dtwn_mun_powerstation{stage:00}";
             result[stem + "_104.png"] = stem + "_icon.png";
         }
+        foreach (var pair in Audited104Portraits) result[pair.Key] = pair.Value;
         foreach (var path in mapArt) result.Remove(path);
         return result;
     }
+
+    // Exact 2012 portrait paths; never infer a map sprite from a filename.
+    private static readonly Dictionary<string, string> Audited104Portraits = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["/assets/neighborhoods/neig_neighborhood22/neig_neighborhood22_lv4_104.png"] = "/assets/neighborhoods/neig_neighborhood22/neig_neighborhood22_lv4_icon.png",
+        ["/assets/area51/mun_area51/mun_area51_lv1_104.png"] = "/assets/area51/mun_area51/mun_area51_lv1_icon.png",
+        ["/assets/area51/mun_area51/mun_area51_lv2_104.png"] = "/assets/area51/mun_area51/mun_area51_lv2_icon.png",
+        ["/assets/area51/mun_area51/mun_area51_lv3_104.png"] = "/assets/area51/mun_area51/mun_area51_lv3_icon.png",
+        ["/assets/area51/mun_area51/mun_area51_lv4_104.png"] = "/assets/area51/mun_area51/mun_area51_lv4_icon.png",
+        ["/assets/area51/mun_area51/mun_area51_lv6_104.png"] = "/assets/area51/mun_area51/mun_area51_lv6_icon.png",
+        ["/assets/wonders/the_louvre/won_museum_104.png"] = "/assets/wonders/the_louvre/won_museum_icon.png",
+        ["/assets/wonders/sydney_opera/won_operahouse_SW_104.png"] = "/assets/wonders/sydney_opera/won_operahouse_SW_icon.png",
+        ["/assets/municipals/mun_gumdrop_factory/mun_gumdrop_factory_104.png"] = "/assets/municipals/mun_gumdrop_factory/mun_gumdrop_factory_icon.png",
+    };
 
     private async Task<bool> TryRecoverUiIconAsync(HttpContext context, string requestPath)
     {
@@ -405,15 +420,24 @@ public class FallbackAssetMiddleware(
         var sizeMatch = Regex.Match(requestPath, @"_(32|40|48|50|64|75|80|90|96|100|120|128|150|160|192|200|256)x\1(?:_icon|_burst)?\.png$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         var defaultSize = requestPath.StartsWith("/assets/missions/", StringComparison.OrdinalIgnoreCase) ? 64 : 75;
         var size = sizeMatch.Success && int.TryParse(sizeMatch.Groups[1].Value, out var parsedSize) ? parsedSize :
-            requestPath.StartsWith("/assets/municipals/mun_powerstation/", StringComparison.OrdinalIgnoreCase) &&
-            requestPath.EndsWith("_104.png", StringComparison.OrdinalIgnoreCase) ? 104 : defaultSize;
+            (Audited104Portraits.ContainsKey(requestPath) ||
+            (requestPath.StartsWith("/assets/municipals/mun_powerstation/", StringComparison.OrdinalIgnoreCase) &&
+            requestPath.EndsWith("_104.png", StringComparison.OrdinalIgnoreCase))) ? 104 : defaultSize;
         byte[]? bytes = null;
         if (donor is not null && FindCaseInsensitiveAsset(env.WebRootPath, donor) is { } source)
         {
             try
             {
-                // Decode and serve the same snapshot; do not read the donor twice.
-                var original = await File.ReadAllBytesAsync(source, context.RequestAborted);
+                // Read only a bounded snapshot. A huge or growing recovered
+                // file must not consume arbitrary memory before PNG validation.
+                await using var stream = File.OpenRead(source);
+                var length = stream.Length;
+                if (length is < 33 or > 8_388_608)
+                    throw new InvalidDataException("Icon donor exceeds byte budget");
+                var original = new byte[(int)length];
+                await stream.ReadExactlyAsync(original, context.RequestAborted);
+                if (stream.ReadByte() != -1)
+                    throw new InvalidDataException("Icon donor changed during read");
                 if (original.Length < 33 ||
                     !original.AsSpan(0, 8).SequenceEqual(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }) ||
                     BinaryPrimitives.ReadUInt32BigEndian(original.AsSpan(8, 4)) != 13 ||
@@ -421,7 +445,7 @@ public class FallbackAssetMiddleware(
                     throw new InvalidDataException("Icon donor is not a PNG");
                 var sourceWidth = BinaryPrimitives.ReadInt32BigEndian(original.AsSpan(16, 4));
                 var sourceHeight = BinaryPrimitives.ReadInt32BigEndian(original.AsSpan(20, 4));
-                if (sourceWidth <= 0 || sourceHeight <= 0 || (long)sourceWidth * sourceHeight > 32_000_000)
+                if (sourceWidth <= 0 || sourceHeight <= 0 || sourceWidth > 8192 || sourceHeight > 8192 || (long)sourceWidth * sourceHeight > 8_000_000)
                     throw new InvalidDataException("Invalid icon donor dimensions");
                 using var image = SKBitmap.Decode(original);
                 if (image is null || image.Width != sourceWidth || image.Height != sourceHeight)
