@@ -196,3 +196,8 @@ With AI assistance I audited archive groups: 1,771 have two to eight surviving l
 ### HTML5 batch 29 — on-demand animation redraw
 
 With AI assistance I changed animation sampling to compare rendered visible atlas cells and request redraw only when a cell changes, rather than scanning all sprite plans each tick. Slow, static and one-frame atlas regressions. Actual FPS has not been measured. I also ported 63 routes and tests previously approved in Classic 23, without proprietary assets. CI and browser validation pending.
+
+
+### HTML5 batch 30 — canvas budget
+
+With AI assistance I bounded the map canvas to eight million pixels and 8192 per side, adjusting render scale without changing CSS coordinates or camera. Sprite decodes that finish after their timeout are discarded. Synthetic large-screen and invalid-input tests. Actual performance remains unmeasured; CI pending.
