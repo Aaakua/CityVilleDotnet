@@ -153,6 +153,7 @@ async function load(){
         city=next;objects=nextObjects;selected=retained?.id??null;geometry.clear();for(const o of objects)geometry.set(o.id,footprintCorners(o));
         terrain=terrainPlan(next.rects);objectIndex=buildObjectSearchIndex(objects);materialCounts=indexMaterialCounts(next.materialCounts);
         upgradeChains=new Map((Array.isArray(next.upgradeChains)?next.upgradeChains:[]).filter(c=>c&&typeof c.root==='string'&&Array.isArray(c.steps)).map(c=>[c.root,c]));
+        renderQuestDiagnostics(next.questDiagnostics);
         const d=summarizeCityDiagnostics(objects);
         document.querySelector('#city-diagnostics').textContent='Obras: '+d.construction+' · En puerta: '+d.atGate+' · Inconsistentes: '+d.invalidConstruction+
             ' · Infraestructura: '+d.infrastructure+' · Inconsistente: '+d.invalidInfrastructure+' · Activación registrada: '+d.recordedActive+
@@ -252,6 +253,20 @@ async function previewLayer(path,layer,output){
         }
     }catch(e){if(id===previewSequence&&output.isConnected)output.textContent='No disponible: '+(e.name==='AbortError'?'Tiempo de espera agotado':e.message);}
     finally{clearTimeout(timeout);if(previewController===controller)previewController=null;bitmap?.close();}
+}
+function renderQuestDiagnostics(records){
+    const panel=document.querySelector('#quest-diagnostics');panel.replaceChildren();
+    for(const quest of (Array.isArray(records)?records:[]).slice(0,256)){
+        const details=document.createElement('details'),heading=document.createElement('summary');
+        heading.textContent=quest.name+' · '+quest.status;details.append(heading);
+        const info=document.createElement('p');info.textContent='Inicio: '+(quest.spawnsFrom??'?')+' · Visible: '+(quest.visible??'?')+
+            ' · Validación: '+(quest.validate??'?')+' · Nivel: '+(quest.requiredLevel??'?')+' · Población: '+(quest.requiredPopulation??'?')+' · Filas: '+quest.rowCount;
+        details.append(info);
+        const list=document.createElement('ul');
+        for(const task of quest.tasks??[]){const li=document.createElement('li');li.textContent=task.action+' · '+(task.type??'?')+' · '+(task.progress??'?')+' / '+task.total+' · Comprado: '+(task.purchased??'?');list.append(li);}
+        details.append(list);
+        const note=document.createElement('p');note.textContent='Secuelas: '+(quest.sequels??[]).join(', ')+' · Ausentes: '+(quest.missingSequels??[]).join(', ')+' · Experimentos: '+(quest.experiments??[]).join(', ');details.append(note);panel.append(details);
+    }
 }
 function appendDeclaredRequirements(target,item,label){
     const requirements=declaredRequirements(item,materialCounts);
