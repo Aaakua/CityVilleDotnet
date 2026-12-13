@@ -3,8 +3,14 @@ export function localPng(path){
     return typeof path==='string' && path.startsWith('assets/') && /\.png$/i.test(path) &&
         path.split('/').every(p=>p.length>0&&p!=='.'&&p!=='..'&&!/[\\:%?#\x00-\x1f\x7f]/.test(p));
 }
+// Original XML uses whole decimal strings such as 206.0 and fractional FPS.
+function atlasInteger(v){return typeof v==='string'&&/^[1-9]\d*(?:\.0+)?$/.test(v)&&Number.isSafeInteger(Number(v))?Number(v):NaN;}
+export function declaredAtlasFps(v){
+    if(typeof v!=='string'||!/^(?:\d+)(?:\.\d+)?$/.test(v))return null;
+    const n=Number(v);return Number.isFinite(n)&&n>=0.5&&n<=60?n:null;
+}
 export function atlasGrid(width,height,layer){
-    const values=[layer.frameWidth,layer.frameHeight,layer.numFrames].map(v=>typeof v==='string'&&/^[1-9]\d*$/.test(v)?Number(v):NaN);
+    const values=[layer.frameWidth,layer.frameHeight,layer.numFrames].map(atlasInteger);
     const [fw,fh,count]=values;
     if(![width,height,fw,fh,count].every(v=>Number.isSafeInteger(v)&&v>0)||
         width%fw!==0||height%fh!==0||count>(width/fw)*(height/fh))return null;
@@ -37,7 +43,7 @@ export function staticMapSprite(object,item){
         !['road','sidewalk','residence','business','decoration'].includes(String(object.className).toLowerCase())||
         !['static','open','closed','openHarvestable','closedHarvestable'].includes(object.state)||
         ![0,1].includes(object.direction)||!Array.isArray(item.groups))return null;
-    const groups=item.groups.filter(g=>g.name==='static');
+    const groups=item.groups.filter(g=>g.name==='static'&&!g.phase);
     const label=object.direction===0?'SW':'SE';
     const exact=groups.filter(g=>g.direction===String(object.direction)||g.direction===label);
     const candidates=exact.length?exact:groups.filter(g=>g.direction==null||g.direction===''||g.direction==='ALL');
@@ -68,13 +74,13 @@ export function originalPngResponse(contentType,provenance){
 }
 
 
-// Diagnostic playback: row-major order and selectable FPS are provisional.
-// Neither the original Flash clock nor its timeline is inferred from the atlas.
+// Diagnostic playback uses bounded declared or manual FPS; row-major order and
+// the original Flash clock and timeline remain provisional.
 export function atlasPlaybackFrame(start,elapsedMs,fps,count){
     if(!Number.isSafeInteger(count)||count<1||count>4096||
         !Number.isSafeInteger(start)||start<0||start>=count||
         !Number.isFinite(elapsedMs)||elapsedMs<0||
-        ![6,12,24].includes(fps))return null;
+        !Number.isFinite(fps)||fps<0.5||fps>60)return null;
     const period=count*1000/fps;
     const step=Math.floor((elapsedMs%period)*fps/1000+1e-9);
     return (start+step)%count;
@@ -117,7 +123,7 @@ export function animatedMapSprite(object,item){
     if(!object||!item||object.targetBuildingName||object.constructionState!=null||
         !['decoration','rainbowdecoration'].includes(String(object.className).toLowerCase())||
         object.state!=='static'||![0,1].includes(object.direction)||!Array.isArray(item.groups))return null;
-    const groups=item.groups.filter(g=>g.name==='static'), label=object.direction===0?'SW':'SE';
+    const groups=item.groups.filter(g=>g.name==='static'&&!g.phase), label=object.direction===0?'SW':'SE';
     const exact=groups.filter(g=>g.direction===String(object.direction)||g.direction===label);
     const matches=exact.length?exact:groups.filter(g=>g.direction==null||g.direction===''||g.direction==='ALL');
     if(matches.length!==1||matches[0].layers?.length!==1)return null;
@@ -125,7 +131,7 @@ export function animatedMapSprite(object,item){
     if(layer.className!=='AnimatedBitmap'||layer.assets?.length!==1||!localPng(layer.assets[0])||
        /(?:\/missions\/|\/feed_virals\/|\/toaster\/|icon)/i.test(layer.assets[0]))return null;
     const fields=[layer.frameWidth,layer.frameHeight,layer.numFrames];
-    if(!fields.every(v=>typeof v==='string'&&/^[1-9]\d*$/.test(v)&&Number.isSafeInteger(Number(v))))return null;
+    if(!fields.every(v=>Number.isSafeInteger(atlasInteger(v))))return null;
     if(Number(layer.frameWidth)>2048||Number(layer.frameHeight)>2048||Number(layer.numFrames)>256)return null;
     return {path:layer.assets[0],atlas:{frameWidth:layer.frameWidth,frameHeight:layer.frameHeight,numFrames:layer.numFrames}};
 }
