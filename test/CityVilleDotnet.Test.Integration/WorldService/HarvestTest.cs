@@ -380,4 +380,77 @@ public class HarvestTest(DatabaseFixture fixture) : IntegrationTest(fixture)
         Assert.Equal(50,saved.Masteries.Single(m=>m.ItemName=="plot_strawberries").Count);
         Assert.Equal(1,saved.Quests.Single(q=>q.Name=="qm_test_harvest_mastery_immediate").Progress[0]);
     }
+
+    [Fact]
+    public async Task ParkHarvestStartsOriginalShortCycleAtServerTimeAndRejectsImmediateReplay()
+    {
+        var previous=ServerUtils.TimeProvider;
+        var clock=new FakeTimeProvider(DateTimeOffset.FromUnixTimeSeconds(1800000000));
+        ServerUtils.TimeProvider=clock;
+        try
+        {
+            var park=Faker.WorldObject(itemName:"mun_national_park_hq_4",className:BuildingClassType.Municipal,
+                state:WorldObjectState.Planted,plantTime:ServerUtils.GetCurrentTime()-120000,x:10,y:10,worldFlatId:1);
+            var player=Faker.Player(world:Faker.World(objects:[park]));
+            await Context.AddAsync(player,TestContext.Current.CancellationToken);
+            await Context.SaveChangesAsync(TestContext.Current.CancellationToken);
+            Context.ChangeTracker.Clear();
+            var handler=new Harvest(Context,NullLogger<Harvest>.Instance,new ConfigurationBuilder().Build());
+            var request=CreateHarvestRequest(10,10);
+            request.Building.Id=1;request.ClientEnqueueTime=clock.GetUtcNow().ToUnixTimeSeconds()-20;
+            var result=await handler.HandlePacket(request,player.Id,TestContext.Current.CancellationToken);
+            Assert.Equal(0,Convert.ToInt32(result["errorType"]));
+            Context.ChangeTracker.Clear();
+            var saved=await Context.Set<Player>().Include(p=>p.Worlds).ThenInclude(w=>w.Objects)
+                .SingleAsync(p=>p.Id==player.Id,TestContext.Current.CancellationToken);
+            Assert.Equal(ServerUtils.GetCurrentTime(),saved.GetWorld().GetBuildingById(1)!.PlantTime);
+            var gold=saved.Gold;var energy=saved.Energy;
+            Context.ChangeTracker.Clear();
+            var replay=await handler.HandlePacket(request,player.Id,TestContext.Current.CancellationToken);
+            Assert.NotEqual(0,Convert.ToInt32(replay["errorType"]));
+            Context.ChangeTracker.Clear();
+            var after=await Context.Set<Player>().SingleAsync(p=>p.Id==player.Id,TestContext.Current.CancellationToken);
+            Assert.Equal(gold,after.Gold);Assert.Equal(energy,after.Energy);
+            clock.Advance(TimeSpan.FromSeconds(2));
+            Context.ChangeTracker.Clear();
+            request.ClientEnqueueTime=clock.GetUtcNow().ToUnixTimeSeconds();
+            var next=await handler.HandlePacket(request,player.Id,TestContext.Current.CancellationToken);
+            Assert.Equal(0,Convert.ToInt32(next["errorType"]));
+        }
+        finally{ServerUtils.TimeProvider=previous;}
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task HarvestRejectsStaleIdOrAmbiguousCoordinatesWithoutChangingResources(bool ambiguous)
+    {
+        var first=Faker.WorldObject(itemName:"res_cottage3",className:BuildingClassType.Residence,
+            state:WorldObjectState.Grown,x:10,y:10,worldFlatId:1);
+        var second=Faker.WorldObject(itemName:"res_cottage3",className:BuildingClassType.Residence,
+            state:WorldObjectState.Grown,x:ambiguous?10:20,y:10,worldFlatId:2);
+        var player=Faker.Player(world:Faker.World(objects:[first,second]));
+        await Context.AddAsync(player,TestContext.Current.CancellationToken);
+        await Context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var gold=player.Gold;var energy=player.Energy;
+        Context.ChangeTracker.Clear();
+        var request=CreateHarvestRequest(10,10);request.Building.Id=ambiguous?1:2;
+        var response=await new Harvest(Context,NullLogger<Harvest>.Instance,new ConfigurationBuilder().Build())
+            .HandlePacket(request,player.Id,TestContext.Current.CancellationToken);
+        Assert.Equal((int)CityVilleDotnet.Common.Enums.GameErrorType.ForceReload,Convert.ToInt32(response["errorType"]));
+        Context.ChangeTracker.Clear();
+        var saved=await Context.Set<Player>().Include(p=>p.Worlds).ThenInclude(w=>w.Objects)
+            .SingleAsync(p=>p.Id==player.Id,TestContext.Current.CancellationToken);
+        Assert.Equal(gold,saved.Gold);Assert.Equal(energy,saved.Energy);
+        Assert.All(saved.GetWorld().Objects,o=>Assert.Equal(WorldObjectState.Grown,o.State));
+    }
+
+    [Fact]
+    public void ImpossibleEnqueueTimestampCannotOverflowIntoPast()
+    {
+        var previous=ServerUtils.TimeProvider;
+        ServerUtils.TimeProvider=new FakeTimeProvider(DateTimeOffset.FromUnixTimeSeconds(1800000000));
+        try{Assert.Equal(ServerUtils.GetCurrentTime(),ServerUtils.GetActionTime(long.MaxValue));}
+        finally{ServerUtils.TimeProvider=previous;}
+    }
 }
