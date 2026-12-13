@@ -30,6 +30,7 @@ on:
       - validation-2012-classic-batch-01
       - validation-2012-classic-batch-15-selective
       - validation-2012-classic-batch-16-portraits
+      - validation-2012-classic-batch-17-chains
   pull_request:
     branches:
       - main
