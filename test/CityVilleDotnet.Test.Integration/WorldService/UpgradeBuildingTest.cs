@@ -359,4 +359,43 @@ public class UpgradeBuildingTest(DatabaseFixture fixture) : IntegrationTest(fixt
         player.ConsumeInventoryGate(gate,"build");
         Assert.Equal(5,player.CountInventoryItem("material_whalerescue_spyglass"));
     }
+
+    [Theory]
+    [InlineData("test_upgrade_bad_price")]
+    [InlineData("test_upgrade_malformed_price")]
+    public async Task Upgrade_InvalidCashPricePreservesBuildingAndCash(string name)
+    {
+        var obj=Faker.WorldObject(itemName:name,className:BuildingClassType.Municipal,x:10,y:10);
+        var player=Faker.Player(world:Faker.World(objects:[obj]));
+        player.SetCash(100);
+        await Context.AddAsync(player,TestContext.Current.CancellationToken);
+        await Context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var result=await new UpgradeBuilding(Context).HandlePacket(CreateUpgradeBuildingRequest(10,10),player.Id,TestContext.Current.CancellationToken);
+        Assert.Equal((int)GameErrorType.InvalidData,Convert.ToInt32(result["errorType"]));
+        Assert.Equal(100,player.Cash);
+        Assert.Equal(name,obj.ItemName);
+        await Context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        Context.ChangeTracker.Clear();
+        var saved=await Context.Set<Player>().Include(x=>x.Worlds).ThenInclude(x=>x.Objects).SingleAsync(x=>x.Id==player.Id,TestContext.Current.CancellationToken);
+        Assert.Equal(100,saved.Cash);
+        Assert.Equal(name,Assert.Single(saved.GetWorld().Objects).ItemName);
+    }
+
+    [Theory]
+    [InlineData(1,false)]
+    [InlineData(2,true)]
+    public async Task Upgrade_NormalMaterialGatePreflightPreservesCash(int amount,bool success)
+    {
+        var obj=Faker.WorldObject(itemName:"test_upgrade_material_gate",className:BuildingClassType.Municipal,x:10,y:10);
+        var player=Faker.Player(world:Faker.World(objects:[obj]));
+        player.AddItem("test_gate_material",amount);
+        player.SetCash(100);
+        await Context.AddAsync(player,TestContext.Current.CancellationToken);
+        await Context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var result=await new UpgradeBuilding(Context).HandlePacket(CreateUpgradeBuildingRequest(10,10),player.Id,TestContext.Current.CancellationToken);
+        Assert.Equal((int)(success?GameErrorType.NoError:GameErrorType.InvalidState),Convert.ToInt32(result["errorType"]));
+        Assert.Equal(100,player.Cash);
+        Assert.Equal(success?0:amount,player.CountInventoryItem("test_gate_material"));
+        Assert.Equal(success?"test_mun_cash_upgradable_2":"test_upgrade_material_gate",obj.ItemName);
+    }
 }
