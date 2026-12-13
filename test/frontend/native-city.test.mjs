@@ -257,3 +257,25 @@ test('picking refuses a duplicated ID rather than opening the wrong saved object
  assert.equal(pickObject([a,b],{x:0,y:0,zoom:1},0,0),null);
  assert.equal(pickObject([a],{x:0,y:0,zoom:1},0,0),a);
 });
+
+test('whale nested gates preserve timing and distinguish material inventory from references',()=>{
+ const item={gates:[{name:'build',type:'multigate',loadType:'dynamic',references:[{name:'time_unlock',amount:'1'},{name:'pre_upgrade',amount:'1'}]},
+ {name:'time_unlock',type:'timed',time:'09/12/2012 00:00:00 PDT',cashCost:'10'},
+ {name:'pre_upgrade',type:'inventory',dynamicTuning:'player_love',keys:[{name:'krill',amount:'20'}]}]};
+ const result=declaredRequirements(item,indexMaterialCounts([{name:'krill',amount:19},{name:'pre_upgrade',amount:999}]));
+ assert.equal(result.gates[0].title,'build · multigate · loadType=dynamic');
+ assert.deepEqual(result.gates[0].keys,['Referencia a requisito: time_unlock · cantidad declarada 1','Referencia a requisito: pre_upgrade · cantidad declarada 1']);
+ assert.match(result.gates[1].title,/Fecha XML=09\/12\/2012 00:00:00 PDT/);
+ assert.match(result.gates[1].title,/cashCost=10/);
+ assert.match(result.gates[2].title,/dynamicTuning=player_love/);
+ assert.equal(result.gates[2].keys[0],'krill · cantidad declarada 20 · inventario guardado 19');
+});
+test('nested gate diagnostics reject assumptions about missing, ambiguous and self-references',()=>{
+ const result=declaredRequirements({gates:[{name:'build',type:'multigate',references:[{name:'missing'},{name:'dup',amount:'1'},{name:'build',amount:'1'},{name:'dup',amount:'1'},{amount:'1'}]},
+ {name:'dup'},{name:'dup'}]});
+ const keys=result.gates[0].keys;
+ assert.match(keys[0],/referencia ausente/);
+ assert.match(keys[1],/referencia ambigua.*referencia repetida/);
+ assert.match(keys[2],/autorreferencia/);
+ assert.match(keys[4],/sin nombre/);
+});
