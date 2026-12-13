@@ -56,6 +56,15 @@ public sealed class Place(CityVilleDbContext context, ILogger<Place> logger) : A
         if (request.Building.Deleted)
             return new CityVilleResponse().Error(GameErrorType.InvalidData);
 
+        // A rejected purchase must not leave a tracked building, expansion or
+        // grindable table override that a later save could persist.
+        var fromInventory = player.HasItem(request.Building.ItemName);
+        if (!fromInventory && gameItem.Cost is { } price)
+        {
+            if (price < 0) return new CityVilleResponse().Error(GameErrorType.InvalidData);
+            if (player.Gold < price) return new CityVilleResponse().Error(GameErrorType.NotEnoughMoney);
+        }
+
         var objId = world.GetAvailableBuildingId();
 
         var obj = new WorldObject(
@@ -93,7 +102,7 @@ public sealed class Place(CityVilleDbContext context, ILogger<Place> logger) : A
 
         world.GrantFreeExpansions(gameItem.GrantedExpansionsOnPlace, gameItem.GrantedExpansionType);
 
-        if (player.HasItem(request.Building.ItemName))
+        if (fromInventory)
         {
             var removedItem = player.RemoveItem(request.Building.ItemName);
 
