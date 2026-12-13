@@ -170,3 +170,8 @@ With AI assistance, I extended the CI-approved batch 18 with defensive paid-upgr
 ### Lab batch 20 — power quests and energy safety
 
 With AI assistance, I found that StreakData loaded only the requested building and did not evaluate haveEnergyBonus before responding. I added filtered loading of active positive modifiers, targeted active quest refresh, exclusion of stored/deleted objects, preservation of completed/purchased progress and valid thresholds. Supply progress is still recorded only after accepted supply. I saturated aggregate energy and energy capacity at the integer limit and reused the game-item lookup per quest event. Three synthetic tests cover combined modifiers, preserved/purchased progress, malformed data and overflow. CI, SQL handler coverage and real-client mission evidence are still required; this does not establish that all electrical missions work.
+
+
+### Lab batch 21 — power supply contract
+
+With AI assistance, I validated missing/null/blank actions, malformed reward metadata before charging and negative consumable quantity. Three SQL handler cases use synthetic metadata to check successful supply, replay, insufficient goods and null action, with persisted balance, modifier and quest progress. This is not proof of the original SWF contract or all electrical quests.
