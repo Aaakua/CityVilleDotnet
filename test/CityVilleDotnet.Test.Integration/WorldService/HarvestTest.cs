@@ -359,4 +359,25 @@ public class HarvestTest(DatabaseFixture fixture) : IntegrationTest(fixture)
         var saved=await Context.Set<Player>().SingleAsync(p=>p.Id==player.Id,TestContext.Current.CancellationToken);
         Assert.Equal(gold,saved.Gold);Assert.Equal(energy,saved.Energy);
     }
+
+    [Fact]
+    public async Task Harvest_MasteryThresholdIsVisibleInSameAction()
+    {
+        var plot=Faker.WorldObject(itemName:"plot_crop",className:BuildingClassType.Plot,
+            contractName:"plot_strawberries",state:WorldObjectState.Grown,x:10,y:10);
+        var player=Faker.Player(world:Faker.World(objects:[plot]));
+        for(var n=0;n<49;n++)player.IncrementMastery("plot_strawberries");
+        player.Quests.Add(Quest.Create("qm_test_harvest_mastery_immediate",1,QuestType.Active));
+        await Context.AddAsync(player,TestContext.Current.CancellationToken);
+        await Context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        Context.ChangeTracker.Clear();
+        var response=await new Harvest(Context,NullLogger<Harvest>.Instance,new ConfigurationBuilder().Build())
+            .HandlePacket(CreateHarvestRequest(10,10),player.Id,TestContext.Current.CancellationToken);
+        Assert.Equal(0,Convert.ToInt32(response["errorType"]));
+        Context.ChangeTracker.Clear();
+        var saved=await Context.Set<Player>().Include(p=>p.Quests).Include(p=>p.Masteries)
+            .SingleAsync(p=>p.Id==player.Id,TestContext.Current.CancellationToken);
+        Assert.Equal(50,saved.Masteries.Single(m=>m.ItemName=="plot_strawberries").Count);
+        Assert.Equal(1,saved.Quests.Single(q=>q.Name=="qm_test_harvest_mastery_immediate").Progress[0]);
+    }
 }
