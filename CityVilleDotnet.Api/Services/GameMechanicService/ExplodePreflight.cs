@@ -33,6 +33,12 @@ internal static class ExplodePreflight
         // The owner is being removed; preserve the original -1 sentinel.
         var occupied = new HashSet<int>(world.Objects.Where(o => o != owner)
             .SelectMany(o => new[] { o.WorldFlatId, o.TempId }));
+        // Reserve the permanent IDs in the exact order World.Explode allocates them.
+        // A client's temporary ID may equal its own new permanent ID, not a sibling's.
+        var future=children.Select((child,index)=>(Key:child.Id,Flat:world.NextBuildingId+index))
+            .ToDictionary(x=>x.Key,x=>x.Flat,StringComparer.Ordinal);
+        var reserved=future.Values.ToHashSet();
+        if(reserved.Overlaps(occupied))return false;
         var used=new HashSet<int>();
         foreach(var pair in rawIds)
         {
@@ -41,7 +47,8 @@ internal static class ExplodePreflight
                     NumberStyles.Integer,CultureInfo.InvariantCulture,out var id))return false;
             // Missing client IDs are supported by the original server (-1).
             // Validate uniqueness only for actual mapped children, not metadata.
-            if(declared.Contains(pair.Key)&&id!=-1&&(occupied.Contains(id)||!used.Add(id)))return false;
+            if(declared.Contains(pair.Key)&&id!=-1&&(id<0||occupied.Contains(id)||!used.Add(id)||
+                (reserved.Contains(id)&&future[pair.Key]!=id)))return false;
             ids.Add(pair.Key,id);
         }
         return true;
