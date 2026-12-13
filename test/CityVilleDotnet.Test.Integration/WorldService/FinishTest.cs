@@ -375,4 +375,24 @@ public class FinishTest(DatabaseFixture fixture) : IntegrationTest(fixture)
         Assert.Equal(2,saved.CountInventoryItem("test_gate_material"));
         Assert.Equal(BuildingClassType.ConstructionSite,Assert.Single(saved.GetWorld().Objects).ClassName);
     }
+
+    [Fact]
+    public async Task Finish_ValidTemporaryClientIdRemainsCompatible()
+    {
+        var site=Faker.WorldObject(itemName:"test_gated_building",className:BuildingClassType.Municipal,x:10,y:20,worldFlatId:5,tempId:16777220);
+        site.SetAsConstructionSite("construction_3x3_2stage",2);
+        site.AddConstructionStage();site.AddConstructionStage();
+        var user=Faker.Player(world:Faker.World(objects:[site]));user.AddItem("test_gate_material",2);
+        await Context.AddAsync(user,TestContext.Current.CancellationToken);
+        await Context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        Context.ChangeTracker.Clear();
+        var request=CreateFinishRequest(10,20);request.Building.Id=16777220;
+        var result=await new Finish(Context).HandlePacket(request,user.Id,TestContext.Current.CancellationToken);
+        Assert.Equal(0,Convert.ToInt32(result["errorType"]));
+        Context.ChangeTracker.Clear();
+        var saved=await Context.Set<Player>().Include(p=>p.InventoryItems).Include(p=>p.Worlds).ThenInclude(w=>w.Objects)
+            .SingleAsync(p=>p.Id==user.Id,TestContext.Current.CancellationToken);
+        Assert.Equal(0,saved.CountInventoryItem("test_gate_material"));
+        Assert.Equal("test_gated_building",Assert.Single(saved.GetWorld().Objects).ItemName);
+    }
 }
