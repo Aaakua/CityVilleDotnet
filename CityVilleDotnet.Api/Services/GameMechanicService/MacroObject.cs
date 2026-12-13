@@ -19,7 +19,7 @@ public class MacroObject(CityVilleDbContext context) : AmfService<MacroObjectReq
         if (request.Params.Operation == "sellCandidate")
             return GatewayService.CreateEmptyResponse();
 
-        if (string.IsNullOrWhiteSpace(request.GameMode) || request.Params.Operation is not ("performExplode" or "placeCandidate" or "moveCandidate"))
+        if (request.ObjectId == -1 || string.IsNullOrWhiteSpace(request.GameMode) || request.Params.Operation is not ("performExplode" or "placeCandidate" or "moveCandidate"))
             return new CityVilleResponse().Error(GameErrorType.InvalidData);
 
         var player = await context.Set<Player>()
@@ -30,11 +30,13 @@ public class MacroObject(CityVilleDbContext context) : AmfService<MacroObjectReq
             .Include(x => x.Worlds.Where(w => w.Type == w.Player!.LastPlayedWorldType))
             .ThenInclude(x => x.MacroObjects)
             .Include(x => x.InventoryItems)
-            .Include(x => x.Quests.Where(q => q.QuestType == QuestType.Active))
+            .Include(x => x.Quests)
             .FirstOrDefaultAsync(x => x.Id == playerId, cancellationToken) ?? throw new Exception("Player not found");
 
         var world = player.GetWorld();
 
+        if (world.Objects.Count(o => o.WorldFlatId == request.ObjectId || o.TempId == request.ObjectId) > 1)
+            return new CityVilleResponse().Error(GameErrorType.InvalidData);
         var owner = world.GetBuildingByClientId(request.ObjectId);
 
         if (owner.Deleted || owner.StoredInId is not null) return new CityVilleResponse().Error(GameErrorType.InvalidState);
@@ -69,6 +71,8 @@ public class MacroObject(CityVilleDbContext context) : AmfService<MacroObjectReq
 
             if (mechanic.GateName is not null)
             {
+                if (!gameItem.HasValidUpgradeGateGraph(mechanic.GateName))
+                    return new CityVilleResponse().Error(GameErrorType.InvalidData);
                 if (!player.CanConsumeInventoryGate(gameItem, mechanic.GateName))
                     return new CityVilleResponse().Error(GameErrorType.InvalidState);
                 foreach (var consumed in player.ConsumeInventoryGate(gameItem, mechanic.GateName))
