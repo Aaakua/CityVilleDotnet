@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {localPng,atlasGrid,frameRect,previewFit,pngDimensions,staticMapSprite,staticMapRect,originalPngResponse,atlasPlaybackFrame,overlapsViewport,pointBounds,selectSpriteDemand,animatedMapSprite,mapSpriteFrame} from '../../CityVilleDotnet.Api/wwwroot/native/sprite-preview.mjs';
+import {localPng,atlasGrid,frameRect,previewFit,pngDimensions,staticMapSprite,staticMapRect,originalPngResponse,atlasPlaybackFrame,overlapsViewport,pointBounds,selectSpriteDemand,animatedMapSprite,mapSpriteFrame,declaredAtlasFps} from '../../CityVilleDotnet.Api/wwwroot/native/sprite-preview.mjs';
 test('local PNG path policy',()=>{assert.equal(localPng('assets/house/SW.PNG'),true);for(const p of ['https://x/a.png','assets/../a.png','assets/%2e%2e/a.png','assets/a.png?x=1','assets//a.png','assets/a\\b.png','assets/a.jpg'])assert.equal(localPng(p),false);});
 test('atlas uses exact cell divisibility and declared capacity',()=>{const layer={frameWidth:'10',frameHeight:'20',numFrames:'5'};assert.deepEqual(atlasGrid(30,40,layer),{fw:10,fh:20,count:5,columns:3});assert.equal(atlasGrid(31,40,layer),null);assert.equal(atlasGrid(30,40,{...layer,numFrames:'7'}),null);assert.equal(atlasGrid(30,40,{...layer,frameWidth:'0'}),null);});
 test('frame coordinate range',()=>{const grid={fw:10,fh:20,count:5,columns:3};assert.deepEqual(frameRect(grid,4),{x:10,y:20,width:10,height:20});assert.equal(frameRect(grid,5),null);assert.equal(frameRect(grid,-1),null);});
@@ -56,11 +56,11 @@ test('atlas clock wraps without losing selected start',()=>{
  assert.equal(atlasPlaybackFrame(5,2000,12,24),5);
  assert.equal(atlasPlaybackFrame(5,6000250,12,24),8);
 });
-test('atlas clock only accepts the three explicit preview speeds',()=>{
+test('atlas clock accepts bounded diagnostic speeds',()=>{
  assert.equal(atlasPlaybackFrame(0,1000,6,48),6);
  assert.equal(atlasPlaybackFrame(0,1000,12,48),12);
  assert.equal(atlasPlaybackFrame(0,1000,24,48),24);
- assert.equal(atlasPlaybackFrame(0,1000,60,48),null);
+ assert.equal(atlasPlaybackFrame(0,1000,61,48),null);
 });
 test('atlas clock rejects invalid frames, elapsed values and excessive counts',()=>{
  for(const args of [[-1,0,12,24],[24,0,12,24],[0,-1,12,24],[0,Infinity,12,24],[0,NaN,12,24],[0,0,12,0],[0,0,12,4097],[0,0,12,1.5]])assert.equal(atlasPlaybackFrame(...args),null);
@@ -133,4 +133,23 @@ test('map frames crop to one cell and wrap at the provisional clock',()=>{
  assert.deepEqual(mapSpriteFrame(plan,bitmap,5000),{x:0,y:0,width:68,height:48});
  assert.equal(mapSpriteFrame(plan,{width:409,height:240},0),null);
  assert.deepEqual(mapSpriteFrame({path:'assets/a.png'},bitmap,0),{x:0,y:0,width:408,height:240});
+});
+
+
+test('archive whole decimal atlas dimensions are accepted without rounding fractional cells',()=>{
+ assert.deepEqual(atlasGrid(1236,650,{frameWidth:'206.0',frameHeight:'130.0',numFrames:'30.0'}),{fw:206,fh:130,count:30,columns:6});
+ for(const v of ['206.5','0','1e2',' 206','-206','Infinity'])assert.equal(atlasGrid(1236,650,{frameWidth:v,frameHeight:'130',numFrames:'30'}),null);
+ const plan=animatedMapSprite(atlasObject,{groups:[{...atlasGroup,layers:[{...atlasLayer,frameWidth:'68.0',frameHeight:'48.0'}]}]});
+ assert.ok(plan);
+});
+test('historical atlas FPS includes fractional and high declared rates',()=>{
+ for(const [raw,value] of [['0.5',.5],['9.0',9],['18',18],['45.0',45],['49',49]])assert.equal(declaredAtlasFps(raw),value);
+ for(const raw of [null,'0','61','NaN',' 9','9e0','-1'])assert.equal(declaredAtlasFps(raw),null);
+ assert.equal(atlasPlaybackFrame(0,2000,.5,30),1);
+ assert.equal(atlasPlaybackFrame(0,1000,18,30),18);
+ assert.equal(atlasPlaybackFrame(0,1000,49,60),49);
+});
+test('phase-specific assets are not used as unconditional city sprites',()=>{
+ assert.equal(staticMapSprite(object,{groups:[{...group,phase:'contract'}]}),null);
+ assert.equal(animatedMapSprite(atlasObject,{groups:[{...atlasGroup,phase:'contract'}]}),null);
 });
