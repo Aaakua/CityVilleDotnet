@@ -240,16 +240,35 @@ function isMaterialGate(g){
 export function declaredRequirements(item,materialCounts=null){
     if(!item)return null;
     const value=v=>typeof v==='string'&&v.length?v:'?';
-    const gates=Array.isArray(item.gates)?item.gates.filter(g=>g&&typeof g==='object').map(g=>({
-        title:value(g.name)+' · '+value(g.type)+(typeof g.data==='string'&&g.data?' · '+g.data:''),
-        keys:Array.isArray(g.keys)?g.keys.filter(k=>k&&typeof k==='object').map(k=>
+    const raw=Array.isArray(item.gates)?item.gates.filter(g=>g&&typeof g==='object'):[];
+    const names=new Map();
+    for(const g of raw)if(typeof g.name==='string'&&g.name)names.set(g.name,(names.get(g.name)??0)+1);
+    const gates=raw.map(g=>{
+        const references=Array.isArray(g.references)?g.references.filter(r=>r&&typeof r==='object'):[];
+        const counts=new Map();
+        for(const r of references)counts.set(r.name,(counts.get(r.name)??0)+1);
+        const keys=Array.isArray(g.keys)?g.keys.filter(k=>k&&typeof k==='object').map(k=>
             value(k.name)+' · cantidad declarada '+value(k.amount)+
             (typeof k.viral==='string'&&k.viral?' · viral='+k.viral:'')+
             (typeof k.keepOnComplete==='string'?' · keepOnComplete='+k.keepOnComplete:'')+
             (typeof k.removeAllOnComplete==='string'?' · removeAllOnComplete='+k.removeAllOnComplete:'')+
             (materialCounts instanceof Map&&isMaterialGate(g)?
-                ' · inventario guardado '+(materialCounts.get(k.name)??'?'):'') ):[]
-    })):[];
+                ' · inventario guardado '+(materialCounts.get(k.name)??'?'):'') ):[];
+        for(const r of references){
+            const n=names.get(r.name)??0;
+            const notes=[];
+            if(!r.name)notes.push('sin nombre');
+            else if(n===0)notes.push('referencia ausente');
+            else if(n>1)notes.push('referencia ambigua');
+            if(r.name===g.name&&r.name)notes.push('autorreferencia');
+            if(counts.get(r.name)>1)notes.push('referencia repetida');
+            keys.push('Referencia a requisito: '+value(r.name)+' · cantidad declarada '+value(r.amount)+(notes.length?' · '+notes.join(' · '):''));
+        }
+        const extra=[['Fecha XML',g.time],['cashCost',g.cashCost],['dynamicTuning',g.dynamicTuning],['loadType',g.loadType]]
+            .filter(([,v])=>typeof v==='string'&&v.length).map(([label,v])=>label+'='+v);
+        return {title:value(g.name)+' · '+value(g.type)+(typeof g.data==='string'&&g.data?' · '+g.data:'')+
+            (extra.length?' · '+extra.join(' · '):''),keys};
+    });
     const upgrade=typeof item.upgradeTarget==='string'&&item.upgradeTarget?
         item.upgradeTarget+(typeof item.upgradePrice==='string'?' · cashcost='+item.upgradePrice:''):null;
     return gates.length||upgrade?{gates,upgrade}:null;
