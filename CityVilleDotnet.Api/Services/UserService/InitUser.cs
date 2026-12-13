@@ -68,7 +68,10 @@ internal sealed class InitUser(CityVilleDbContext context, ILogger<InitUser>? lo
         // Re-evaluate recorded power objectives after loading the complete owned world.
         // Supply counters remain event-driven; this does not grant new supply or rewards.
         if (!trackedUser.IsNew)
+        {
+            trackedUser.RefreshPowerTimers();
             trackedUser.RefreshEnergyBonusObjectives();
+        }
         trackedUser.ResumeGovernorVampireFourth();
         
 
