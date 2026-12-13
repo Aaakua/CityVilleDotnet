@@ -32,7 +32,7 @@ public sealed class Finish(CityVilleDbContext context) : AmfService<FinishReques
             .Include(x => x.Worlds.Where(w => w.Type == w.Player!.LastPlayedWorldType))
             .ThenInclude(x => x.MapRects)
             .Include(x => x.InventoryItems)
-            .Include(x => x.Quests.Where(q => q.QuestType == QuestType.Active))
+            .Include(x => x.Quests)
             .Include(x => x.Collections)
             .ThenInclude(x => x.Items)
             .Include(x => x.GlobalTableOverrides)
@@ -45,7 +45,8 @@ public sealed class Finish(CityVilleDbContext context) : AmfService<FinishReques
         var world = player.GetWorld();
 
         var obj = world.GetBuildingByCoord(request.Building.Position.X, request.Building.Position.Y, request.Building.Position.Z);
-        if (obj is null) return new CityVilleResponse().Error(GameErrorType.ForceReload);
+        if (obj is null || (request.Building.Id > 0 && request.Building.Id != obj.WorldFlatId))
+            return new CityVilleResponse().Error(GameErrorType.ForceReload);
 
         if (obj.Builds is null)
             return new CityVilleResponse().Error(GameErrorType.ForceReload);
