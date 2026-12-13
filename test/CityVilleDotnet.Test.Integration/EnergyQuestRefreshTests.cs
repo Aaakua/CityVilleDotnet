@@ -62,6 +62,43 @@ public class EnergyQuestRefreshTests(DatabaseFixture fixture) : IntegrationTest(
         Assert.Equal(int.MaxValue, player.GetEnergyMax());
     }
 
+    [Fact]
+    public void SnapshotRefreshRecoversSingleObjectivesWithoutCountingAdditionalSupply()
+    {
+        var active = Station(1, 5);
+        var stored = Station(2, 50);
+        stored.StoreIn(1, 0);
+        var player = Faker.Player(world: Faker.World(objects: [active, stored]));
+        var quest = Quest.Create("qm_test_power_snapshot", 5, QuestType.Active);
+        player.Quests.Add(quest);
+        player.RefreshEnergyBonusObjectives();
+        player.RefreshEnergyBonusObjectives();
+        Assert.Equal(new[] { 1, 1, 0, 0, 0 }, quest.Progress);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("unknown_mode")]
+    public async Task InvalidStreakModeDoesNotChargeOrAdvance(string mode)
+    {
+        var target = new WorldObject("test_power_station", BuildingClassType.PowerStation, null, false, -1, WorldObjectState.Static, 0, null, null, 2, 2, 0, 1);
+        var player = Faker.Player(world: Faker.World(objects: [target]));
+        player.SetGoods(100);
+        await Context.AddAsync(player, TestContext.Current.CancellationToken);
+        await Context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        Context.ChangeTracker.Clear();
+        var request = Request("supply");
+        request.GameMode = mode;
+        var response = await new StreakData(Context).HandlePacket(request, player.Id, TestContext.Current.CancellationToken);
+        Assert.Equal((int)GameErrorType.InvalidData, Convert.ToInt32(response["errorType"]));
+        await Context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        Context.ChangeTracker.Clear();
+        var saved = await Context.Set<Player>().Include(x => x.Worlds).ThenInclude(x => x.Objects)
+            .FirstAsync(x => x.Id == player.Id, TestContext.Current.CancellationToken);
+        Assert.Equal(100, saved.Goods);
+        Assert.Equal(0, saved.GetWorld().GetBuildingById(1)!.EnergyModifier);
+    }
+
     private static StreakDataRequest Request(string? action) => new()
     {
         ObjectId = 1, GameMode = "test_supply",
