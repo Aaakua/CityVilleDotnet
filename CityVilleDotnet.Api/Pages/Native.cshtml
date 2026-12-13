@@ -42,8 +42,15 @@
 <label for="timeline-seek">Fotograma</label> <input type="range" id="timeline-seek" min="0" max="0" value="0" disabled/>
 <button id="timeline-play" type="button" disabled>Reproducir</button>
 <div id="timeline-output"></div></section>
+<section aria-label="Diagnóstico multimedia local"><h2>Diagnóstico de cinemáticas</h2>
+<p>Selecciona un archivo local. Se inspecciona la cabecera y, cuando el navegador lo admite, se permite una prueba de reproducción manual. No ejecuta Flash, no sube archivos ni reconstruye escenas.</p>
+<label for="media-file">Archivo de vídeo o SWF</label> <input id="media-file" type="file" accept=".flv,.f4v,.mp4,.m4v,.webm,.mov,.ogv,.swf"/>
+<button type="button" id="media-clear">Limpiar</button>
+<p id="media-info"></p><p id="media-status" role="status">Sin archivo seleccionado.</p>
+<video id="media-preview" controls preload="metadata" width="480" hidden></video></section>
 </main>
 <script type="module" src="@Url.Content("~/native/native-city.mjs")"></script>
 <script type="module" src="@Url.Content("~/native/swf-timeline-ui.mjs")"></script>
+<script type="module" src="@Url.Content("~/native/media-probe-ui.mjs")"></script>
 </body>
 </html>
