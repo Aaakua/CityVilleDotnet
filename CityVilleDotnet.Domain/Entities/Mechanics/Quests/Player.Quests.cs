@@ -715,6 +715,21 @@ public partial class Player
         }
     }
 
+    // Called only when the complete quest collection is loaded. Never replay
+    // earlier rewards or remove the incorrectly started student quest.
+    public bool ResumeGovernorVampireFourth()
+    {
+        var definition = QuestSettingsManager.Instance.GetItem(GovernorQuestCompatibility.Fourth);
+        if (definition is null || definition.SpawnsFrom != GovernorQuestCompatibility.Third ||
+            (definition.RequiredLevel is not null && Level < definition.RequiredLevel) ||
+            (definition.RequiredPopulation is not null && GetWorld().Population < definition.RequiredPopulation))
+            return false;
+        if (!new[] { "q_governor_run_act2_vampire_1", "q_governor_run_act2_vampire_2", GovernorQuestCompatibility.Third }
+            .All(name => Quests.Any(q => q.Name == name && q.QuestType == QuestType.Completed)))
+            return false;
+        return StartQuest(definition);
+    }
+
     public bool StartQuest(QuestItem questItem)
     {
         if (Quests.Any(q => q.Name == questItem.Name)) return false;
