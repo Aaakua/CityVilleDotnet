@@ -7,3 +7,5 @@ Batch 16: with AI assistance, I isolated nine previously audited portrait recove
 Batch 17: with AI assistance, I isolated the previously tested cycle guards for upgrade chains, derivation and composite gates from candidate 14. Iterative traversal retains order, multiplicity and missing-reference behavior. Thirteen existing regression cases include deep inheritance. This does not prove cycles in historical XML or repair building requirements; isolated CI and client validation are pending.
 
 Batch 18: with AI assistance, I added a read-only audit of installed campaign, vampire and theater metadata. It extracts definitions and references without accessing SQL or changing saves. Local Docker is required; this is not an ActionScript analysis or a gameplay fix. Real PowerShell validation remains pending.
+
+Batch 19: with AI assistance, I added a local read-only media inventory and optional exact-path probe for HEAD, Range and the first 16 bytes. No full file downloads, redirects, credentials or SQL. A path-validation self-test is included. This does not certify decoding or repair a cutscene.
