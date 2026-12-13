@@ -92,6 +92,11 @@
             <questRewards xp="5"/>
         </resourceModifiers>
     </quest>
+    <quest name="qm_test_harvest_mastery_immediate" delay="1" visible="true" spawns_from="_manual" level_block="99">
+        <tasks>
+            <task action="countPlayerCropMasteryByType" type="plot_strawberries" total="1"/>
+        </tasks>
+    </quest>
     <quest name="qm_test_consume_items" delay="1" visible="true" spawns_from="_manual">
         <tasks>
             <task action="consumeItemsAtInit" type="test_pamphlet,test_flyer" total="5" sticky="true"/>
