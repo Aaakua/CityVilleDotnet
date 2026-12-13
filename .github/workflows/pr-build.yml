@@ -61,6 +61,7 @@ on:
       - validation-2012-lab-batch-29-fortune-island
       - validation-2012-lab-batch-30-macro-safety
       - validation-2012-lab-batch-31-shared-archive
+      - validation-2012-lab-batch-32-safety
   pull_request:
     branches:
       - main
