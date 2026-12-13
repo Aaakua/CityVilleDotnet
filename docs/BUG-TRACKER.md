@@ -190,3 +190,8 @@ With AI assistance, I preflighted both commodity balances before debiting, rejec
 ### Lab 24 — Governor's Run and Theater (open investigation)
 
 Reported: a voter described as a vampire remains Coming Soon, blocking the wonder; Theater also needs review. The screenshot shows three acts and nine voter groups. With AI assistance I found a concrete discrepancy between singular and plural manual quest RPCs: singular start omitted initial grants and level/population checks. Both now use StartQuest; malformed names are rejected and response shapes retained. Regression cases verify one-time grants and persistence. This does not establish that the voter uses this RPC and does not force-unlock quests. Local historical XML/SWF inspection is pending. Historical references: https://zynga-blog.blogspot.com/2011/10/guide-to-governors-run-act-3.html and https://fans-cityville-vip.blogspot.com/2011/11/info-cierre-de-campanas-electorales.html. Future batch target: 20 actual changes per track, excluding tests from fix counts.
+
+
+### Lab 25 — black election news video
+
+Reported: the presenter and Krunsch subtitle are visible but the video area is black. With AI assistance, I added explicit FLV/F4V/MP4/M4V/WebM/MOV/OGV MIME types, local case recovery, standard HTTP byte ranges and HEAD, and an honest no-store 404 for missing video without substituting another clip. Synthetic HTTP tests do not certify decoding or original file availability. The actual SWF media URL and both emulators still need verification. Saves are unchanged.
