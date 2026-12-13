@@ -89,12 +89,12 @@ public class QuestSettingsManager
         }
     }
 
-    public void Initialize(ILogger<QuestSettingsManager> logger, string path = "wwwroot/questSettings.xml")
+    public void Initialize(ILogger<QuestSettingsManager> logger, string path = "wwwroot/questSettings.xml", byte[]? contentBytes = null)
     {
         if (_isInitialized)
             return;
 
-        if (!File.Exists(path))
+        if (contentBytes is null && !File.Exists(path))
         {
             logger.LogError("Missing file assets ({Path})", path);
             return;
@@ -102,7 +102,7 @@ public class QuestSettingsManager
 
         var serializer = new XmlSerializer(typeof(GameQuests));
 
-        using (var fileStream = new FileStream(path, FileMode.Open))
+        using (Stream fileStream = contentBytes is null ? new FileStream(path, FileMode.Open, FileAccess.Read) : new MemoryStream(contentBytes, writable: false))
         {
             var content = serializer.Deserialize(fileStream);
 
