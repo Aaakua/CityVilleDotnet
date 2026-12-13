@@ -37,3 +37,24 @@ test('mobile engine failure and contingency notices are layered above the game c
  assert.match(page,/#cvEngineCdnNotice \{ position: relative; z-index: 1047;/);
  assert.match(page,/id="cvEngineCdnNotice"/);
 });
+
+
+test('engine notice executes without recursion before and after DOM ready',()=>{
+ const page=read(api+'Pages/Game.cshtml');
+ const source=page.slice(page.indexOf('function cvShowEngineError()'),page.indexOf('window.RufflePlayer ='));
+ assert.ok(source.startsWith('function cvShowEngineError()'));
+ for(const readyState of ['loading','interactive','complete']){
+  const notice={hidden:true};let callback;
+  const document={readyState,getElementById:id=>id==='cvLocalEngineError'?notice:null,addEventListener:(name,fn,opts)=>{assert.equal(name,'DOMContentLoaded');assert.equal(opts.once,true);callback=fn;}};
+  const show=Function('document',source+'; return cvShowEngineError;')(document);
+  show();
+  if(readyState==='loading'){assert.equal(notice.hidden,true);assert.equal(typeof callback,'function');callback();}
+  assert.equal(notice.hidden,false);
+ }
+});
+test('engine notice tolerates missing element',()=>{
+ const page=read(api+'Pages/Game.cshtml');
+ const source=page.slice(page.indexOf('function cvShowEngineError()'),page.indexOf('window.RufflePlayer ='));
+ const show=Function('document',source+'; return cvShowEngineError;')({readyState:'complete',getElementById:()=>null});
+ assert.doesNotThrow(show);
+});
