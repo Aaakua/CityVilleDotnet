@@ -279,7 +279,7 @@ public partial class World
 
     public int CountBuildingByRegex(string pattern)
     {
-        var regex = new Regex(pattern);
+        var regex = new Regex(pattern, RegexOptions.None, TimeSpan.FromMilliseconds(100));
         return Objects.Count(x => x.StoredInId is null && regex.IsMatch(x.ItemName));
     }
 
