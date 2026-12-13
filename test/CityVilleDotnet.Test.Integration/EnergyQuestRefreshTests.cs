@@ -1,3 +1,4 @@
+using CityVilleDotnet.Common.Settings;
 using CityVilleDotnet.Api.Services.GameMechanicService;
 using CityVilleDotnet.Common.Enums;
 using Microsoft.EntityFrameworkCore;
@@ -108,5 +109,23 @@ public class EnergyQuestRefreshTests(DatabaseFixture fixture) : IntegrationTest(
         Assert.Equal(new[]{0,0,0,0,0,0,0,0,1},quest.Progress);
         player.HandleQuestsProgress("");
         Assert.Equal(new[]{0,0,0,0,0,0,0,0,1},quest.Progress);
+    }
+
+    [Theory]
+    [InlineData(50,3,true)]
+    [InlineData(49,3,false)]
+    [InlineData(50,2,false)]
+    public void ResumesOnlyMissingFourthAfterCompletedPredecessors(int level,int completed,bool expected)
+    {
+        var player=Faker.Player();
+        player.SetLevel(level);
+        for(var i=1;i<=completed;i++) player.Quests.Add(Quest.Create("q_governor_run_act2_vampire_"+i,1,QuestType.Completed));
+        player.Quests.Add(Quest.Create(GovernorQuestCompatibility.Wrong,1,QuestType.Active));
+        var gold=player.Gold;
+        Assert.Equal(expected,player.ResumeGovernorVampireFourth());
+        Assert.False(player.ResumeGovernorVampireFourth());
+        Assert.Equal(expected?1:0,player.Quests.Count(q=>q.Name==GovernorQuestCompatibility.Fourth));
+        Assert.Equal(QuestType.Active,player.Quests.Single(q=>q.Name==GovernorQuestCompatibility.Wrong).QuestType);
+        Assert.Equal(gold,player.Gold);
     }
 }
