@@ -46,6 +46,7 @@ on:
       - validation-2012-html5-batch-14
       - validation-2012-html5-batch-15
       - validation-2012-html5-batch-16
+      - validation-2012-html5-batch-17
   pull_request:
     branches:
       - main
