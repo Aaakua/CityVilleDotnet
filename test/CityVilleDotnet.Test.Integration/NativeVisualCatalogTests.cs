@@ -153,4 +153,24 @@ public sealed class NativeVisualCatalogTests
         var ambiguous=xml.Replace("gameMode=\"GMEdit\"><mechanic type=\"macroObject\" explodeToRect=\"r\"","gameMode=\"GMEdit\"><mechanic type=\"macroObject\" explodeToRect=\"other\"");
         Assert.Null(Assert.Single(NativeVisualCatalog.Read(Encoding.UTF8.GetBytes(ambiguous)).ForItems(["macro_airport"])).MacroLayout);
     }
+
+    [Fact]
+    public void PreservesOriginalWhaleMultigateReferencesAndSeparateTimedAndMaterialGates()
+    {
+        const string xml="""
+        <settings><items><item name="deco_whale_rescue_mama_3"><gates>
+        <gate name="build" type="multigate" loadType="dynamic"><gateList><key name="time_unlock" amount="1"/><key name="pre_upgrade" amount="1"/></gateList></gate>
+        <gate name="time_unlock" type="timed" time="09/12/2012 00:00:00 PDT" cashCost="10"/>
+        <gate name="pre_upgrade" type="inventory" dynamicTuning="player_love"><key name="material_whalerescue_krill" amount="20" viral="grindable" removeAllOnComplete="true"/></gate>
+        </gates></item></items></settings>
+        """;
+        var item=Assert.Single(NativeVisualCatalog.Read(Encoding.UTF8.GetBytes(xml)).ForItems(["deco_whale_rescue_mama_3"]));
+        Assert.Empty(item.Gates[0].Keys);
+        Assert.Equal(new[]{new NativeGateReference("time_unlock","1"),new NativeGateReference("pre_upgrade","1")},item.Gates[0].References);
+        Assert.Equal("dynamic",item.Gates[0].LoadType);
+        Assert.Equal("09/12/2012 00:00:00 PDT",item.Gates[1].Time);
+        Assert.Equal("10",item.Gates[1].CashCost);
+        Assert.Equal("player_love",item.Gates[2].DynamicTuning);
+        Assert.Equal("material_whalerescue_krill",Assert.Single(item.Gates[2].Keys).Name);
+    }
 }
