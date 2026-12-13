@@ -15,6 +15,7 @@ internal static class ExplodePreflight
         ids=new(StringComparer.Ordinal);
         if(rawIds is null || owner.Deleted || owner.StoredInId is not null ||
             world.Objects.Any(o=>o.StoredInId==owner.WorldFlatId))return false;
+        if (world.NextBuildingId < 0) return false;
         var children=rect.Objects.Objects;
         var declared=new HashSet<string>(StringComparer.Ordinal);
         foreach(var child in children)
@@ -28,6 +29,10 @@ internal static class ExplodePreflight
                GameSettingsManager.Instance.GetItem(item.Construction)?.NumberOfStages is not >=0)return false;
         }
         if(declared.Count==0 || (long)world.NextBuildingId+declared.Count>int.MaxValue)return false;
+        // A new child must not shadow another existing object's temporary or flat ID.
+        // The owner is being removed; preserve the original -1 sentinel.
+        var occupied = new HashSet<int>(world.Objects.Where(o => o != owner)
+            .SelectMany(o => new[] { o.WorldFlatId, o.TempId }));
         var used=new HashSet<int>();
         foreach(var pair in rawIds)
         {
@@ -36,7 +41,7 @@ internal static class ExplodePreflight
                     NumberStyles.Integer,CultureInfo.InvariantCulture,out var id))return false;
             // Missing client IDs are supported by the original server (-1).
             // Validate uniqueness only for actual mapped children, not metadata.
-            if(declared.Contains(pair.Key)&&id!=-1&&!used.Add(id))return false;
+            if(declared.Contains(pair.Key)&&id!=-1&&(occupied.Contains(id)||!used.Add(id)))return false;
             ids.Add(pair.Key,id);
         }
         return true;
