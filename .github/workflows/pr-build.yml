@@ -57,6 +57,7 @@ on:
       - validation-2012-lab-batch-25-media
       - validation-2012-lab-batch-26-quest-safety
       - validation-2012-lab-batch-27-governor
+      - validation-2012-lab-batch-28-archive-atlases
   pull_request:
     branches:
       - main
