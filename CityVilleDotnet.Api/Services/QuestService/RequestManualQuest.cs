@@ -17,13 +17,14 @@ internal sealed class RequestManualQuest(CityVilleDbContext context, ILogger<Req
         if (@params.Length < 1)
             return GatewayService.CreateEmptyResponse();
 
-        var questName = @params[0].ToString();
-
-        if (questName is null)
-            throw new Exception("Quest name can't be null");
+        if (@params[0] is not string questName || string.IsNullOrWhiteSpace(questName))
+            return new CityVilleResponse().Data(new ASObject { { "questStarted", 0 } });
 
         var player = await context.Set<Player>()
+            .AsSplitQuery()
             .Include(x => x.Quests)
+            .Include(x => x.InventoryItems)
+            .Include(x => x.Worlds.Where(w => w.Type == w.Player!.LastPlayedWorldType))
             .FirstOrDefaultAsync(x => x.Id == playerId, cancellationToken);
 
         if (player is null)
@@ -40,8 +41,12 @@ internal sealed class RequestManualQuest(CityVilleDbContext context, ILogger<Req
             return new CityVilleResponse().Data(new ASObject { { "questStarted", 0 } });
         }
 
-        var newQuest = Quest.Create(questName, quest.Tasks.Tasks.Count, QuestType.Active);
-        player.Quests.Add(newQuest);
+        if (quest.RequiredLevel is not null && player.Level < quest.RequiredLevel ||
+            quest.RequiredPopulation is not null && player.GetWorld().Population < quest.RequiredPopulation)
+            return new CityVilleResponse().Data(new ASObject { { "questStarted", 0 } });
+
+        if (!player.StartQuest(quest))
+            return new CityVilleResponse().Data(new ASObject { { "questStarted", 0 } });
 
         await context.SaveChangesAsync(cancellationToken);
 
