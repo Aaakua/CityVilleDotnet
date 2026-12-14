@@ -253,6 +253,110 @@ public sealed class AssetRecoveryTests : IDisposable
         Assert.Equal(0, response.Body.Length);
     }
 
+    private void Feed(string path) => File.WriteAllText(Path.Combine(_root, "creatives.xml"),
+        $"<feed><media type='image' src='{path}' /></feed>");
+
+    [Theory]
+    [InlineData("settings.xml", "tool")]
+    [InlineData("gameSettings.xml", "quest_item")]
+    [InlineData("settings.xml", "neighborhood_part")]
+    public async Task NonPlaceableInitial_UsesExactIconOnly(string file, string type)
+    {
+        const string path = "assets/ship/viral_deck_64x64.png";
+        File.WriteAllText(Path.Combine(_root, file),
+            $"<items><item type='{type}' placeable='false'><image name='initial' url='{path}' /></item></items>");
+        WriteIcon("assets/ship/viral_deck_90x90_burst.png", 90);
+        var response = await Request("/" + path);
+        Assert.Equal("same-material-variant", response.Headers["X-CityVille-Asset"].ToString());
+        AssertIcon(response, 64);
+    }
+
+    [Fact]
+    public async Task Feed_KeepsSmallArtworkAtNativeSizeAndCentersIt()
+    {
+        const string path = "assets/feed_virals/viral_items_90x90.png";
+        Feed(path);
+        WriteIcon("assets/municipals/mun_material_icons/viral_items_64x64.png", 64);
+        var response = await Request("/" + path);
+        Assert.Equal("same-material-variant", response.Headers["X-CityVille-Asset"].ToString());
+        Assert.Equal("no-store", response.Headers.CacheControl.ToString());
+        AssertIcon(response, 90);
+        using var image = SKBitmap.Decode(((MemoryStream)response.Body).ToArray());
+        Assert.Equal((byte)0, image.GetPixel(20, 45).Alpha);
+        Assert.Equal(SKColors.Blue, image.GetPixel(21, 45));
+        Assert.Equal(SKColors.Blue, image.GetPixel(68, 45));
+        Assert.Equal((byte)0, image.GetPixel(69, 45).Alpha);
+        var head = await Request("/" + path, method: "HEAD");
+        Assert.Equal(response.Body.Length, head.ContentLength);
+        Assert.Equal(0, head.Body.Length);
+    }
+
+    [Fact]
+    public async Task Feed_UsesSameFolderBeforeOtherArchiveAndPreservesEqualSizeBytes()
+    {
+        const string path = "assets/feed_virals/viral_tiles_75x75_burst.png";
+        Feed(path);
+        const string donor = "assets/feed_virals/viral_tiles_75x75.png";
+        WriteIcon(donor, 75);
+        WriteIcon("assets/municipals/mun_material_icons/viral_tiles_90x90_burst.png", 90);
+        var response = await Request("/" + path);
+        Assert.Equal(File.ReadAllBytes(Path.Combine(_root, donor)), ((MemoryStream)response.Body).ToArray());
+        var success = await Request("/" + path, 200);
+        Assert.False(success.Headers.ContainsKey("X-CityVille-Asset"));
+    }
+
+    [Theory]
+    [InlineData("viral_chain_sw", "viral_chain_sw", 75)]
+    [InlineData("viral_chain_anim_30", "viral_chain_anim_30", 75)]
+    [InlineData("viral_chain", "viral_chain", 72)]
+    [InlineData("viral_chain1", "viral_chain2", 75)]
+    public async Task Feed_RejectsFramesWrongDimensionsAndOtherStages(string stem, string donor, int size)
+    {
+        var path = $"assets/feed_virals/{stem}_90x90.png";
+        Feed(path);
+        WriteIcon($"assets/feed_virals/{donor}_75x75.png", size);
+        Assert.Equal(404, (await Request("/" + path)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Feed_RejectsUndeclaredAndMapPaths()
+    {
+        const string path = "assets/ship/viral_deck_90x90.png";
+        WriteIcon("assets/ship/viral_deck_75x75.png", 75);
+        Assert.Equal(404, (await Request("/" + path)).StatusCode);
+        Feed(path);
+        File.WriteAllText(Path.Combine(_root, "settings.xml"),
+            $"<items><item placeable='true'><image name='static'><image url='{path}' /></image></item></items>");
+        Assert.Equal(404, (await Request("/" + path)).StatusCode);
+    }
+
+    [Theory]
+    [InlineData("initial", "hammer_icon.png", 64)]
+    [InlineData("small_icon", "hammer_50x50.png", 50)]
+    public async Task Material_UsesUniqueSiblingEvenWithDifferentName(string role, string name, int size)
+    {
+        var path = $"assets/ship/{name}";
+        File.WriteAllText(Path.Combine(_root, "settings.xml"),
+            $"<item type='tool' placeable='false'><image name='{role}' url='{path}'/><image name='icon' url='assets/icons/tool_75x75.png'/></item>");
+        WriteIcon("assets/icons/tool_75x75.png", 75);
+        var response = await Request("/" + path);
+        Assert.Equal("same-material-variant", response.Headers["X-CityVille-Asset"].ToString());
+        AssertIcon(response, size);
+    }
+
+    [Fact]
+    public async Task Material_ConflictingSiblingDeclarationsAreRejected()
+    {
+        const string path = "assets/ship/hammer_icon.png";
+        foreach (var file in new[] { "settings", "gameSettings" })
+        {
+            File.WriteAllText(Path.Combine(_root, file + ".xml"),
+                $"<item type='tool' placeable='false'><image name='icon' url='assets/icons/{file}_75x75.png'/><image name='initial' url='{path}'/></item>");
+            WriteIcon($"assets/icons/{file}_75x75.png", 75);
+        }
+        Assert.Equal(404, (await Request("/" + path)).StatusCode);
+    }
+
     private void WriteIcon(string relativePath, int size)
     {
         var path = Path.Combine(_root, relativePath);
@@ -267,11 +371,11 @@ public sealed class AssetRecoveryTests : IDisposable
         File.WriteAllBytes(path, data.ToArray());
     }
 
-    private async Task<HttpResponse> Request(string path, int downstreamStatus = 404)
+    private async Task<HttpResponse> Request(string path, int downstreamStatus = 404, string method = "GET")
     {
         var context = new DefaultHttpContext();
         context.Request.Path = path;
-        context.Request.Method = HttpMethods.Get;
+        context.Request.Method = method;
         context.Response.Body = new MemoryStream();
         var middleware = new FallbackAssetMiddleware(
             ctx => { ctx.Response.StatusCode = downstreamStatus; return Task.CompletedTask; },

@@ -15,6 +15,7 @@ public class FallbackAssetMiddleware(
     IConfiguration configuration,
     ILogger<FallbackAssetMiddleware> logger)
 {
+    private readonly MaterialIconVariants _materials = new(env.WebRootPath, logger);
     private readonly Lazy<Dictionary<string, string>> _localArt = new(() => LocalArtwork.Index(env.WebRootPath, logger));
     private readonly Dictionary<string, string> _fallbacks = new(configuration.GetSection("assetFallbacks").Get<Dictionary<string, string>>() ?? [], StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<(string File, int Height), byte[]> _resizedPlaceholders = new();
@@ -587,7 +588,7 @@ public class FallbackAssetMiddleware(
     private async Task<bool> TryRecoverUiIconAsync(HttpContext context, string requestPath)
     {
         if (!requestPath.EndsWith(".png", StringComparison.OrdinalIgnoreCase)) return false;
-        if (!_uiIconFallbacks.Value.TryGetValue(requestPath, out var donor)) return false;
+        var indexed = _uiIconFallbacks.Value.TryGetValue(requestPath, out var donor);
         // Explicit square size in the icon name, including chapter icons (120x120).
         // Bound the supported sizes and the neutral-icon cache.
         var sizeMatch = Regex.Match(requestPath, @"_(32|40|48|50|64|75|80|90|96|100|120|128|150|160|192|200|256)x\1(?:_icon|_burst)?\.png$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
@@ -645,6 +646,13 @@ public class FallbackAssetMiddleware(
         }
         if (bytes is null)
         {
+            bytes = _materials.Resolve(requestPath);
+            if (bytes is not null)
+                context.Response.Headers["X-CityVille-Asset"] = "same-material-variant";
+        }
+        if (bytes is null)
+        {
+            if (!indexed) return false;
             bytes = _neutralIcons.GetOrAdd(size, RenderNeutralIcon);
             context.Response.Headers["X-CityVille-Asset"] = "missing-ui-icon";
         }
