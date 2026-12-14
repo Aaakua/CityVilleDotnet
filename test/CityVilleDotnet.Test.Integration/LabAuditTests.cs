@@ -44,7 +44,7 @@ public class LabAuditTests(DatabaseFixture fixture) : IntegrationTest(fixture)
         LocalArtwork.FilterMissingEffects(doc, files);
         Assert.Equal(remaining, doc.Descendants("asset").Count());
         Assert.Single(doc.Descendants("mechanic"));
-        Assert.Single(doc.Descendants("image").Where(i => i.Attribute("url") != null));
+        Assert.Single(doc.Descendants("image"), i => i.Attribute("url") != null);
     }
 
     [Fact]
