@@ -7,6 +7,22 @@ namespace CityVilleDotnet.Test.Integration;
 public class LocalArtworkTests
 {
     [Theory]
+    [InlineData("N_tilde")]
+    [InlineData("C_breve")]
+    [InlineData("A_circonflex")]
+    [InlineData("I2")]
+    [InlineData("OE")]
+    [InlineData("Y_umlaut")]
+    public void SignEditor_OnlyAllowsKnownTitleSprites(string token)
+    {
+        var stem = "assets/citysign/UI_letters/HWsign_title_" + token;
+        Assert.True(LocalArtwork.ReviewedPath(stem + "_SW.png"));
+        Assert.False(LocalArtwork.ReviewedPath(stem + "_SE.png"));
+        Assert.False(LocalArtwork.ReviewedPath(stem + "_anim_SW.png"));
+        Assert.False(LocalArtwork.ReviewedPath(stem + "_unknown_SW.png"));
+    }
+
+    [Theory]
     [InlineData("assets/missions/chefville4_icon.png")]
     [InlineData("assets/missions/monorail3_icon.png")]
     [InlineData("assets/missions/researcher5_icon.png")]
