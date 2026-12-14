@@ -47,8 +47,18 @@ public sealed class Finish(CityVilleDbContext context) : AmfService<FinishReques
 
         var world = player.GetWorld();
 
-        var obj = world.GetBuildingByCoord(request.Building.Position.X, request.Building.Position.Y, request.Building.Position.Z);
-        if (obj is null || (request.Building.Id > 0 && request.Building.Id != obj.WorldFlatId))
+        // A newly placed site can still be addressed by its client id. Never guess across collisions.
+        var position = request.Building.Position;
+        var id = request.Building.Id;
+        var matches = world.Objects.Where(o => id > 0
+            ? o.WorldFlatId == id || o.TempId == id
+            : !o.Deleted && o.StoredInId is null && o.X == position.X && o.Y == position.Y && (o.Z ?? 0) == position.Z)
+            .Take(2).ToArray();
+        if (matches.Length != 1 || id < 0)
+            return new CityVilleResponse().Error(GameErrorType.ForceReload);
+
+        var obj = matches[0];
+        if (obj.X != position.X || obj.Y != position.Y || (obj.Z ?? 0) != position.Z)
             return new CityVilleResponse().Error(GameErrorType.ForceReload);
 
         if (obj.Builds is null)

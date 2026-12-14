@@ -380,6 +380,11 @@ public partial class Player
                 switch (actionTask)
                 {
                     case "countWorldObjectByName":
+                        // Unlike the mall-inclusive task below, only placed objects count.
+                        if (!calculatedResults.TryGetValue(resultKey, out value))
+                            calculatedResults[resultKey] = value = GetWorld().CountBuildingByNames(splitType ?? [taskType]);
+                        quest.Progress[index] = value;
+                        continue;
                     case "countWorldObjectAndInMallsByName":
                     case "countConstructionOrBuildingByName":
                     {

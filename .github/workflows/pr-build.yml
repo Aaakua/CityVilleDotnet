@@ -3,6 +3,7 @@ name: Build & test
 on:
   push:
     branches:
+      - validation-2012-lab-47-audit
       - validation-2012-lab-46-recovery
       - validation-2012-lab-batch-45-harvest-clock
       - validation-2012-lab-citysign-recovery

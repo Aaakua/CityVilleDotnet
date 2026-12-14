@@ -243,7 +243,7 @@ public partial class World
 
     public int CountBuildingByNames(IReadOnlyCollection<string> names)
     {
-        return Objects.Count(x => x.StoredInId is null && names.Contains(x.ItemName));
+        return Objects.Count(x => !x.Deleted && x.StoredInId is null && names.Contains(x.ItemName));
     }
 
     public int CountCrewMembersByItemName(string itemName)
@@ -289,6 +289,7 @@ public partial class World
 
         foreach (var obj in Objects)
         {
+            if (obj.Deleted || obj.StoredInId is not null || obj.ClassName == BuildingClassType.ConstructionSite) continue;
             var item = GameSettingsManager.Instance.GetItem(obj.GetItemName());
 
             if (item is null) continue;
