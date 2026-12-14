@@ -357,6 +357,64 @@ public sealed class AssetRecoveryTests : IDisposable
         Assert.Equal(404, (await Request("/" + path)).StatusCode);
     }
 
+    [Theory]
+    [InlineData("countWorldObjectByName")]
+    [InlineData("harvestResidenceByName")]
+    [InlineData("consumeItemsAtInit")]
+    public async Task QuestTask_UsesOnlyNamedCatalogIcon(string action)
+    {
+        File.WriteAllText(Path.Combine(_root, "gameSettings.xml"), """
+            <settings>
+              <items><item type="residence" name="cottage"><image name="icon" url="assets/cottage/icon.png" /></item></items>
+              <snow_buildings><items><item type="residence" name="cottage"><image name="icon" url="assets/snow/icon.png" /></item></items></snow_buildings>
+            </settings>
+            """);
+        File.WriteAllText(Path.Combine(_root, "questSettings.xml"),
+            $"<quests><task action='{action}' type='cottage' icon_url='assets/missions/build_cottage.png'/></quests>");
+        WriteIcon("assets/cottage/icon.png", 75);
+        var response = await Request("/assets/missions/build_cottage.png");
+        Assert.Equal("same-item-thumbnail", response.Headers["X-CityVille-Asset"].ToString());
+        AssertIcon(response, 64);
+    }
+
+    [Fact]
+    public async Task QuestTask_DoesNotGuessBetweenObjects()
+    {
+        File.WriteAllText(Path.Combine(_root, "gameSettings.xml"), """
+            <settings><items><item type="tool" name="bolt"><image name="icon" url="assets/tools/bolt.png"/></item></items></settings>
+            """);
+        File.WriteAllText(Path.Combine(_root, "questSettings.xml"), """
+            <quests>
+              <task action="consumeItemsAtInit" type="bolt" icon_url="assets/missions/tool.png"/>
+              <task action="consumeItemsAtInit" type="nail" icon_url="assets/missions/tool.png"/>
+            </quests>
+            """);
+        WriteIcon("assets/tools/bolt.png", 64);
+        var response = await Request("/assets/missions/tool.png");
+        Assert.Equal("missing-ui-icon", response.Headers["X-CityVille-Asset"].ToString());
+    }
+
+    [Theory]
+    [InlineData("q1", "wheel", false, "same-event-thumbnail")]
+    [InlineData("other", "wheel", false, "missing-ui-icon")]
+    [InlineData("q1", "unrelated", false, "missing-ui-icon")]
+    [InlineData("q1", "wheel", true, "missing-ui-icon")]
+    public async Task QuestStages_RequireConnectedFamilyAndOneSurvivor(string next, string first, bool competing, string expected)
+    {
+        File.WriteAllText(Path.Combine(_root, "questSettings.xml"), $"""
+            <quests>
+              <quest name="q0" url="assets/missions/{first}0_icon.png"><sequels><sequel name="{next}"/></sequels></quest>
+              <quest name="q1" url="assets/missions/wheel1_icon.png" />
+              <quest name="q2" url="assets/missions/wheel2_icon.png" spawns_from="q1"/>
+            </quests>
+            """);
+        WriteIcon($"assets/missions/{first}0_icon.png", 64);
+        if (competing) WriteIcon("assets/missions/wheel1_icon.png", 64);
+        var response = await Request("/assets/missions/wheel2_icon.png");
+        Assert.Equal(expected, response.Headers["X-CityVille-Asset"].ToString());
+        if (expected == "same-event-thumbnail") AssertIcon(response, 64);
+    }
+
     private void WriteIcon(string relativePath, int size)
     {
         var path = Path.Combine(_root, relativePath);

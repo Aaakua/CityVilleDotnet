@@ -20,7 +20,7 @@ public class FallbackAssetMiddleware(
     private readonly Dictionary<string, string> _fallbacks = new(configuration.GetSection("assetFallbacks").Get<Dictionary<string, string>>() ?? [], StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<(string File, int Height), byte[]> _resizedPlaceholders = new();
     private readonly ConcurrentDictionary<string, byte[]> _resizedViralIcons = new(StringComparer.Ordinal);
-    private readonly Lazy<Dictionary<string, string?>> _uiIconFallbacks = new(() => BuildUiIconFallbacks(env.WebRootPath));
+    private readonly Lazy<UiIndex> _uiIconFallbacks = new(() => BuildUiIconFallbacks(env.WebRootPath));
     private readonly ConcurrentDictionary<int, byte[]> _neutralIcons = new();
 
     internal const string WildernessData2 = "/assets/wilderness/WildernessData/WildernessClientData2.txt";
@@ -428,7 +428,7 @@ public class FallbackAssetMiddleware(
         // Some genuine quest/material icons live in object-specific directories rather
         // than the usual viral folders. Require an indexed UI reference for those routes.
         if (!Regex.IsMatch(requestPath, @"/(?:feed_virals|virals|mun_material_icons|missions|recipes|quest_icons|feed_quests|doobers/wonder_craft)/", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant) &&
-            !_uiIconFallbacks.Value.ContainsKey(requestPath))
+            !_uiIconFallbacks.Value.Paths.ContainsKey(requestPath))
             return false;
 
         var stem = requestPath[..^suffix.Length];
@@ -488,7 +488,9 @@ public class FallbackAssetMiddleware(
 
     // The magenta default is retained for map art: a missing icon must not turn into a fake
     // building texture. Index only the actual quest/HUD/store icon references in original XML.
-    private static Dictionary<string, string?> BuildUiIconFallbacks(string root)
+    private sealed record UiIndex(Dictionary<string, string?> Paths, Dictionary<string, QuestIconLink> Quests);
+
+    private static UiIndex BuildUiIconFallbacks(string root)
     {
         var result = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
         var mapArt = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -520,7 +522,8 @@ public class FallbackAssetMiddleware(
         foreach (var icon in game.Descendants("icons").Elements("icon"))
             foreach (var image in icon.Elements("image").Where(i => i.Attribute("numFrames") is null && i.Attribute("frameWidth") is null))
                 foreach (var a in image.DescendantsAndSelf().Attributes("url")) Add(a.Value);
-        foreach (var quest in XDocument.Load(Path.Combine(root, "questSettings.xml")).Descendants())
+        var quests = XDocument.Load(Path.Combine(root, "questSettings.xml"));
+        foreach (var quest in quests.Descendants())
             foreach (var attr in quest.Attributes().Where(a => a.Name.LocalName.Contains("icon", StringComparison.OrdinalIgnoreCase) ||
                 (quest.Name.LocalName == "quest" && a.Name.LocalName == "url"))) Add(attr.Value);
         // Equality District questSettings.xml references stages 1–3, but only stage 0
@@ -548,7 +551,7 @@ public class FallbackAssetMiddleware(
         foreach (var pair in Lab104Portraits) result[pair.Key] = pair.Value;
         foreach (var pair in WhaleRescueUiDonors) result[pair.Key] = pair.Value;
         foreach (var path in mapArt) result.Remove(path);
-        return result;
+        return new(result, QuestIconLink.Build(root, game, quests, mapArt, IconPath));
     }
 
     // Audited UI-only paths: exact material art, or explicitly marked same-event approximations.
@@ -588,7 +591,14 @@ public class FallbackAssetMiddleware(
     private async Task<bool> TryRecoverUiIconAsync(HttpContext context, string requestPath)
     {
         if (!requestPath.EndsWith(".png", StringComparison.OrdinalIgnoreCase)) return false;
-        var indexed = _uiIconFallbacks.Value.TryGetValue(requestPath, out var donor);
+        var lookup = _uiIconFallbacks.Value;
+        var indexed = lookup.Paths.TryGetValue(requestPath, out var donor);
+        var chain = false;
+        if (indexed && donor is null && lookup.Quests.TryGetValue(requestPath, out var linked))
+        {
+            donor = linked.Source;
+            chain = linked.SameChain;
+        }
         // Explicit square size in the icon name, including chapter icons (120x120).
         // Bound the supported sizes and the neutral-icon cache.
         var sizeMatch = Regex.Match(requestPath, @"_(32|40|48|50|64|75|80|90|96|100|120|128|150|160|192|200|256)x\1(?:_icon|_burst)?\.png$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
@@ -634,7 +644,7 @@ public class FallbackAssetMiddleware(
                     using var data = output.Encode(SKEncodedImageFormat.Png, 100);
                     bytes = data.ToArray();
                 }
-                context.Response.Headers["X-CityVille-Asset"] = WhaleRescueUiDonors.ContainsKey(requestPath) &&
+                context.Response.Headers["X-CityVille-Asset"] = chain || WhaleRescueUiDonors.ContainsKey(requestPath) &&
                     (requestPath.StartsWith("/assets/missions/", StringComparison.OrdinalIgnoreCase) ||
                      requestPath.StartsWith("/assets/toaster/", StringComparison.OrdinalIgnoreCase))
                     ? "same-event-thumbnail" : "same-item-thumbnail";

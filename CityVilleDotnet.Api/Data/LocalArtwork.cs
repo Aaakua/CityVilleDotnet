@@ -11,6 +11,12 @@ public static class LocalArtwork
     private sealed record Sprite(string path, int width, int height, string sha256, string source);
 
     internal static bool ReviewedPath(string path) =>
+        path is "assets/missions/nameyourcity_icon.png" or
+                "assets/missions/collect_hotel_icon.png" or
+                "assets/feed_quests/feed_quest_q3_moreedgar01.png" or
+                "assets/feed_quests/feed_quest_q3_moreedgar02.png" or
+                "assets/feed_quests/feed_quest_q3_moreedgar03.png" or
+                "assets/feed_quests/feed_quest_q3_moreedgar04.png" ||
         Regex.IsMatch(path, @"\Aassets/citysign/UI_letters/HWsign_title_(?:[A-Z]|AE|OE|I2|A_(?:acute|circonflex|grave|tilde|umlaut)|C_(?:breve|cedilla)|[EIU]_(?:acute|circumflex|grave|umlaut)|N_tilde|O_(?:acute|circumflex|grave|tilde|umlaut)|S_cedilla|Y_umlaut)_SW\.png\z") ||
         Regex.IsMatch(path, @"\Aassets/missions/(?:chefville[1-4]|monorail[0-3]|researcher[3-5]|shrink_ray[0-3]|subway_station[1-3]|swim_center[0-3]|theme_park[1-3])_icon\.png\z") ||
         Regex.IsMatch(path, @"\Aassets/decorations/deco_nightlamp_([bc])/deco_nightlamp_\1_(?:off|on)_(?:SW|SE)\.png\z") ||
