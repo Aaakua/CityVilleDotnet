@@ -81,7 +81,7 @@ public class GameSettingsManager
         var serializer = new XmlSerializer(typeof(GameSettings.GameSettings));
         int derivedItemsCount;
 
-        using (var fileStream = new FileStream(path, FileMode.Open))
+        using (var fileStream = File.OpenRead(path))
         {
             var content = serializer.Deserialize(fileStream);
 
@@ -265,7 +265,7 @@ public class GameSettingsManager
 
         if (File.Exists(craftCollectionsPath))
         {
-            using var craftStream = new FileStream(craftCollectionsPath, FileMode.Open);
+            using var craftStream = File.OpenRead(craftCollectionsPath);
             var craftCollections = (CraftCollectionsContainer?)new XmlSerializer(typeof(CraftCollectionsContainer)).Deserialize(craftStream);
             _craftCollections = craftCollections?.Collections ?? [];
         }
