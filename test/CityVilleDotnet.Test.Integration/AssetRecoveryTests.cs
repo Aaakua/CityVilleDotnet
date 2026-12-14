@@ -415,6 +415,23 @@ public sealed class AssetRecoveryTests : IDisposable
         if (expected == "same-event-thumbnail") AssertIcon(response, 64);
     }
 
+    [Fact]
+    public async Task QuestTask_KeepsExistingMaterialRecovery()
+    {
+        File.WriteAllText(Path.Combine(_root, "gameSettings.xml"), """
+            <settings><items><item type="tool" name="map" placeable="false">
+              <image name="icon" url="assets/missions/viral_map_90x90_burst.png" />
+            </item></items></settings>
+            """);
+        File.WriteAllText(Path.Combine(_root, "questSettings.xml"), """
+            <quests><task action="consumeItemsAtInit" type="map" icon_url="assets/missions/viral_map_64x64.png"/></quests>
+            """);
+        WriteIcon("assets/missions/viral_map_90x90_burst.png", 90);
+        var response = await Request("/assets/missions/viral_map_64x64.png");
+        Assert.Equal("same-material-variant", response.Headers["X-CityVille-Asset"].ToString());
+        AssertIcon(response, 64);
+    }
+
     private void WriteIcon(string relativePath, int size)
     {
         var path = Path.Combine(_root, relativePath);

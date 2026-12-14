@@ -594,7 +594,11 @@ public class FallbackAssetMiddleware(
         var lookup = _uiIconFallbacks.Value;
         var indexed = lookup.Paths.TryGetValue(requestPath, out var donor);
         var chain = false;
-        if (indexed && donor is null && lookup.Quests.TryGetValue(requestPath, out var linked))
+        // Keep existing material variants byte-for-byte, including their sampling and headers.
+        var bytes = donor is null ? _materials.Resolve(requestPath) : null;
+        if (bytes is not null)
+            context.Response.Headers["X-CityVille-Asset"] = "same-material-variant";
+        else if (indexed && donor is null && lookup.Quests.TryGetValue(requestPath, out var linked))
         {
             donor = linked.Source;
             chain = linked.SameChain;
@@ -607,7 +611,6 @@ public class FallbackAssetMiddleware(
             (Lab104Portraits.ContainsKey(requestPath) ||
             (requestPath.StartsWith("/assets/municipals/mun_powerstation/", StringComparison.OrdinalIgnoreCase) &&
             requestPath.EndsWith("_104.png", StringComparison.OrdinalIgnoreCase))) ? 104 : defaultSize;
-        byte[]? bytes = null;
         if (donor is not null && FindCaseInsensitiveAsset(env.WebRootPath, donor) is { } source)
         {
             try
@@ -654,7 +657,7 @@ public class FallbackAssetMiddleware(
                 logger.LogWarning(ex, "Skipping incompatible optional icon donor {Path}", requestPath);
             }
         }
-        if (bytes is null)
+        if (bytes is null && donor is not null)
         {
             bytes = _materials.Resolve(requestPath);
             if (bytes is not null)
