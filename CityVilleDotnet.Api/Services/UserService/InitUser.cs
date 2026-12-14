@@ -14,6 +14,18 @@ namespace CityVilleDotnet.Api.Services.UserService;
 
 internal sealed class InitUser(CityVilleDbContext context, ILogger<InitUser>? logger = null) : AmfService
 {
+    internal static bool CanResumeStarterLot(Player player)
+    {
+        if (!player.IsNew || !player.Quests.Any(q => q.Name == "q_rename_city" && q.QuestType == QuestType.Active))
+            return false;
+
+        var world = player.GetWorld();
+        return world.Type == WorldType.Main && world.Objects.Any(o =>
+            !o.Deleted && o.StoredInId is null && o.X == -11 && o.Y == 25 && (o.Z ?? 0) == 0 &&
+            (o is { ClassName: BuildingClassType.Residence, ItemName: "res_cottage3" } or
+                  { ClassName: BuildingClassType.ConstructionSite, TargetBuildingName: "res_cottage3" }));
+    }
+
     public override async Task<ASObject> HandlePacket(object[] @params, Guid playerId, CancellationToken cancellationToken)
     {
         // The existing player update serializes simultaneous logins until inventory and flags are saved.
@@ -52,18 +64,12 @@ internal sealed class InitUser(CityVilleDbContext context, ILogger<InitUser>? lo
         if (trackedUser is null)
             throw new Exception("Player not found for user");
 
-        // Remove the first building if user refresh before completing the tutorial to avoid being stuck
-        if (trackedUser.IsNew)
-        {
-            var firstBuilding = trackedUser.GetWorld().Objects.FirstOrDefault(y => y.TempId != -1);
-
-            if (firstBuilding is not null)
-            {
-                trackedUser.GetWorld().RemoveBuilding(firstBuilding);
-                
-                context.Remove(firstBuilding);
-            }
-        }
+        // Older registrations used the population of the map after the first build.
+        // A temporary id identifies a client object, never permission to delete it.
+        var starter = trackedUser.GetWorld();
+        if (trackedUser.IsNew && starter.Type == WorldType.Main && starter.PopulationMin == 0 &&
+            starter.Objects.Any(o => o.ItemName == "res_ritahouse" && !o.Deleted && o.StoredInId is null))
+            starter.CalculatePopulation();
 
         trackedUser.UpdateEnergy();
         trackedUser.GetWorld().CleanTempIDs();
@@ -169,11 +175,18 @@ internal sealed class InitUser(CityVilleDbContext context, ILogger<InitUser>? lo
 
         logger?.LogInformation("InitUser state: IsNew={IsNew} FirstDay={FirstDay} Level={Level} Quests={QuestCount}",
             user.IsNew, user.FirstDay, user.Level, user.Quests.Count);
-        var userObj = AmfConverter.Convert(user.ToDto(allWorlds));
+        var dto = user.ToDto(allWorlds);
+        // On reconnect, let the player use the placed site or open the naming dialog.
+        // Only the login presentation changes. The completion flag and reward still
+        // belong to the normal tutorial and quest handlers.
+        if (CanResumeStarterLot(user))
+            dto.UserInfo.IsNew = false;
+
+        var userObj = AmfConverter.Convert(dto);
 
         var quests = new ASObject();
 
-        if (!user.IsNew)
+        if (!dto.UserInfo.IsNew)
             quests["QuestComponent"] = AmfConverter.Convert(user.Quests.ToQuestComponent());
 
         if (userObj is null) throw new DomainException(GameErrorType.ForceReload, "Error while initializing user");

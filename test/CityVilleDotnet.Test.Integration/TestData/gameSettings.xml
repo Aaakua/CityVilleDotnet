@@ -59,6 +59,9 @@
             <headquarters>hq_bakery</headquarters>
             <gates/>
         </item>
+        <item name="res_ritahouse" type="residence" buyable="false">
+            <population min="20" max="30"/>
+        </item>
         <item name="res_cottage3" type="residence" buyable="true">
             <keyword>Residence</keyword>
             <requiredLevel>1</requiredLevel>

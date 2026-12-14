@@ -7,6 +7,22 @@ namespace CityVilleDotnet.Test.Integration;
 public class LocalArtworkTests
 {
     [Theory]
+    [InlineData("assets/effects/guitar_pick_icons/upgrade_airport1_guitar_pick.png")]
+    [InlineData("assets/effects/guitar_pick_icons/expansion_2013_guitarpick.png")]
+    [InlineData("assets/effects/guitar_pick_icons/sad_polar_bear_guitar_pick.png")]
+    [InlineData("assets/effects/guitar_pick_icons/santaSleigh_sleigh_guitar_pick.png")]
+    [InlineData("assets/gondola/place_track_polarExpress_guitar_pick.png")]
+    [InlineData("assets/missions/newYearsResolution_icon/new_years_resolution_rhs_icon.png")]
+    [InlineData("assets/missions/city_at_night_saga3_0_icon.png")]
+    [InlineData("assets/nyegift/gifting_event_rhs_icon.png")]
+    public void OnlyReviewedStaticMarkersAreEnabled(string path)
+    {
+        Assert.True(LocalArtwork.ReviewedPath(path));
+        Assert.False(LocalArtwork.ReviewedPath(path.Replace(".png", "_anim_15_28x28.png")));
+        Assert.False(LocalArtwork.ReviewedPath(path.Replace("assets/", "assets/../")));
+    }
+
+    [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public void RemoveOnlyUnavailableReviewedEffects(bool present)

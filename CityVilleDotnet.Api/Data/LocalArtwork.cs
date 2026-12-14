@@ -11,6 +11,14 @@ public static class LocalArtwork
     private sealed record Sprite(string path, int width, int height, string sha256, string source);
 
     internal static bool ReviewedPath(string path) =>
+        path is "assets/effects/guitar_pick_icons/upgrade_airport1_guitar_pick.png" or
+                "assets/effects/guitar_pick_icons/expansion_2013_guitarpick.png" or
+                "assets/effects/guitar_pick_icons/sad_polar_bear_guitar_pick.png" or
+                "assets/effects/guitar_pick_icons/santaSleigh_sleigh_guitar_pick.png" or
+                "assets/gondola/place_track_polarExpress_guitar_pick.png" or
+                "assets/missions/newYearsResolution_icon/new_years_resolution_rhs_icon.png" or
+                "assets/missions/city_at_night_saga3_0_icon.png" or
+                "assets/nyegift/gifting_event_rhs_icon.png" ||
         Regex.IsMatch(path, @"\Aassets/(?:keys/key_land_hillside/|citysign/(?:letters/)?|malls/mall_solar/|broadway/bro_broadway01/|missions/broadway_theatre3_)[A-Za-z0-9_]+\.png\z") ||
         Regex.IsMatch(path, @"\Aassets/missions/(?:wonder_crafting[0-3]|vesuvius[1-3]|place_glass_pyramid|hot_air_balloon_repair_patch0)_icon\.png\z") ||
         Regex.IsMatch(path, @"\Aassets/decorations/deco_alien_rescue_aliens/local_deco_alien_rescue_alien_(?:baby|dad|dog|mom)(?:_pre)?_(?:SW|SE)\.png\z") ||
