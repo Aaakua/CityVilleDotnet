@@ -13,6 +13,7 @@ public static class LocalArtwork
     internal static bool ReviewedPath(string path) =>
         Regex.IsMatch(path, @"\Aassets/(?:keys/key_land_hillside/|citysign/(?:letters/)?|malls/mall_solar/|broadway/bro_broadway01/|missions/broadway_theatre3_)[A-Za-z0-9_]+\.png\z") ||
         Regex.IsMatch(path, @"\Aassets/missions/(?:wonder_crafting[0-3]|vesuvius[1-3]|place_glass_pyramid|hot_air_balloon_repair_patch0)_icon\.png\z") ||
+        Regex.IsMatch(path, @"\Aassets/decorations/deco_alien_rescue_aliens/local_deco_alien_rescue_alien_(?:baby|dad|dog|mom)(?:_pre)?_(?:SW|SE)\.png\z") ||
         Regex.IsMatch(path, @"\Aassets/winterTree/deco_winter_trees/(?:deco_holly_tree_(?:ALL|104)|deco_snow_tree_[bc]_(?:SW|SE|104))\.png\z");
 
     public static Dictionary<string, string> Index(string root, ILogger logger)
@@ -45,6 +46,37 @@ public static class LocalArtwork
             result.Clear();
         }
         return result;
+    }
+
+    private const string RescueFolder = "assets/decorations/deco_alien_rescue_aliens/";
+
+    // These are static pictures, never single-frame files masquerading as an animation sheet.
+    internal static void RepairRescueArt(XDocument doc, HashSet<string> originals,
+        IReadOnlyDictionary<string, string> local)
+    {
+        if (local.Count == 0) return;
+        foreach (var item in doc.Descendants("items").Elements("item"))
+        {
+            var name = (string?)item.Attribute("name");
+            if (name is null || !name.StartsWith("deco_alien_rescue_alien_", StringComparison.Ordinal)) continue;
+            foreach (var group in item.Elements("image").Where(e => (string?)e.Attribute("name") == "static"))
+            {
+                var direction = (string?)group.Attribute("direction");
+                if (direction is not ("SW" or "SE")) continue;
+                var sprite = $"{RescueFolder}local_{name}_{direction}.png";
+                if (!local.ContainsKey("/" + sprite)) continue;
+                var layers = group.Elements("image").ToArray();
+                if (layers.Length == 0 || layers.Any(layer =>
+                {
+                    var urls = layer.DescendantsAndSelf().Attributes("url").Select(a => a.Value).ToArray();
+                    return urls.Length == 0 || urls.Any(url => !url.StartsWith(RescueFolder, StringComparison.Ordinal)
+                        || originals.Contains(url));
+                })) continue;
+                layers.Remove();
+                group.Add(new XElement("image", new XAttribute("url", sprite),
+                    new XAttribute("offsetX", -10), new XAttribute("offsetY", -51)));
+            }
+        }
     }
 
     public static void FilterMissingEffects(XDocument doc, HashSet<string> originals)

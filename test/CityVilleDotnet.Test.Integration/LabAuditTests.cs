@@ -100,4 +100,33 @@ public class LabAuditTests(DatabaseFixture fixture) : IntegrationTest(fixture)
         Assert.Equal(allowed ? 0 : 2, saved.CountInventoryItem("test_gate_material"));
         Assert.Equal(allowed ? "test_gated_building" : "construction_3x3_2stage", saved.GetWorld().GetBuildingById(5)!.ItemName);
     }
+
+    [Theory]
+    [InlineData(false, false, false)]
+    [InlineData(true, true, false)]
+    [InlineData(true, false, true)]
+    public void RescueOnlyUsesVerifiedStaticArtWhenAllSourcesAreMissing(bool installed, bool recovered, bool expected)
+    {
+        const string folder = "assets/decorations/deco_alien_rescue_aliens/";
+        const string name = "deco_alien_rescue_alien_dog_pre";
+        const string sprite = folder + "local_" + name + "_SW.png";
+        Assert.True(LocalArtwork.ReviewedPath(sprite));
+        Assert.False(LocalArtwork.ReviewedPath(sprite.Replace("dog", "other")));
+        var doc = XDocument.Parse($"""
+            <items><item name="{name}"><image name="static" direction="SW" width="28">
+              <image className="AnimatedBitmap"><asset url="{folder}atlas.png"/></image>
+              <image url="{folder}shadow.png"/></image>
+              <image name="icon" url="keep.png"/><mechanic/><cost>32000</cost></item></items>
+            """);
+        var index = new Dictionary<string, string>();
+        if (installed) index.Add("/" + sprite, "local.png");
+        LocalArtwork.RepairRescueArt(doc, recovered ? [folder + "atlas.png"] : [], index);
+        var group = doc.Descendants("image").First();
+        Assert.Equal(expected, (string?)group.Element("image")?.Attribute("url") == sprite);
+        Assert.Equal(!expected, group.Descendants("asset").Any());
+        Assert.Equal("28", (string?)group.Attribute("width"));
+        Assert.Equal("32000", doc.Descendants("cost").Single().Value);
+        Assert.Single(doc.Descendants("mechanic"));
+        Assert.Contains(doc.Descendants("image"), e => (string?)e.Attribute("url") == "keep.png");
+    }
 }
