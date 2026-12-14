@@ -7,6 +7,17 @@ namespace CityVilleDotnet.Test.Integration;
 public class LocalArtworkTests
 {
     [Theory]
+    [InlineData("assets/missions/chefville4_icon.png")]
+    [InlineData("assets/missions/monorail3_icon.png")]
+    [InlineData("assets/missions/researcher5_icon.png")]
+    [InlineData("assets/missions/shrink_ray3_icon.png")]
+    [InlineData("assets/missions/subway_station3_icon.png")]
+    [InlineData("assets/missions/swim_center3_icon.png")]
+    [InlineData("assets/missions/theme_park3_icon.png")]
+    [InlineData("assets/decorations/deco_nightlamp_b/deco_nightlamp_b_on_SE.png")]
+    [InlineData("assets/decorations/deco_nightlamp_c/deco_nightlamp_c_off_SW.png")]
+    [InlineData("assets/powerstations/pow_dam3/new_dam_final_stage_SW.png")]
+    [InlineData("assets/environment/night/powerstations/pow_dam3/new_dam_final_stage_SW.png")]
     [InlineData("assets/effects/guitar_pick_icons/upgrade_airport1_guitar_pick.png")]
     [InlineData("assets/effects/guitar_pick_icons/expansion_2013_guitarpick.png")]
     [InlineData("assets/effects/guitar_pick_icons/sad_polar_bear_guitar_pick.png")]

@@ -7,3 +7,5 @@ Previously reconnecting while the naming quest was active could delete an arbitr
 Optional generated art covers the airport, expansion, polar bear, sleigh and rail markers and the fitness, night skyline and gifting icons. Only eight exact static PNG paths are added. Missing animation sequences remain unsupported. Keep artwork and manifests local under wwwroot/local-art-v1. Existing originals take priority. Recreate the API after updating a manifest.
 
 Regression coverage includes two successive database loads per starter state, an unrelated temporary object, a different lot, deleted and completed states and rejection of unreviewed paths. The initial live session completed the house, city naming (+50 coins) and transition to q_build_neighborhood. Client behavior on a mid-build reconnect still needs separate visual confirmation.
+
+The extended review adds 25 mission icons with stage markers, eight lamp states and orientations, and two dam lighting variants. The pool icon is shared by q_city_sign_v2 in the supplied XML. No quest logic or animation data is inferred from those paths.
