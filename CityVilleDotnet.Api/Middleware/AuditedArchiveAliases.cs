@@ -139,6 +139,19 @@ internal static class AuditedArchiveAliases
         ["/assets/residences/res_sports_starhouse/res_sports_starhouse_NW.png"] = ("/assets/airportUpgrades/content/res_sports_star/res_sports_starhouse_NW.png",227,166),
         ["/assets/residences/res_sports_starhouse/res_sports_starhouse_SE.png"] = ("/assets/airportUpgrades/content/res_sports_star/res_sports_starhouse_SE.png",222,136),
         ["/assets/residences/res_sports_starhouse/res_sports_starhouse_SW.png"] = ("/assets/airportUpgrades/content/res_sports_star/res_sports_starhouse_SW.png",229,137),
+        ["/assets/downtown/bases/dtwn_base1/dtwn_base1_2x2.png"] = ("/assets/bases/base_tanconcrete/base_tanconcrete_2x2.png",82,41),
+        ["/assets/downtown/bases/dtwn_base1/dtwn_base1_3x3.png"] = ("/assets/bases/base_tanconcrete/base_tanconcrete_3x3.png",122,61),
+        ["/assets/downtown/bases/dtwn_base1/dtwn_base1_5x5.png"] = ("/assets/bases/base_tanconcrete/base_tanconcrete_5x5.png",200,100),
+        ["/assets/downtown/bases/dtwn_base1/dtwn_base1_3x6_SW.png"] = ("/assets/bases/base_tanconcrete/base_tanconcrete_3x6_SW.png",181,91),
+        ["/assets/downtown/bases/dtwn_base1/dtwn_base1_3x6_SE.png"] = ("/assets/bases/base_tanconcrete/base_tanconcrete_3x6_SE.png",181,91),
+        ["/assets/kaboom/deco_kaboom_arched_bridge/deco_kaboom_arched_bridge_SW.png"] = ("/assets/kaboom/deco_kaboom_arched_bridge/deco_kaboom_arched_bridge_75_AOE_SW.png",72,64),
+        ["/assets/kaboom/deco_kaboom_arched_bridge/deco_kaboom_arched_bridge_SE.png"] = ("/assets/kaboom/deco_kaboom_arched_bridge/deco_kaboom_arched_bridge_75_AOE_SE.png",80,62),
+        ["/assets/kaboom/deco_kaboom_swinging_rings/deco_kaboom_swinging_rings_SW.png"] = ("/assets/kaboom/deco_kaboom_swinging_rings/deco_kaboom_swinging_rings_75_AOE_SW.png",98,60),
+        ["/assets/kaboom/deco_kaboom_swinging_rings/deco_kaboom_swinging_rings_SE.png"] = ("/assets/kaboom/deco_kaboom_swinging_rings/deco_kaboom_swinging_rings_75_AOE_SE.png",86,60),
+        ["/assets/kaboom/deco_kaboom_s_ladder/deco_kaboom_s_ladder_SW.png"] = ("/assets/kaboom/deco_kaboom_s_ladder/deco_kaboom_s_ladder_75_AOE_SW.png",74,60),
+        ["/assets/kaboom/deco_kaboom_s_ladder/deco_kaboom_s_ladder_SE.png"] = ("/assets/kaboom/deco_kaboom_s_ladder/deco_kaboom_s_ladder_75_AOE_SE.png",92,60),
+        ["/assets/kaboom/deco_kaboom_tall_swings/deco_kaboom_tall_swings_SW.png"] = ("/assets/kaboom/deco_kaboom_tall_swings/deco_kaboom_tall_swings_75_AOE_SW.png",76,58),
+        ["/assets/kaboom/deco_kaboom_tall_swings/deco_kaboom_tall_swings_SE.png"] = ("/assets/kaboom/deco_kaboom_tall_swings/deco_kaboom_tall_swings_75_AOE_SE.png",74,58),
     };
     internal static string? Find(string root,string request)
     {

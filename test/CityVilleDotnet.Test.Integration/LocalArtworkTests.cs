@@ -7,6 +7,53 @@ namespace CityVilleDotnet.Test.Integration;
 public class LocalArtworkTests
 {
     [Theory]
+    [InlineData("assets/lakefront/effects/lakefront_clouds_fog1.png", 264, 151)]
+    [InlineData("assets/lakefront/effects/lakefront_clouds_fog2.png", 242, 122)]
+    [InlineData("assets/bases/base_swamp/swamptile_3x3.png", 121, 65)]
+    [InlineData("assets/bases/base_swamp/swamptile_4x4.png", 161, 85)]
+    [InlineData("assets/bases/base_swamp/swamptile_5x5.png", 201, 105)]
+    [InlineData("assets/kaboom/deco_kaboom_big_ledge_steps/deco_kaboom_big_ledge_steps_SW.png", 78, 76)]
+    [InlineData("assets/kaboom/deco_kaboom_big_ledge_steps/deco_kaboom_big_ledge_steps_SE.png", 76, 76)]
+    [InlineData("assets/kaboom/deco_kaboom_double_wavy_slide/deco_kaboom_double_wavy_slide_SW.png", 114, 90)]
+    [InlineData("assets/kaboom/deco_kaboom_double_wavy_slide/deco_kaboom_double_wavy_slide_SE.png", 98, 90)]
+    [InlineData("assets/kaboom/deco_kaboom_monkey_bars/deco_kaboom_monkeybars_SW.png", 96, 80)]
+    [InlineData("assets/kaboom/deco_kaboom_monkey_bars/deco_kaboom_monkeybars_SE.png", 116, 80)]
+    public void MapLayer_RequiresExactReviewedPathAndGeometry(string path, int width, int height)
+    {
+        Assert.True(LocalArtwork.ReviewedPath(path));
+        Assert.False(LocalArtwork.ReviewedPath(path.Replace(".png", "_anim_20_64x64.png")));
+        Assert.False(LocalArtwork.ReviewedPath(path.Replace("assets/", "assets/../")));
+        var root = Directory.CreateTempSubdirectory();
+        try
+        {
+            var folder = Path.Combine(root.FullName, "local-art-v1");
+            var file = Path.Combine(folder, path[7..]);
+            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+            void Write(int w, SkiaSharp.SKEncodedImageFormat format)
+            {
+                using var bitmap = new SkiaSharp.SKBitmap(w, height);
+                bitmap.Erase(SkiaSharp.SKColors.Aqua);
+                using var image = SkiaSharp.SKImage.FromBitmap(bitmap);
+                using var data = image.Encode(format, 95);
+                var bytes = data.ToArray();
+                File.WriteAllBytes(file, bytes);
+                var sha256 = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes));
+                var manifest = new[] { new { path, width = w, height, sha256, source = "generated-local" } };
+                File.WriteAllText(Path.Combine(folder, "manifest.json"), System.Text.Json.JsonSerializer.Serialize(manifest));
+            }
+            var logger = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance;
+            Write(width, SkiaSharp.SKEncodedImageFormat.Png);
+            Assert.Equal(file, LocalArtwork.Index(root.FullName, logger)["/" + path]);
+            Write(width + 1, SkiaSharp.SKEncodedImageFormat.Png);
+            Assert.Empty(LocalArtwork.Index(root.FullName, logger));
+            Write(width, SkiaSharp.SKEncodedImageFormat.Jpeg);
+            Assert.Empty(LocalArtwork.Index(root.FullName, logger));
+        }
+        finally { root.Delete(true); }
+    }
+
+
+    [Theory]
     [InlineData("N_tilde")]
     [InlineData("C_breve")]
     [InlineData("A_circonflex")]

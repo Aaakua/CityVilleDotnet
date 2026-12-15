@@ -56,7 +56,27 @@ public static class LocalArtwork
     }
 
 
+    // These are individual static layers. Parent image dimensions can describe
+    // a complete building, so keep the reviewed geometry of each layer here.
+    private static (int Width, int Height)? MapLayer(string path) => path switch
+    {
+        "assets/lakefront/effects/lakefront_clouds_fog1.png" => (264, 151),
+        "assets/lakefront/effects/lakefront_clouds_fog2.png" => (242, 122),
+        "assets/bases/base_swamp/swamptile_3x3.png" => (121, 65),
+        "assets/bases/base_swamp/swamptile_4x4.png" => (161, 85),
+        "assets/bases/base_swamp/swamptile_5x5.png" => (201, 105),
+        "assets/kaboom/deco_kaboom_big_ledge_steps/deco_kaboom_big_ledge_steps_SW.png" => (78, 76),
+        "assets/kaboom/deco_kaboom_big_ledge_steps/deco_kaboom_big_ledge_steps_SE.png" => (76, 76),
+        "assets/kaboom/deco_kaboom_double_wavy_slide/deco_kaboom_double_wavy_slide_SW.png" => (114, 90),
+        "assets/kaboom/deco_kaboom_double_wavy_slide/deco_kaboom_double_wavy_slide_SE.png" => (98, 90),
+        "assets/kaboom/deco_kaboom_monkey_bars/deco_kaboom_monkeybars_SW.png" => (96, 80),
+        "assets/kaboom/deco_kaboom_monkey_bars/deco_kaboom_monkeybars_SE.png" => (116, 80),
+        _ => null
+    };
+
+
     internal static bool ReviewedPath(string path) =>
+        MapLayer(path) is not null ||
         MarketCard(path) ||
         path is "assets/missions/nameyourcity_icon.png" or
                 "assets/missions/collect_hotel_icon.png" or
@@ -101,6 +121,9 @@ public static class LocalArtwork
                 if (!File.Exists(file) || new FileInfo(file).Length > 4194304) continue;
                 var bytes = File.ReadAllBytes(file);
                 if (Convert.ToHexString(SHA256.HashData(bytes)) != entry.sha256) continue;
+                if (MapLayer(entry.path) is { } layer &&
+                    (entry.width != layer.Width || entry.height != layer.Height ||
+                     !bytes.AsSpan().StartsWith(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }))) continue;
                 if (MarketCard(entry.path) && !ValidCard(entry, bytes)) continue;
                 using var bitmap = SkiaSharp.SKBitmap.Decode(bytes);
                 if (bitmap is null || bitmap.Width != entry.width || bitmap.Height != entry.height) continue;
