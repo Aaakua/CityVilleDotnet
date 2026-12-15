@@ -40,7 +40,7 @@ internal sealed record NoticeSprite(string Source, int SourceWidth, int SourceHe
         else if (SourceHeight > Height && SourceWidth == Width)
         {
             // Quest portraits include the torso below the square notification window.
-            canvas.DrawBitmap(source, 0, 0);
+            canvas.DrawBitmap(source, SKRect.Create(0, 0, SourceWidth, SourceHeight), sampling);
         }
         else
         {
