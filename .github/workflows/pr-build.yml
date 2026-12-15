@@ -3,6 +3,7 @@ name: Build & test
 on:
   push:
     branches:
+      - validation-2012-lab-52-market
       - validation-2012-lab-51-crops
       - validation-2012-lab-50-quest-icons
       - validation-2012-lab-49-materials

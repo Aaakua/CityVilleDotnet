@@ -10,7 +10,34 @@ public static class LocalArtwork
 {
     private sealed record Sprite(string path, int width, int height, string sha256, string source);
 
+    private static bool MarketCard(string path) =>
+        path is "assets/market/promo/announce_france.fancyMenShop.jpg" or
+                "assets/market/promo/market2_promoPanel.deco_builder_gold.jpg" or
+                "assets/market/promo/market2_promoPanel_lakefront_lakeVacationHouse.jpg" or
+                "assets/market/promo/market2_promoPanel.german2.jpg" or
+                "assets/market/promo/market2_promoPanel.chinaHouseB.jpg" or
+                "assets/market/promo/market2_promoPanel.dragonCastle.jpg" or
+                "assets/market/promo/market2_promoPane_treasurechest.png" or
+                "assets/market/promo/market2_promoPanel.summeradventure.jpg" or
+                "assets/market/promo/market2_promoPanel_subwayEntrance.jpg" or
+                "assets/market/promo/market2_promoPanel_businessDistrict.jpg" or
+                "assets/market/promo/marketCard_growPumpkins.jpg" or
+                "assets/market/promo/market2_promoPanel.winter3.png";
+
+    private static bool ValidCard(Sprite entry, byte[] bytes)
+    {
+        if (entry.width != 207 || entry.height != 331) return false;
+        using var codec = SkiaSharp.SKCodec.Create(new MemoryStream(bytes));
+        var format = entry.path.EndsWith(".jpg", StringComparison.Ordinal)
+            ? SkiaSharp.SKEncodedImageFormat.Jpeg
+            : SkiaSharp.SKEncodedImageFormat.Png;
+        return codec is not null && codec.EncodedFormat == format &&
+               codec.Info.Width == entry.width && codec.Info.Height == entry.height;
+    }
+
+
     internal static bool ReviewedPath(string path) =>
+        MarketCard(path) ||
         path is "assets/missions/nameyourcity_icon.png" or
                 "assets/missions/collect_hotel_icon.png" or
                 "assets/feed_quests/feed_quest_q3_moreedgar01.png" or
@@ -54,6 +81,7 @@ public static class LocalArtwork
                 if (!File.Exists(file) || new FileInfo(file).Length > 4194304) continue;
                 var bytes = File.ReadAllBytes(file);
                 if (Convert.ToHexString(SHA256.HashData(bytes)) != entry.sha256) continue;
+                if (MarketCard(entry.path) && !ValidCard(entry, bytes)) continue;
                 using var bitmap = SkiaSharp.SKBitmap.Decode(bytes);
                 if (bitmap is null || bitmap.Width != entry.width || bitmap.Height != entry.height) continue;
                 result.TryAdd("/" + entry.path, file);

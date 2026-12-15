@@ -116,7 +116,7 @@ public class FallbackAssetMiddleware(
                     return;
                 }
 
-                if (extension == ".png" && _localArt.Value.TryGetValue(requestPath, out var sprite) && File.Exists(sprite))
+                if ((extension is ".png" or ".jpg") && _localArt.Value.TryGetValue(requestPath, out var sprite) && File.Exists(sprite))
                 {
                     context.Response.Headers["X-CityVille-Asset"] = "generated-local";
                     await SendFallbackAsync(context, sprite, contentType);

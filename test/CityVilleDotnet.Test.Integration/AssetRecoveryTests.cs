@@ -567,6 +567,74 @@ public sealed class AssetRecoveryTests : IDisposable
         Assert.True(bitmap.GetPixel(size / 2, size / 2).Alpha > 0);
     }
 
+    [Theory]
+    [InlineData("announce_france.fancyMenShop.jpg")]
+    [InlineData("market2_promoPanel.deco_builder_gold.jpg")]
+    [InlineData("market2_promoPanel_lakefront_lakeVacationHouse.jpg")]
+    [InlineData("market2_promoPanel.german2.jpg")]
+    [InlineData("market2_promoPanel.chinaHouseB.jpg")]
+    [InlineData("market2_promoPanel.dragonCastle.jpg")]
+    [InlineData("market2_promoPane_treasurechest.png")]
+    [InlineData("market2_promoPanel.summeradventure.jpg")]
+    [InlineData("market2_promoPanel_subwayEntrance.jpg")]
+    [InlineData("market2_promoPanel_businessDistrict.jpg")]
+    [InlineData("marketCard_growPumpkins.jpg")]
+    [InlineData("market2_promoPanel.winter3.png")]
+    public async Task ReviewedMarketPanel_RetainsEncodingAndYieldsToOriginals(string name)
+    {
+        var path = "assets/market/promo/" + name;
+        var jpeg = name.EndsWith(".jpg", StringComparison.Ordinal);
+        var format = jpeg ? SKEncodedImageFormat.Jpeg : SKEncodedImageFormat.Png;
+        var bytes = WriteMarketPanel(path, format);
+        var response = await Request("/" + path);
+        Assert.Equal(200, response.StatusCode);
+        Assert.Equal(jpeg ? "image/jpeg" : "image/png", response.ContentType);
+        Assert.Equal("generated-local", response.Headers["X-CityVille-Asset"].ToString());
+        Assert.Equal("no-store", response.Headers.CacheControl.ToString());
+        Assert.Equal(bytes, ((MemoryStream)response.Body).ToArray());
+        var head = await Request("/" + path, method: "HEAD");
+        Assert.Equal((long)bytes.Length, head.ContentLength);
+        Assert.Equal(0, head.Body.Length);
+        var restored = await Request("/" + path, 200);
+        Assert.False(restored.Headers.ContainsKey("X-CityVille-Asset"));
+    }
+
+    [Theory]
+    [InlineData("market2_promoPanel.deco_builder_gold.jpg", false, 207, 331, false)]
+    [InlineData("market2_promoPanel.deco_builder_gold.jpg", true, 40, 40, false)]
+    [InlineData("market2_promoPanel.deco_builder_gold.jpg", true, 207, 331, true)]
+    [InlineData("market2_promoPanel.winter3.png", true, 207, 331, false)]
+    [InlineData("market2_promoPanel.unreviewed.jpg", true, 207, 331, false)]
+    public async Task UnverifiedMarketPanels_DoNotOverrideFallbacks(
+        string name, bool jpeg, int width, int height, bool stale)
+    {
+        var path = "assets/market/promo/" + name;
+        WriteMarketPanel(path, jpeg ? SKEncodedImageFormat.Jpeg : SKEncodedImageFormat.Png, width, height, stale);
+        var response = await Request("/" + path);
+        Assert.NotEqual("generated-local", response.Headers["X-CityVille-Asset"].ToString());
+        if (name.Contains("deco_builder", StringComparison.Ordinal))
+            Assert.Equal("missing-promo-neutral", response.Headers["X-CityVille-Asset"].ToString());
+    }
+
+    private byte[] WriteMarketPanel(string path, SKEncodedImageFormat format, int width = 207,
+        int height = 331, bool stale = false)
+    {
+        var folder = Path.Combine(_root, "local-art-v1");
+        var file = Path.Combine(folder, path[7..]);
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        using var bitmap = new SKBitmap(width, height);
+        bitmap.Erase(SKColors.Aqua);
+        using var image = SKImage.FromBitmap(bitmap);
+        using var data = image.Encode(format, 90);
+        var bytes = data.ToArray();
+        var sha256 = stale ? "stale" : Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes));
+        File.WriteAllBytes(file, bytes);
+        var manifest = new[] { new { path, width, height, sha256, source = "generated-local" } };
+        File.WriteAllText(Path.Combine(folder, "manifest.json"), System.Text.Json.JsonSerializer.Serialize(manifest));
+        return bytes;
+    }
+
+
     public void Dispose() => Directory.Delete(_root, recursive: true);
 
     private sealed class TestEnvironment : IWebHostEnvironment
