@@ -85,6 +85,7 @@ public class FallbackAssetMiddleware(
             var extension = Path.GetExtension(logPath).ToLowerInvariant();
             var contentType = extension switch
             {
+                ".xml" when requestPath == WeatherPanel.Layout => "application/xml",
                 ".png" => "image/png",
                 ".jpg" or ".jpeg" => "image/jpeg",
                 ".gif" => "image/gif",
@@ -103,6 +104,25 @@ public class FallbackAssetMiddleware(
                     logger.LogDebug("Recovered asset with different casing: {RequestPath}", logPath);
                     context.Response.Headers["X-CityVille-Asset"] = "case-recovered";
                     await SendFallbackAsync(context, recoveredFile, contentType);
+                    return;
+                }
+
+                if (requestPath == WeatherPanel.Notice &&
+                    FindCaseInsensitiveAsset(env.WebRootPath, WeatherPanel.Umbrella) is { } umbrella)
+                {
+                    context.Response.Headers["X-CityVille-Asset"] = "weather-umbrella";
+                    await SendFallbackAsync(context, umbrella, "image/png");
+                    return;
+                }
+
+                if (WeatherPanel.Find(requestPath) is { } forecast)
+                {
+                    SetFallbackHeaders(context, contentType);
+                    context.Response.Headers["X-CityVille-Asset"] = requestPath == WeatherPanel.Layout
+                        ? "weather-layout" : "weather-icon";
+                    context.Response.ContentLength = forecast.Length;
+                    if (!HttpMethods.IsHead(context.Request.Method))
+                        await context.Response.Body.WriteAsync(forecast, context.RequestAborted);
                     return;
                 }
 

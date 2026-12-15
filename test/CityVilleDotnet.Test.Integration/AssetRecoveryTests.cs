@@ -681,6 +681,83 @@ public sealed class AssetRecoveryTests : IDisposable
         Assert.NotEqual("site-scaled", response.Headers["X-CityVille-Asset"].ToString());
     }
 
+    [Theory]
+    [InlineData("GET")]
+    [InlineData("HEAD")]
+    public async Task ForecastPanel_ExposesNativeControls(string method)
+    {
+        var result = await Request("/assets/flyfish/WeatherStation.xml", method: method);
+        Assert.Equal(200, result.StatusCode);
+        Assert.Equal("weather-layout", result.Headers["X-CityVille-Asset"].ToString());
+        Assert.Equal("application/xml", result.ContentType);
+        Assert.Equal("no-store", result.Headers.CacheControl.ToString());
+        var bytes = ((MemoryStream)result.Body).ToArray();
+        if (method == "HEAD") { Assert.Empty(bytes); Assert.True(result.ContentLength > 0); return; }
+        var doc = System.Xml.Linq.XDocument.Parse(System.Text.Encoding.UTF8.GetString(bytes));
+        var controls = doc.Descendants().Where(x => x.Attribute("id") != null)
+            .ToDictionary(x => x.Attribute("id")!.Value, x => x.Name.LocalName);
+        Assert.Equal("AsWingUI", doc.Root!.Name.LocalName);
+        Assert.Equal("JButton", controls["close_btn"]);
+        Assert.Equal("JButton", controls["weatherToggleBtn"]);
+        Assert.Equal("AssetPane", controls["assetIcon"]);
+        Assert.Equal("JLabel", controls["Buildable_1_QuantityText"]);
+        Assert.Equal("JButton", controls["buildable_1_buy"]);
+        Assert.Equal("JButton", controls["buildable_1_askfriends"]);
+        foreach (var type in new[] { "sunny", "showers" })
+        for (int d = 1; d <= 5; d++)
+        {
+            Assert.Equal("JPanel", controls[$"{type}Holder_{d}"]);
+            Assert.Equal("AssetPane", controls[$"{type}AssetIcon_{d}"]);
+            foreach (var field in new[] { "Day", "Temperature", "Forecast" })
+                Assert.Equal("JLabel", controls[$"{type}{field}Text_{d}"]);
+            Assert.Equal("JButton", controls[$"sunnyBtn_{d}"]);
+        }
+    }
+
+    [Theory]
+    [InlineData("sunny")]
+    [InlineData("showers")]
+    public async Task WeatherCard_TransparentPng(string name)
+    {
+        var result = await Request("/assets/weather/" + name + ".png");
+        Assert.Equal("weather-icon", result.Headers["X-CityVille-Asset"].ToString());
+        using var b = SKBitmap.Decode(((MemoryStream)result.Body).ToArray());
+        Assert.Equal(64, b.Width);
+        Assert.Equal(64, b.Height);
+        Assert.Equal(0, b.GetPixel(0, 0).Alpha);
+        Assert.Equal(255, b.GetPixel(32, 29).Alpha);
+    }
+
+    [Fact]
+    public async Task WeatherNotice_LocalUmbrellaYieldsToOriginal()
+    {
+        WriteIcon("assets/weather/viral_weather_umbrella_red_75x75.png", 75);
+        const string notice = "assets/weather/toaster-pic.png";
+        var result = await Request("/" + notice);
+        Assert.Equal("weather-umbrella", result.Headers["X-CityVille-Asset"].ToString());
+        WriteIcon(notice, 64);
+        var restored = await Request("/" + notice);
+        Assert.Equal("case-recovered", restored.Headers["X-CityVille-Asset"].ToString());
+    }
+
+    [Fact]
+    public async Task OriginalWeatherLayout_WinsAndOtherXmlRemainsMissing()
+    {
+        const string file = "assets/flyfish/WeatherStation.xml";
+        Directory.CreateDirectory(Path.Combine(_root, "assets", "flyfish"));
+        File.WriteAllText(Path.Combine(_root, file), "<AsWingUI/>");
+        var restored = await Request("/" + file);
+        Assert.Equal("case-recovered", restored.Headers["X-CityVille-Asset"].ToString());
+        Assert.Equal(404, (await Request("/assets/flyfish/unknown.xml")).StatusCode);
+    }
+
+    [Fact]
+    public void ForecastHint_IsScopedToSpanish()
+    {
+        Assert.Equal("Prepara tus paraguas.", CityVilleDotnet.Api.Resources.DailyDripText.For("es_ES")["Dialogs"]["weather-hint-showers"]);
+        Assert.False(CityVilleDotnet.Api.Resources.DailyDripText.For("en_US")["Dialogs"].ContainsKey("weather-hint-showers"));
+    }
+
     private async Task<HttpResponse> Request(string path, int downstreamStatus = 404, string method = "GET")
     {
         var context = new DefaultHttpContext();

@@ -15,7 +15,7 @@ public static class DailyDripText
     public static Dictionary<string, Dictionary<string, string>> For(string locale)
     {
         var t = Languages.GetValueOrDefault(locale) ?? Languages["en_US"];
-        return new()
+        var overrides = new Dictionary<string, Dictionary<string, string>>()
         {
             ["Dialogs"] = new()
             {
@@ -26,5 +26,17 @@ public static class DailyDripText
             },
             ["Main"] = new() { ["DripHUD_tooltip"] = t[4] }
         };
+        if (locale == "es_ES")
+        {
+            var dialogs = overrides["Dialogs"];
+            dialogs["weather-hint-showers"] = "Prepara tus paraguas.";
+            dialogs["weather-title"] = "Estación meteorológica";
+            dialogs["weather-effect-label-on"] = "Efectos activados";
+            dialogs["weather-effect-label-off"] = "Efectos desactivados";
+            dialogs["weather-supply-harvest-bonus"] = "Cosecha con lluvia";
+            dialogs["weather-supply-supply-umbrellas"] = "Reparte paraguas";
+            dialogs["weather-supply-get-reward"] = "Recibe premios";
+        }
+        return overrides;
     }
 }
