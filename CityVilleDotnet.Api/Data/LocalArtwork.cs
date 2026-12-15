@@ -22,6 +22,26 @@ public static class LocalArtwork
                 "assets/market/promo/market2_promoPanel_subwayEntrance.jpg" or
                 "assets/market/promo/market2_promoPanel_businessDistrict.jpg" or
                 "assets/market/promo/marketCard_growPumpkins.jpg" or
+                "assets/market/promo/market2_promoPanel.frenchBundle.png" or
+                "assets/market/promo/market2_promoPanel_ambassadorGoals.jpg" or
+                "assets/market/promo/market2_promoPanel_MAJORFEATURES_vaultBank2.jpg" or
+                "assets/market/promo/market2_promoPanel_fountain.png" or
+                "assets/market/promo/market2_promoPanel_kaBoom.jpg" or
+                "assets/market/promo/marketCard_roadsideAttractions.jpg" or
+                "assets/market/promo/marketcard_toysfortots.jpg" or
+                "assets/market/promo/marketcard_airportupgrade.jpg" or
+                "assets/market/promo/stJude_promoPanel.jpg" or
+                "assets/market/promo/market2_promoPanel_halloweenSale.jpg" or
+                "assets/market/promo/marketCard_trickortreat.jpg" or
+                "assets/market/promo/promoPanel_remodel.png" or
+                "assets/market/promo/market2_halloweenPopGame.jpg" or
+                "assets/market/promo/market2_promoPanel.fallClaw.png" or
+                "assets/market/promo/market2_promoPanel_disasterRelief.jpg" or
+                "assets/market/promo/dollarstoreCard_marketPromoPanel.jpg" or
+                "assets/market/promo/marketCard_subscriptionVIP_BLANK.jpg" or
+                "assets/market/promo/marketPromo_bestof2012.jpg" or
+                "assets/market/promo/playerLove3_marketCard.jpg" or
+                "assets/market/promo/playerlove5_marketCard.jpg" or
                 "assets/market/promo/market2_promoPanel.winter3.png";
 
     private static bool ValidCard(Sprite entry, byte[] bytes)
