@@ -161,7 +161,7 @@ internal sealed record CropMasteryArt(string Source, string Role, int Width, int
 
     private static void Star(SKCanvas canvas, SKPaint paint, float x, float y, float radius, SKColor color)
     {
-        using var star = new SKPath();
+        using var star = new SKPathBuilder();
         star.MoveTo(x, y - radius);
         for (int i = 1; i < 10; i++)
         {
@@ -171,6 +171,7 @@ internal sealed record CropMasteryArt(string Source, string Role, int Width, int
         }
         star.Close();
         paint.Color = color;
-        canvas.DrawPath(star, paint);
+        using var path = star.Detach();
+        canvas.DrawPath(path, paint);
     }
 }
