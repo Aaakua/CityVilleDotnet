@@ -767,6 +767,60 @@ public sealed class AssetRecoveryTests : IDisposable
         Assert.False(CityVilleDotnet.Api.Resources.DailyDripText.For("en_US")["Dialogs"].ContainsKey("weather-hint-showers"));
     }
 
+    [Theory]
+    [InlineData("feed_quests/viral_leotard_burst.png", "missions/viral_leotard_burst.png", 90, 90)]
+    [InlineData("crops/plot_rosespink/plot_rosespink_adult_ALL.png", "crops/wheat/plot_rosespink_adult_ALL.png", 94, 60)]
+    [InlineData("NPC/embassynpc/SE_Metropolis_man_wave_26x36.png", "downtown/NPC/NPC_peeps/man/SE_Metropolis_man_wave_26x36.png", 104, 108)]
+    public async Task RelocatedFiles_MustMatchDeclaredSizeAndYieldToOriginal(string path, string source, int w, int h)
+    {
+        var url = "/assets/" + path;
+        var donor = "assets/" + source;
+        Sprite(donor, w - 1, h);
+        Assert.NotEqual("audited-archive-alias", (await Request(url)).Headers["X-CityVille-Asset"].ToString());
+        Sprite(donor, w, h);
+        var result = await Request(url);
+        Assert.Equal("audited-archive-alias", result.Headers["X-CityVille-Asset"].ToString());
+        Assert.Equal(File.ReadAllBytes(Path.Combine(_root, donor)), ((MemoryStream)result.Body).ToArray());
+        Sprite("assets/" + path, 48, 48);
+        Assert.Equal("case-recovered", (await Request(url)).Headers["X-CityVille-Asset"].ToString());
+    }
+
+    [Theory]
+    [InlineData("toaster/edgar", "dialogs/toaster_edgar", 66, 83, 66, 83)]
+    [InlineData("dialogs/toaster_architect", "missions/architect_94", 94, 132, 94, 94)]
+    [InlineData("dialogs/toasterSam", "missions/citysam_94", 94, 132, 94, 94)]
+    [InlineData("dialogs/toaster_Sam2", "missions/citysam02_94", 94, 132, 94, 94)]
+    [InlineData("missions/TrainNew_icon", "missions/generic_train_icon", 64, 64, 64, 64)]
+    [InlineData("missions/build_train1_station_icon", "train/trainstation/train_station_2_upgrade/train_station_2_upgrade_icon", 75, 75, 64, 64)]
+    [InlineData("missions/train2_station2_icon", "train/trainstation/train_station_3_upgrade/train_station_3_upgrade_icon", 75, 75, 64, 64)]
+    [InlineData("dialogs/train/train_quest_60x82", "dialogs/train/train_quest", 128, 64, 120, 82)]
+    public async Task Notices_CheckSourceAndKeepSignalCellsSeparate(string path, string source, int sw, int sh, int w, int h)
+    {
+        var url = "/assets/" + path + ".png";
+        var donor = "assets/" + source + ".png";
+        Sprite(donor, sw - 1, sh);
+        Assert.NotEqual("notice-adapted", (await Request(url)).Headers["X-CityVille-Asset"].ToString());
+        Sprite(donor, sw, sh);
+        var result = await Request(url);
+        Assert.Equal("notice-adapted", result.Headers["X-CityVille-Asset"].ToString());
+        using var image = SKBitmap.Decode(((MemoryStream)result.Body).ToArray());
+        Assert.Equal((w, h), (image.Width, image.Height));
+        Assert.Equal(SKColors.Red, image.GetPixel(w / 4, h / 2));
+        Assert.Equal(SKColors.Blue, image.GetPixel(w * 3 / 4, h / 2));
+        if (w == 120)
+        {
+            Assert.Equal(0, image.GetPixel(20, 10).Alpha);
+            Assert.Equal(0, image.GetPixel(80, 71).Alpha);
+            Assert.Equal(SKColors.Red, image.GetPixel(59, 40));
+            Assert.Equal(SKColors.Blue, image.GetPixel(60, 40));
+        }
+        var head = await Request(url, method: "HEAD");
+        Assert.Equal(result.Body.Length, head.ContentLength);
+        Assert.Equal(0, head.Body.Length);
+        Sprite(url.TrimStart('/'), 32, 32);
+        Assert.Equal("case-recovered", (await Request(url)).Headers["X-CityVille-Asset"].ToString());
+    }
+
     private async Task<HttpResponse> Request(string path, int downstreamStatus = 404, string method = "GET")
     {
         var context = new DefaultHttpContext();

@@ -176,6 +176,16 @@ public class FallbackAssetMiddleware(
                     return;
                 }
 
+                if (NoticeSprite.Find(requestPath) is { } notice && notice.Render(env.WebRootPath) is { } noticeBytes)
+                {
+                    SetFallbackHeaders(context, "image/png");
+                    context.Response.Headers["X-CityVille-Asset"] = "notice-adapted";
+                    context.Response.ContentLength = noticeBytes.Length;
+                    if (!HttpMethods.IsHead(context.Request.Method))
+                        await context.Response.Body.WriteAsync(noticeBytes, context.RequestAborted);
+                    return;
+                }
+
                 if (SiteSprite.Find(requestPath) is { } site && site.Render(env.WebRootPath) is { } pixels)
                 {
                     SetFallbackHeaders(context, "image/png");
