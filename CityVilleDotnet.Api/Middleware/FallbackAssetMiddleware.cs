@@ -166,6 +166,8 @@ public class FallbackAssetMiddleware(
                     return;
                 }
 
+                if (CropMasteryArt.Relevant(requestPath) && await TryCropMasteryAsync(context, requestPath)) return;
+
                 var placeholder = GameSettingsManager.Instance.GetAssetPlaceholder(requestPath);
                 var placeholderFile = placeholder is not null ? ResolveFallbackFile(logPath, placeholder.Path) : null;
 
@@ -395,6 +397,30 @@ public class FallbackAssetMiddleware(
         return true;
     }
 
+    private async Task<bool> TryCropMasteryAsync(HttpContext context, string requestPath)
+    {
+        if (!_uiIconFallbacks.Value.Crops.TryGetValue(requestPath, out var spec) ||
+            FindCaseInsensitiveAsset(env.WebRootPath, spec.Source) is not { } file) return false;
+        byte[]? bytes;
+        try
+        {
+            if (new FileInfo(file).Length > 1_000_000) return false;
+            bytes = spec.Render(await File.ReadAllBytesAsync(file, context.RequestAborted));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException)
+        {
+            logger.LogDebug(ex, "Invalid crop artwork for {Path}", requestPath);
+            return false;
+        }
+        if (bytes is null) return false;
+        SetFallbackHeaders(context, "image/png");
+        context.Response.Headers["X-CityVille-Asset"] = spec.Role;
+        context.Response.ContentLength = bytes.Length;
+        if (!HttpMethods.IsHead(context.Request.Method))
+            await context.Response.Body.WriteAsync(bytes, context.RequestAborted);
+        return true;
+    }
+
     private async Task<bool> TryRecoverOriginalMapIconAsync(HttpContext context, string requestPath)
     {
         var spec = OriginalIconMapFallback.Find(requestPath);
@@ -488,7 +514,7 @@ public class FallbackAssetMiddleware(
 
     // The magenta default is retained for map art: a missing icon must not turn into a fake
     // building texture. Index only the actual quest/HUD/store icon references in original XML.
-    private sealed record UiIndex(Dictionary<string, string?> Paths, Dictionary<string, QuestIconLink> Quests);
+    private sealed record UiIndex(Dictionary<string, string?> Paths, Dictionary<string, QuestIconLink> Quests, Dictionary<string, CropMasteryArt> Crops);
 
     private static UiIndex BuildUiIconFallbacks(string root)
     {
@@ -551,7 +577,7 @@ public class FallbackAssetMiddleware(
         foreach (var pair in Lab104Portraits) result[pair.Key] = pair.Value;
         foreach (var pair in WhaleRescueUiDonors) result[pair.Key] = pair.Value;
         foreach (var path in mapArt) result.Remove(path);
-        return new(result, QuestIconLink.Build(root, game, quests, mapArt, IconPath));
+        return new(result, QuestIconLink.Build(root, game, quests, mapArt, IconPath), CropMasteryArt.Index(game, root, IconPath));
     }
 
     // Audited UI-only paths: exact material art, or explicitly marked same-event approximations.

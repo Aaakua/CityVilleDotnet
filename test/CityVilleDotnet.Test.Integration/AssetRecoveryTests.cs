@@ -432,6 +432,102 @@ public sealed class AssetRecoveryTests : IDisposable
         AssertIcon(response, 64);
     }
 
+    private const string SignDir = "assets/crops/mastery_rewards/deco_cropmastery_oats/";
+    private const string FeedDir = "assets/feed_virals/crop_mastery/";
+    private void CropData(string extra = "", string extraFeed = "")
+    {
+        File.WriteAllText(Path.Combine(_root, "gameSettings.xml"), $"""
+            <settings><items>
+              <item name="mastery_oats_3" type="decoration"><sizeX>1</sizeX><sizeY>1</sizeY>
+                <image name="icon" url="{SignDir}oats_icon.png"/>
+                <image name="static" direction="SW" width="126" height="83"><image url="{SignDir}oats_SW.png"/></image>
+                <image name="static" direction="SE" width="125" height="83"><image url="{SignDir}oats_SE.png"/></image>
+                <image name="levelUpIcon" url="{SignDir}oats2_SW.png"/>
+              </item>
+              <item name="plot_oats" type="plot_contract">
+                <mastery level="1" feedImage="oats_1"/>
+                <mastery level="2" feedImage="oats_2"/>
+                <mastery level="3" feedImage="oats_3"/>
+                <image name="icon" url="assets/crops/plot_oats/icon.png"/>
+              </item>
+              {extra}
+            </items></settings>
+            """);
+        File.WriteAllText(Path.Combine(_root, "creatives.xml"), $"""
+            <creatives>
+              <media type="image" imageID="oats_1" src="{FeedDir}oats.1Star.png"/>
+              <media type="image" imageID="oats_2" src="{FeedDir}oats.2Star.png"/>
+              <media type="image" imageID="oats_3" src="{FeedDir}oats.3Star.png"/>
+              {extraFeed}
+            </creatives>
+            """);
+    }
+
+    [Theory]
+    [InlineData("oats_SW.png", 126, 83, "crop-mastery-sign")]
+    [InlineData("oats_SE.png", 125, 83, "crop-mastery-sign")]
+    [InlineData("oats2_SW.png", 114, 129, "crop-mastery-award")]
+    public async Task CropSign_RespectsDeclaredBoxAndPresentation(string file, int width, int height, string kind)
+    {
+        CropData();
+        WriteIcon(SignDir + "oats_icon.png", 75);
+        var url = "/" + SignDir + file;
+        var response = await Request(url);
+        Assert.Equal(kind, response.Headers["X-CityVille-Asset"].ToString());
+        Assert.Equal("no-store", response.Headers.CacheControl.ToString());
+        using var image = SKBitmap.Decode(((MemoryStream)response.Body).ToArray());
+        Assert.Equal(width, image.Width);
+        Assert.Equal(height, image.Height);
+        Assert.Equal(SKColors.Blue, image.GetPixel(kind == "crop-mastery-sign" ? 36 : 57, 42));
+        Assert.Equal((byte)0, image.GetPixel(width - 1, 0).Alpha);
+        var head = await Request(url, method: "HEAD");
+        Assert.Equal(response.Body.Length, head.ContentLength);
+        Assert.Equal(0, head.Body.Length);
+        Assert.False((await Request(url, 200)).Headers.ContainsKey("X-CityVille-Asset"));
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public async Task CropFeed_UsesExactStarCount(int level)
+    {
+        CropData();
+        WriteIcon("assets/crops/plot_oats/icon.png", 75);
+        var response = await Request($"/{FeedDir}oats.{level}Star.png");
+        Assert.Equal("crop-mastery-stars", response.Headers["X-CityVille-Asset"].ToString());
+        AssertIcon(response, 90);
+        using var image = SKBitmap.Decode(((MemoryStream)response.Body).ToArray());
+        for (int slot = 0; slot < 3; slot++)
+            Assert.Equal(slot < level, image.GetPixel(24 + slot * 21, 77).Red > 200);
+    }
+
+    [Fact]
+    public async Task CropFeed_RejectsMismatchedRankAndConflictingSource()
+    {
+        CropData("""
+            <item type="plot_contract"><mastery level="1" feedImage="other_1"/><image name="icon" url="assets/crops/other.png"/></item>
+            """, $"""
+            <media type="image" imageID="other_1" src="{FeedDir}oats.1Star.png"/>
+            <media type="image" imageID="oats_1" src="{FeedDir}wrong.2Star.png"/>
+            """);
+        WriteIcon("assets/crops/plot_oats/icon.png", 75);
+        WriteIcon("assets/crops/other.png", 75);
+        Assert.Equal(404, (await Request("/" + FeedDir + "oats.1Star.png")).StatusCode);
+        Assert.Equal(404, (await Request("/" + FeedDir + "wrong.2Star.png")).StatusCode);
+    }
+
+    [Theory]
+    [InlineData("oats_SW.png")]
+    [InlineData("oats_anim_SW_25_75x75.png")]
+    [InlineData("oats_NE.png")]
+    public async Task CropSign_InvalidSizeOrUnindexedArtIsRejected(string file)
+    {
+        CropData();
+        WriteIcon(SignDir + "oats_icon.png", 84);
+        Assert.Equal(404, (await Request("/" + SignDir + file)).StatusCode);
+    }
+
     private void WriteIcon(string relativePath, int size)
     {
         var path = Path.Combine(_root, relativePath);
