@@ -1,0 +1,5 @@
+# Lab 55 · Catalog portraits
+
+The optional PNG fallback uses the local item catalog to identify missing large icons and statistics pictures. An explicit size, a single item icon, a common folder and matching model and level are required. The response uses a single matching south-west building layer when it provides more detail, or the catalog icon at its native scale or smaller. Rectangular 125 × 140 cards retain their geometry. Sizes given as one number are treated as square transparent canvases.
+
+The catalog does not establish the exact original crop or background. The responses identify their source as catalog-portrait-model or catalog-portrait-icon and are not cached. Static originals and prior successful fallbacks keep priority. Reject conflicting sources, non-UI use, animated layers, uncertain model names and missing size information. Test with GET, HEAD and restored originals. No artwork, settings or save data are distributed.

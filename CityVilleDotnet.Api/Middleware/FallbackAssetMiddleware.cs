@@ -514,7 +514,7 @@ public class FallbackAssetMiddleware(
 
     // The magenta default is retained for map art: a missing icon must not turn into a fake
     // building texture. Index only the actual quest/HUD/store icon references in original XML.
-    private sealed record UiIndex(Dictionary<string, string?> Paths, Dictionary<string, QuestIconLink> Quests, Dictionary<string, CropMasteryArt> Crops);
+    private sealed record UiIndex(Dictionary<string, string?> Paths, Dictionary<string, QuestIconLink> Quests, Dictionary<string, CropMasteryArt> Crops, Dictionary<string, CatalogPortrait> Portraits);
 
     private static UiIndex BuildUiIconFallbacks(string root)
     {
@@ -577,7 +577,7 @@ public class FallbackAssetMiddleware(
         foreach (var pair in Lab104Portraits) result[pair.Key] = pair.Value;
         foreach (var pair in WhaleRescueUiDonors) result[pair.Key] = pair.Value;
         foreach (var path in mapArt) result.Remove(path);
-        return new(result, QuestIconLink.Build(root, game, quests, mapArt, IconPath), CropMasteryArt.Index(game, root, IconPath));
+        return new(result, QuestIconLink.Build(root, game, quests, mapArt, IconPath), CropMasteryArt.Index(game, root, IconPath), CatalogPortrait.Index(game, IconPath));
     }
 
     // Audited UI-only paths: exact material art, or explicitly marked same-event approximations.
@@ -688,6 +688,12 @@ public class FallbackAssetMiddleware(
             bytes = _materials.Resolve(requestPath);
             if (bytes is not null)
                 context.Response.Headers["X-CityVille-Asset"] = "same-material-variant";
+        }
+        if (bytes is null && !indexed && lookup.Portraits.TryGetValue(requestPath, out var portrait))
+        {
+            bytes = portrait.Render(env.WebRootPath, out var usedModel);
+            if (bytes is not null)
+                context.Response.Headers["X-CityVille-Asset"] = usedModel ? "catalog-portrait-model" : "catalog-portrait-icon";
         }
         if (bytes is null)
         {

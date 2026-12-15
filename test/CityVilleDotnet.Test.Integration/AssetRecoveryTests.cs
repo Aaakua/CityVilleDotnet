@@ -528,6 +528,80 @@ public sealed class AssetRecoveryTests : IDisposable
         Assert.Equal(404, (await Request("/" + SignDir + file)).StatusCode);
     }
 
+    [Theory]
+    [InlineData("museum_104_icon.png",104,104)]
+    [InlineData("museum_104.png",104,104)]
+    [InlineData("museum_icon104.png",104,104)]
+    [InlineData("museum_104icon.png",104,104)]
+    [InlineData("museum_85.png",85,85)]
+    [InlineData("museum_125x140.png",125,140)]
+    [InlineData("museum_150ui.png",150,150)]
+    [InlineData("museum_200_icon.png",200,200)]
+    public async Task ExplicitCatalogPicture_KeepsSizeAndDoesNotEnlargeIcon(string leaf, int w, int h)
+    {
+        var path = "assets/portrait/" + leaf;
+        const string donor = "assets/portrait/museum_icon.png";
+        WriteIcon(donor, 75);
+        File.WriteAllText(Path.Combine(_root,"gameSettings.xml"), $"""
+            <settings><items><item name="museum"><image name="icon" url="{donor}" />
+            <displayedStats><stat type="picture" value="{path}" /></displayedStats></item></items></settings>
+            """);
+        var response = await Request("/" + path);
+        Assert.Equal("catalog-portrait-icon", response.Headers["X-CityVille-Asset"].ToString());
+        Assert.Equal("no-store", response.Headers.CacheControl.ToString());
+        using var bitmap = SKBitmap.Decode(((MemoryStream)response.Body).ToArray());
+        Assert.Equal(w,bitmap.Width);
+        Assert.Equal(h,bitmap.Height);
+        Assert.Equal(SKColors.Blue,bitmap.GetPixel(w/2,h/2));
+        Assert.Equal(0,bitmap.GetPixel(w/2-32,h/2).Alpha);
+        var head = await Request("/" + path,method:"HEAD");
+        Assert.Equal(response.ContentLength,head.ContentLength);
+        Assert.Equal(0,head.Body.Length);
+        var original = await Request("/" + path,200);
+        Assert.False(original.Headers.ContainsKey("X-CityVille-Asset"));
+    }
+
+    [Theory]
+    [InlineData("museum_SW.png", "", true)]
+    [InlineData("museum_L2_SW.png", "", false)]
+    [InlineData("museum_SW.png", "numFrames='3'", false)]
+    [InlineData("museum_SE.png", "", false)]
+    public async Task CatalogPortrait_OnlyReducesVerifiedStillModel(string model, string extra, bool useModel)
+    {
+        const string path = "assets/portrait/museum_125x140.png";
+        WriteIcon("assets/portrait/museum_icon.png", 75);
+        WriteIcon("assets/portrait/" + model, 250);
+        File.WriteAllText(Path.Combine(_root,"gameSettings.xml"), $"""
+            <settings><items><item name="museum"><image name="icon" url="assets/portrait/museum_icon.png"/>
+            <image name="large_icon" url="{path}"/>
+            <image name="static" direction="SW"><image type="building" url="assets/portrait/{model}" {extra}/></image>
+            </item></items></settings>
+            """);
+        var response = await Request("/" + path);
+        Assert.Equal(useModel ? "catalog-portrait-model" : "catalog-portrait-icon",response.Headers["X-CityVille-Asset"].ToString());
+        using var bitmap = SKBitmap.Decode(((MemoryStream)response.Body).ToArray());
+        Assert.Equal(125,bitmap.Width);
+        Assert.Equal(140,bitmap.Height);
+        Assert.Equal(useModel, bitmap.GetPixel(20,70).Alpha > 0);
+    }
+
+    [Theory]
+    [InlineData("museum_L3_icon.png", "")]
+    [InlineData("museum_L2_icon.png", "<item><image name='static' url='assets/portrait/museum_L2_104.png'/></item>")]
+    [InlineData("museum_L2_icon.png", "<item><image name='large_icon' url='assets/portrait/museum_L2_104.png'/><image name='icon' url='assets/portrait/other_icon.png'/></item>")]
+    [InlineData("museum_L2_icon.png", "<item><image name='large_icon' url='assets/portrait/museum_L2_104.png' numFrames='10'/></item>")]
+    public async Task CatalogPortrait_RejectsConflictingOrNonUiSources(string donor,string other)
+    {
+        const string path = "assets/portrait/museum_L2_104.png";
+        WriteIcon("assets/portrait/" + donor,75);
+        File.WriteAllText(Path.Combine(_root,"gameSettings.xml"), $"""
+            <settings><items><item><image name="icon" url="assets/portrait/{donor}"/>
+            <image name="large_icon" url="{path}"/></item>{other}</items></settings>
+            """);
+        var response = await Request("/" + path);
+        Assert.DoesNotContain("catalog-portrait",response.Headers["X-CityVille-Asset"].ToString());
+    }
+
     private void WriteIcon(string relativePath, int size)
     {
         var path = Path.Combine(_root, relativePath);

@@ -3,6 +3,7 @@ name: Build & test
 on:
   push:
     branches:
+      - validation-2012-lab-55-portraits
       - validation-2012-lab-54-layers
       - validation-2012-lab-53-market
       - validation-2012-lab-52-market
