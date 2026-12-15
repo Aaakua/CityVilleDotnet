@@ -876,6 +876,121 @@ public sealed class AssetRecoveryTests : IDisposable
         Assert.NotEqual("road-material", (await Request(url.Replace("_n.png", "_north.png"))).Headers["X-CityVille-Asset"].ToString());
     }
 
+    private const string Falls = "assets/powerstations/pow_waterfall/";
+
+    [Theory]
+    [InlineData("1_SE", 294, 226)]
+    [InlineData("2_SW", 282, 218)]
+    [InlineData("2_SE", 284, 218)]
+    [InlineData("3_SW", 282, 250)]
+    [InlineData("3_SE", 282, 250)]
+    [InlineData("4_SW", 310, 254)]
+    [InlineData("4_SE", 275, 253)]
+    public async Task WaterfallTerrain_RequiresRegisteredSourcesAndYieldsToOriginal(string view, int w, int h)
+    {
+        var target = Falls + "pow_waterfall_level_" + view + ".png";
+        Sprite(Falls + "pow_waterfall_level_1_SW.png", 292, 225);
+        Assert.NotEqual("waterfall-stage", (await Request("/" + target)).Headers["X-CityVille-Asset"].ToString());
+        Sprite(Falls + "pow_waterfall_level_1_SW.png", 292, 226);
+        Sprite(Falls + "pow_waterfall_level_5_SW.png", 318, 316);
+        Sprite(Falls + "pow_waterfall_level_5_SE.png", 284, 314);
+        var result = await Request("/" + target);
+        Assert.Equal("waterfall-stage", result.Headers["X-CityVille-Asset"].ToString());
+        using var image = SKBitmap.Decode(((MemoryStream)result.Body).ToArray());
+        Assert.Equal((w, h), (image.Width, image.Height));
+        Assert.Equal(255, image.GetPixel(w / 2, h / 2).Alpha);
+        Sprite(target, 20, 30);
+        Assert.Equal("case-recovered", (await Request("/" + target)).Headers["X-CityVille-Asset"].ToString());
+    }
+
+    [Theory]
+    [InlineData("SW", "2_anim_10_62x74", 62, 74, 10)]
+    [InlineData("SE", "3_animB_10_44x68", 44, 68, 10)]
+    [InlineData("SW", "4_animC_5_60x104", 60, 104, 5)]
+    [InlineData("SE", "4_animD_5_32x40", 32, 40, 5)]
+    [InlineData("SW", "5_anim_5_28x72", 28, 72, 5)]
+    public async Task WaterfallAtlas_RequiresWaterAndKeepsSpareCellsEmpty(string direction, string clip, int w, int h, int n)
+    {
+        var path = "/" + Falls + direction + "_pow_waterfall_level_" + clip + ".png";
+        var source = Falls + "pow_waterfall_level_5_" + direction + ".png";
+        Assert.Equal(404, (await Request(path)).StatusCode);
+        int sw = direction == "SE" ? 284 : 318, sh = direction == "SE" ? 314 : 316;
+        Sprite(source, sw, sh);
+        Assert.Equal(404, (await Request(path)).StatusCode);
+        using var bmp = new SKBitmap(sw, sh);
+        bmp.Erase(SKColors.Turquoise);
+        using var image = SKImage.FromBitmap(bmp);
+        using var png = image.Encode(SKEncodedImageFormat.Png, 100);
+        File.WriteAllBytes(Path.Combine(_root, source), png.ToArray());
+        var response = await Request(path);
+        Assert.Equal("waterfall-flow", response.Headers["X-CityVille-Asset"].ToString());
+        using var atlas = SKBitmap.Decode(((MemoryStream)response.Body).ToArray());
+        int columns = n == 10 ? 4 : 3;
+        Assert.Equal((columns * w, (columns - 1) * h), (atlas.Width, atlas.Height));
+        var frames = new HashSet<string>();
+        for (int i = 0; i < columns * (columns - 1); i++)
+        {
+            var alpha = new byte[w * h];
+            for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+                alpha[y * w + x] = atlas.GetPixel(i % columns * w + x, i / columns * h + y).Alpha;
+            Assert.Equal(i < n, alpha.Any(a => a != 0));
+            if (i < n) frames.Add(Convert.ToBase64String(alpha));
+        }
+        Assert.Equal(n, frames.Count);
+        var head = await Request(path, method: "HEAD");
+        Assert.Equal(0, head.Body.Length);
+        Assert.Equal(response.Body.Length, head.ContentLength);
+    }
+
+    [Fact]
+    public async Task FirstWaterfall_ReflectsEachCellInsteadOfReorderingTheSheet()
+    {
+        var target = "/" + Falls + "SE_pow_waterfall_level_1_anim_10_60x66.png";
+        var model = Falls + "SW_pow_waterfall_level_1_anim_10_60x66.png";
+        Sprite(model, 240, 198);
+        using var bmp = new SKBitmap(240, 198);
+        bmp.Erase(SKColors.Transparent);
+        for (int i = 0; i < 10; i++)
+            bmp.SetPixel(i % 4 * 60 + 1, i / 4 * 66, new SKColor((byte)(80 + i), 100, 100));
+        using var image = SKImage.FromBitmap(bmp);
+        using var png = image.Encode(SKEncodedImageFormat.Png, 100);
+        File.WriteAllBytes(Path.Combine(_root, model), png.ToArray());
+        var result = await Request(target);
+        using var atlas = SKBitmap.Decode(((MemoryStream)result.Body).ToArray());
+        for (int i = 0; i < 10; i++)
+            Assert.Equal(80 + i, atlas.GetPixel(i % 4 * 60 + 58, i / 4 * 66).Red);
+    }
+
+    [Fact]
+    public async Task WaterfallPanel_OnlyAcceptsTheReviewedLocalJpeg()
+    {
+        const string path = "assets/power_station/infographic_waterfallPowerStation_518x269.jpg";
+        var dir = Path.Combine(_root, "local-art-v1");
+        var file = Path.Combine(dir, path[7..]);
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        void Write(int width, SKEncodedImageFormat format)
+        {
+            using var image = new SKBitmap(width, 269);
+            image.Erase(SKColors.Turquoise);
+            using var frame = SKImage.FromBitmap(image);
+            using var data = frame.Encode(format, 90);
+            var bytes = data.ToArray();
+            File.WriteAllBytes(file, bytes);
+            var sha256 = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes));
+            File.WriteAllText(Path.Combine(dir, "manifest.json"), System.Text.Json.JsonSerializer.Serialize(
+                new[] { new { path, width, height = 269, sha256, source = "generated-local" } }));
+        }
+        Write(517, SKEncodedImageFormat.Jpeg);
+        Assert.NotEqual("generated-local", (await Request("/" + path)).Headers["X-CityVille-Asset"].ToString());
+        Write(518, SKEncodedImageFormat.Png);
+        Assert.NotEqual("generated-local", (await Request("/" + path)).Headers["X-CityVille-Asset"].ToString());
+        Write(518, SKEncodedImageFormat.Jpeg);
+        var result = await Request("/" + path);
+        Assert.Equal("generated-local", result.Headers["X-CityVille-Asset"].ToString());
+        Assert.Equal("image/jpeg", result.ContentType);
+    }
+
     private async Task<HttpResponse> Request(string path, int downstreamStatus = 404, string method = "GET")
     {
         var context = new DefaultHttpContext();

@@ -143,6 +143,27 @@ public class FallbackAssetMiddleware(
                     return;
                 }
 
+                if (WaterfallArt.Find(requestPath) is { } falls)
+                {
+                    var bytes = falls.Render(env.WebRootPath);
+                    if (bytes is not null)
+                    {
+                        SetFallbackHeaders(context, "image/png");
+                        context.Response.Headers["X-CityVille-Asset"] = falls.Frames > 1 ? "waterfall-flow" : "waterfall-stage";
+                        context.Response.ContentLength = bytes.Length;
+                        if (!HttpMethods.IsHead(context.Request.Method))
+                            await context.Response.Body.WriteAsync(bytes, context.RequestAborted);
+                        return;
+                    }
+                    if (falls.Frames > 1)
+                    {
+                        context.Response.StatusCode = StatusCodes.Status404NotFound;
+                        context.Response.Headers["X-CityVille-Asset"] = "missing-waterfall-atlas";
+                        context.Response.Headers.CacheControl = "no-store";
+                        return;
+                    }
+                }
+
                 if (AuditedArchiveAliases.Find(env.WebRootPath, requestPath) is { } archiveDonor)
                 {
                     context.Response.Headers["X-CityVille-Asset"] = "audited-archive-alias";

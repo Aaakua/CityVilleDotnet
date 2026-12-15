@@ -10,6 +10,8 @@ public static class LocalArtwork
 {
     private sealed record Sprite(string path, int width, int height, string sha256, string source);
 
+    private const string WaterfallPanel = "assets/power_station/infographic_waterfallPowerStation_518x269.jpg";
+
     private static bool MarketCard(string path) =>
         path is "assets/market/promo/announce_france.fancyMenShop.jpg" or
                 "assets/market/promo/market2_promoPanel.deco_builder_gold.jpg" or
@@ -46,7 +48,8 @@ public static class LocalArtwork
 
     private static bool ValidCard(Sprite entry, byte[] bytes)
     {
-        if (entry.width != 207 || entry.height != 331) return false;
+        var size = entry.path == WaterfallPanel ? (518, 269) : (207, 331);
+        if ((entry.width, entry.height) != size) return false;
         using var codec = SkiaSharp.SKCodec.Create(new MemoryStream(bytes));
         var format = entry.path.EndsWith(".jpg", StringComparison.Ordinal)
             ? SkiaSharp.SKEncodedImageFormat.Jpeg
@@ -77,7 +80,7 @@ public static class LocalArtwork
 
     internal static bool ReviewedPath(string path) =>
         MapLayer(path) is not null ||
-        MarketCard(path) ||
+        path == WaterfallPanel || MarketCard(path) ||
         path is "assets/missions/nameyourcity_icon.png" or
                 "assets/missions/collect_hotel_icon.png" or
                 "assets/feed_quests/feed_quest_q3_moreedgar01.png" or
@@ -124,7 +127,7 @@ public static class LocalArtwork
                 if (MapLayer(entry.path) is { } layer &&
                     (entry.width != layer.Width || entry.height != layer.Height ||
                      !bytes.AsSpan().StartsWith(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }))) continue;
-                if (MarketCard(entry.path) && !ValidCard(entry, bytes)) continue;
+                if ((entry.path == WaterfallPanel || MarketCard(entry.path)) && !ValidCard(entry, bytes)) continue;
                 using var bitmap = SkiaSharp.SKBitmap.Decode(bytes);
                 if (bitmap is null || bitmap.Width != entry.width || bitmap.Height != entry.height) continue;
                 result.TryAdd("/" + entry.path, file);

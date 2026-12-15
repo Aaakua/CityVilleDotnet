@@ -876,6 +876,9 @@ public static class CompatibleGameSettings
                 !WholeNumber((string?)image.Attribute("frameWidth"), out var originalW) ||
                 !WholeNumber((string?)image.Attribute("frameHeight"), out var originalH)) continue;
 
+            // The waterfall adapter reflects each cell without reversing the animation order.
+            if (path == Middleware.WaterfallArt.FirstEast && exact.Contains(Middleware.WaterfallArt.FirstWest) &&
+                frames == 10 && originalW == 60 && originalH == 66) continue;
             var stem = Stem(path);
             var candidates = folders[Path.GetDirectoryName(path)!]
                 .Where(p => string.Equals(Stem(p), stem, StringComparison.OrdinalIgnoreCase) || SameOrientationFamily(stem, Stem(p)))
