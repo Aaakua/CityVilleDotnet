@@ -86,7 +86,7 @@ internal sealed record CatalogPortrait(string Icon, string? Building, int Width,
         return portraits;
     }
 
-    private static SKBitmap? Decode(string root, string? url)
+    internal static SKBitmap? Decode(string root, string? url)
     {
         if (url is null || FallbackAssetMiddleware.FindCaseInsensitiveAsset(root, url) is not { } file)
             return null;

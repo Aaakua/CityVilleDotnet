@@ -616,6 +616,71 @@ public sealed class AssetRecoveryTests : IDisposable
         File.WriteAllBytes(path, data.ToArray());
     }
 
+    private void Sprite(string path, int w, int h)
+    {
+        var full = Path.Combine(_root, path);
+        Directory.CreateDirectory(Path.GetDirectoryName(full)!);
+        using var bitmap = new SKBitmap(w, h);
+        bitmap.Erase(SKColors.Blue);
+        using var canvas = new SKCanvas(bitmap);
+        using var paint = new SKPaint { Color = SKColors.Red };
+        canvas.DrawRect(0, 0, w / 2, h, paint);
+        using var image = SKImage.FromBitmap(bitmap);
+        using var data = image.Encode(SKEncodedImageFormat.Png, 100);
+        File.WriteAllBytes(full, data.ToArray());
+    }
+
+    [Theory]
+    [InlineData("1_NE", "1_SW", 108, 72)]
+    [InlineData("1_SW", "1_SW", 108, 72)]
+    [InlineData("1_SE", "1_SE", 90, 60)]
+    [InlineData("1_NW", "1_SE", 90, 60)]
+    [InlineData("2_NE", "2_SW", 109, 73)]
+    [InlineData("2_SW", "2_SW", 109, 73)]
+    [InlineData("2_SE", "2_SE", 90, 60)]
+    [InlineData("2_NW", "2_SE", 90, 60)]
+    public async Task RectangularSite_UsesMatchingStage(string target, string source, int height, int expected)
+    {
+        Sprite($"assets/construction/buildup3x6_{source}.png", 180, height);
+        var response = await Request($"/assets/construction/buildup2x4_{target}.png");
+        Assert.Equal("site-scaled", response.Headers["X-CityVille-Asset"].ToString());
+        Assert.Equal("no-store", response.Headers.CacheControl.ToString());
+        using var bitmap = SKBitmap.Decode(((MemoryStream)response.Body).ToArray());
+        Assert.Equal(120, bitmap.Width);
+        Assert.Equal(expected, bitmap.Height);
+        Assert.Equal(SKColors.Red, bitmap.GetPixel(20, 20));
+        Assert.Equal(SKColors.Blue, bitmap.GetPixel(90, 20));
+    }
+
+    [Fact]
+    public async Task RailFrame_MirrorsAndFitsWithTransparentMargins()
+    {
+        Sprite("assets/NPC/Car_train/Train_cart_SW_178x106.png", 178, 106);
+        const string target = "assets/NPC/Car_train/Train_cart_SE_172x92.png";
+        var response = await Request("/" + target);
+        Assert.Equal("rail-single-frame", response.Headers["X-CityVille-Asset"].ToString());
+        using var bitmap = SKBitmap.Decode(((MemoryStream)response.Body).ToArray());
+        Assert.Equal(172, bitmap.Width);
+        Assert.Equal(92, bitmap.Height);
+        Assert.Equal(0, bitmap.GetPixel(1, 32).Alpha);
+        Assert.Equal(SKColors.Blue, bitmap.GetPixel(30, 32));
+        Assert.Equal(SKColors.Red, bitmap.GetPixel(140, 32));
+        Sprite(target, 172, 92);
+        var direct = await Request("/" + target);
+        Assert.NotEqual("rail-single-frame", direct.Headers["X-CityVille-Asset"].ToString());
+    }
+
+    [Theory]
+    [InlineData("1_SW", 180, 109)]
+    [InlineData("2_SW", 179, 109)]
+    [InlineData("3_SW", 180, 109)]
+    public async Task RectangularSite_RejectsUnknownOrMismatchedSources(string stage, int w, int h)
+    {
+        Sprite($"assets/construction/buildup3x6_{stage}.png", w, h);
+        var response = await Request($"/assets/construction/buildup2x4_{stage}.png");
+        Assert.NotEqual("site-scaled", response.Headers["X-CityVille-Asset"].ToString());
+    }
+
     private async Task<HttpResponse> Request(string path, int downstreamStatus = 404, string method = "GET")
     {
         var context = new DefaultHttpContext();

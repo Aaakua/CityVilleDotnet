@@ -355,6 +355,61 @@ public static class CompatibleGameSettings
 
     // The archive is mounted separately and may change between enumeration and reading.
     // A bad optional donor must not prevent the compatible XML from being generated.
+    // Align all layers with the surviving ticket booth. A raw alternate-angle
+    // response alone cannot compensate for a different anchor or frame height.
+    private static void RepairTicketBooth(XDocument doc, HashSet<string> exact, string root, ILogger logger)
+    {
+        const string folder = "assets/municipals/mun_ticketbooth/";
+        const string prefix = folder + "mun_booth_level3_";
+        const string strip = prefix + "lights_SW.png";
+        bool DimensionsMatch(string path, int w, int h) => exact.Contains(path) &&
+            TryReadAtlasDimensions(Path.Combine(root, path), logger, out var width, out var height) &&
+            width == w && height == h;
+        static string? Source(XElement layer) => (string?)layer.Attribute("url") ??
+            (layer.Elements("asset").Count() == 1 ? (string?)layer.Element("asset")!.Attribute("url") : null);
+        static bool Matches(XElement layer, int n, int w, int h) =>
+            (string?)layer.Attribute("className") == "AnimatedBitmap" &&
+            (string?)layer.Attribute("numFrames") == n.ToString(CultureInfo.InvariantCulture) &&
+            double.TryParse((string?)layer.Attribute("frameWidth"), CultureInfo.InvariantCulture, out var width) && width == w &&
+            double.TryParse((string?)layer.Attribute("frameHeight"), CultureInfo.InvariantCulture, out var height) && height == h;
+
+        foreach (var item in doc.Descendants("item").Where(i => (string?)i.Attribute("name") == "mun_carnivalticketbooth_3"))
+        {
+            var groups = item.Elements("image").Where(g => (string?)g.Attribute("name") == "static").ToArray();
+            if (!exact.Contains(prefix + "lights_SW_80x36.png") && DimensionsMatch(strip, 160, 35))
+            {
+                foreach (var group in groups.Where(g => (string?)g.Attribute("direction") is "SW" or "NE"))
+                foreach (var layer in group.Elements("image").Where(i =>
+                    i.Element("asset") != null && Source(i) == prefix + "lights_SW_80x36.png" && Matches(i, 2, 80, 36)))
+                {
+                    layer.Element("asset")!.SetAttributeValue("url", strip);
+                    layer.SetAttributeValue("frameHeight", 35);
+                }
+            }
+
+            var sw = groups.FirstOrDefault(g => (string?)g.Attribute("direction") == "SW");
+            if (sw is null || !DimensionsMatch(prefix + "SW.png", 111, 78)) continue;
+            var layers = sw.Elements().ToArray();
+            if (layers.Length != 4 || Source(layers[0]) != prefix + "SW.png" ||
+                Source(layers[1]) != prefix + "SW_Anim.png" || !Matches(layers[1], 12, 52, 32) ||
+                !DimensionsMatch(prefix + "SW_Anim.png", 208, 96) ||
+                Source(layers[2]) != strip || !Matches(layers[2], 2, 80, 35) || !DimensionsMatch(strip, 160, 35) ||
+                Source(layers[3]) != folder + "clown_teaser_anim_45x101.png" || !Matches(layers[3], 24, 45, 101) ||
+                !DimensionsMatch(folder + "clown_teaser_anim_45x101.png", 225, 505)) continue;
+
+            foreach (var target in groups.Where(g => (string?)g.Attribute("direction") is "SE" or "NW"))
+            {
+                var old = target.Elements().Select(Source).ToArray();
+                if (old.Length != 4 || old[0] != prefix + "SE.png" || old[1] != prefix + "SE_Anim_52x34.png" ||
+                    old[2] != prefix + "lights_SE.png" || old[3] != Source(layers[3]) ||
+                    old.Take(3).Any(path => exact.Contains(path!))) continue;
+                var copy = new XElement(sw);
+                copy.SetAttributeValue("direction", (string?)target.Attribute("direction"));
+                target.ReplaceWith(copy);
+            }
+        }
+    }
+
     private static bool TryReadAtlasDimensions(string file, ILogger logger, out int width, out int height)
     {
         width = height = 0;
@@ -847,6 +902,7 @@ public static class CompatibleGameSettings
         RepairArea51AndWeddingOverlays(doc, exact, logger);
         LocalArtwork.FilterMissingEffects(doc, exact);
         LocalArtwork.RepairRescueArt(doc, exact, LocalArtwork.Index(root, logger));
+        RepairTicketBooth(doc, exact, root, logger);
         RepairBridgeVisualPairs(doc, exact, logger);
         logger.LogInformation("Visual compatibility XML: repaired {Count} animation references ({Angles} alternate orientations)", changed, otherAngles);
         using var stream = new MemoryStream();

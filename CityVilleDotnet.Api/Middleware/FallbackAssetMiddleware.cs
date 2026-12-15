@@ -156,6 +156,16 @@ public class FallbackAssetMiddleware(
                     return;
                 }
 
+                if (SiteSprite.Find(requestPath) is { } site && site.Render(env.WebRootPath) is { } pixels)
+                {
+                    SetFallbackHeaders(context, "image/png");
+                    context.Response.Headers["X-CityVille-Asset"] = site.Train ? "rail-single-frame" : "site-scaled";
+                    context.Response.ContentLength = pixels.Length;
+                    if (!HttpMethods.IsHead(context.Request.Method))
+                        await context.Response.Body.WriteAsync(pixels, context.RequestAborted);
+                    return;
+                }
+
                 // Same object and same construction stage, only the directional token may change.
                 var alternateAngle = FindAlternateAngle(env.WebRootPath, requestPath);
                 if (alternateAngle is not null)
