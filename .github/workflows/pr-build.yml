@@ -3,6 +3,7 @@ name: Build & test
 on:
   push:
     branches:
+      - validation-2012-lab-59-roads
       - validation-2012-lab-58-notices
       - validation-2012-lab-57-weather-fit
       - validation-2012-lab-57-weather

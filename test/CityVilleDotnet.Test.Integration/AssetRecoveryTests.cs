@@ -821,6 +821,61 @@ public sealed class AssetRecoveryTests : IDisposable
         Assert.Equal("case-recovered", (await Request(url)).Headers["X-CityVille-Asset"].ToString());
     }
 
+    [Theory]
+    [InlineData("dirt/dirtroad01_SW", "city09_SW", 8)]
+    [InlineData("dirt/dirtroad01_NW", "city09_NW", 1)]
+    [InlineData("dirt/dirtroad02_NW", "city02_NW", 6)]
+    [InlineData("dirt/dirtroad02_SW", "city02_SW", 3)]
+    [InlineData("dirt/dirtroad03_NE", "city03_NE", 15)]
+    [InlineData("dirt/dirtroad04_SE", "city04_SE", 5)]
+    [InlineData("dirt/dirtroad04-2_SW", "city04_SW", 10)]
+    [InlineData("dirt/dirtroad05_SE", "city05_SE", 11)]
+    public async Task EarthConnections_FollowXmlRole(string name, string source, int edges)
+    {
+        var url = "/assets/road/" + name + ".png";
+        Sprite("assets/road/city/" + source + ".png", 120, 61);
+        var result = await Request(url);
+        Assert.Equal("road-material", result.Headers["X-CityVille-Asset"].ToString());
+        using var image = SKBitmap.Decode(((MemoryStream)result.Body).ToArray());
+        Assert.Equal((120, 61), (image.Width, image.Height));
+        foreach (var (x, y, bit) in new[] { (35, 18, 1), (85, 18, 2), (85, 42, 4), (35, 42, 8) })
+            Assert.Equal((edges & bit) != 0, image.GetPixel(x, y).Alpha > 0);
+        Assert.True(image.GetPixel(60, 30).Red > image.GetPixel(60, 30).Blue);
+        var head = await Request(url, method: "HEAD");
+        Assert.Equal(0, head.Body.Length);
+        Assert.Equal(result.Body.Length, head.ContentLength);
+        Sprite(url.TrimStart('/'), 120, 61);
+        Assert.Equal("case-recovered", (await Request(url)).Headers["X-CityVille-Asset"].ToString());
+    }
+
+    [Theory]
+    [InlineData("dirt/dirtroad07_SE", "city07_NW", 75, 38, 30, 10, 90, 10)]
+    [InlineData("dirt/dirtroad07_SW", "city07_NE", 75, 38, 90, 10, 30, 10)]
+    [InlineData("dirt/dirtroad07_NE", "city07_SW", 72, 36, 30, 44, 90, 10)]
+    [InlineData("dirt/dirtroad07_NW", "city07_SE", 74, 37, 90, 44, 30, 10)]
+    public async Task RoadOverlay_RebasesTheCityAnchor(string name, string source, int w, int h, int x, int y, int outsideX, int outsideY)
+    {
+        Sprite("assets/road/city/" + source + ".png", w, h);
+        var result = await Request("/assets/road/" + name + ".png");
+        Assert.Equal("road-material", result.Headers["X-CityVille-Asset"].ToString());
+        using var image = SKBitmap.Decode(((MemoryStream)result.Body).ToArray());
+        Assert.Equal((120, 61), (image.Width, image.Height));
+        Assert.Equal(255, image.GetPixel(x, y).Alpha);
+        Assert.Equal(0, image.GetPixel(outsideX, outsideY).Alpha);
+    }
+
+    [Fact]
+    public async Task Pavement_OnlyUsesKnownGeometry()
+    {
+        const string url = "/assets/road/cracked/corner_manhole_n.png";
+        const string path = "assets/road/city/city02_NE.png";
+        Sprite(path, 119, 61);
+        Assert.NotEqual("road-material", (await Request(url)).Headers["X-CityVille-Asset"].ToString());
+        Sprite(path, 120, 61);
+        Assert.Equal("road-material", (await Request(url)).Headers["X-CityVille-Asset"].ToString());
+        Assert.NotEqual("road-material", (await Request(url.Replace("_n.png", "_north.png"))).Headers["X-CityVille-Asset"].ToString());
+    }
+
     private async Task<HttpResponse> Request(string path, int downstreamStatus = 404, string method = "GET")
     {
         var context = new DefaultHttpContext();
