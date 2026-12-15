@@ -703,6 +703,15 @@ public sealed class AssetRecoveryTests : IDisposable
         Assert.Equal("JLabel", controls["Buildable_1_QuantityText"]);
         Assert.Equal("JButton", controls["buildable_1_buy"]);
         Assert.Equal("JButton", controls["buildable_1_askfriends"]);
+        var actions = doc.Descendants("JButton").Where(x => ((string?)x.Attribute("id"))?.StartsWith("buildable_1_", StringComparison.Ordinal) == true)
+            .ToDictionary(x => (string)x.Attribute("id")!, x => (
+                X: int.Parse(x.Attribute("Location")!.Value.Split(',')[0], System.Globalization.CultureInfo.InvariantCulture),
+                W: int.Parse(x.Attribute("Size")!.Value.Split(',')[0], System.Globalization.CultureInfo.InvariantCulture)));
+        var ask = actions["buildable_1_askfriends"];
+        var buy = actions["buildable_1_buy"];
+        Assert.True(ask.W >= 246);
+        Assert.True(ask.X + ask.W + 8 <= buy.X);
+        Assert.True(buy.X + buy.W <= 662);
         foreach (var type in new[] { "sunny", "showers" })
         for (int d = 1; d <= 5; d++)
         {

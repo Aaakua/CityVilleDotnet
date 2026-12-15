@@ -30,6 +30,7 @@ public static class DailyDripText
         {
             var dialogs = overrides["Dialogs"];
             dialogs["weather-hint-showers"] = "Prepara tus paraguas.";
+            dialogs["weather-lower-header-details"] = "Cuando llueva, cosecha para obtener más productos y reparte paraguas entre tus vecinos.";
             dialogs["weather-title"] = "Estación meteorológica";
             dialogs["weather-effect-label-on"] = "Efectos activados";
             dialogs["weather-effect-label-off"] = "Efectos desactivados";
