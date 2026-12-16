@@ -922,6 +922,24 @@ public sealed class AssetRecoveryTests : IDisposable
         using var image = SKImage.FromBitmap(bmp);
         using var png = image.Encode(SKEncodedImageFormat.Png, 100);
         File.WriteAllBytes(Path.Combine(_root, source), png.ToArray());
+        // Lower terrain is dry except for the final-stage stones at the basin.
+        // The shared texture must not project onto its upper bank.
+        const string low = Falls + "pow_waterfall_level_1_SW.png";
+        Sprite(low, 292, 226);
+        if (clip.StartsWith("2_", StringComparison.Ordinal))
+        {
+            var dry = await Request(path);
+            using var clipped = SKBitmap.Decode(((MemoryStream)dry.Body).ToArray());
+            Assert.NotNull(clipped);
+            for (int y = 0; y < 14; y++)
+            for (int x = 0; x < clipped.Width; x++)
+                Assert.Equal(0, clipped.GetPixel(x, y).Alpha);
+        }
+        using var bed = new SKBitmap(292, 226);
+        bed.Erase(SKColors.Turquoise);
+        using var river = SKImage.FromBitmap(bed);
+        using var water = river.Encode(SKEncodedImageFormat.Png, 100);
+        File.WriteAllBytes(Path.Combine(_root, low), water.ToArray());
         var response = await Request(path);
         Assert.Equal("waterfall-flow", response.Headers["X-CityVille-Asset"].ToString());
         using var atlas = SKBitmap.Decode(((MemoryStream)response.Body).ToArray());

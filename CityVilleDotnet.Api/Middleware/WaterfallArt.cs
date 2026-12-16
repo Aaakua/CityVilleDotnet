@@ -67,14 +67,11 @@ internal sealed record WaterfallArt(int Level, bool East, int Width, int Height,
                 ? Read(root, Folder + "pow_waterfall_level_5_SE.png", 284, 314)
                 : Read(root, Folder + "pow_waterfall_level_5_SW.png", 318, 316);
             if (high == null) return null;
-            if (Frames == 1)
-            {
-                var low = Read(root, Folder + "pow_waterfall_level_1_SW.png", 292, 226);
-                if (low == null) return null;
-                pixels = Terrain(Level, East, Width, Height, low, high);
-            }
-            else
-                pixels = Flow(Level, East, Width, Height, Frames, high);
+            var low = Level == 6 ? Array.Empty<int>() : Read(root, Folder + "pow_waterfall_level_1_SW.png", 292, 226);
+            if (low == null) return null;
+            pixels = Frames == 1
+                ? Terrain(Level, East, Width, Height, low, high)
+                : Flow(Level, East, Width, Height, Frames, low, high);
         }
         if (!pixels.Any(c => (uint)c >> 24 > 0)) return null;
         using var bitmap = new SKBitmap(stride, pixels.Length / stride);
@@ -86,15 +83,15 @@ internal sealed record WaterfallArt(int Level, bool East, int Width, int Height,
 
     // The surviving first and last stages share a river bed. Register their layers
     // in the coordinates of the XML bitmap, not the screen or the item footprint.
-    internal static int[] Terrain(int level, bool east, int w, int h, int[] low, int[] high)
+    internal static int[] Terrain(int level, bool east, int w, int h, int[] low, int[] high, int x0 = 0, int y0 = 0)
     {
         int[] output = new int[w * h];
         int fullWidth = east ? 284 : 318;
         int Low(int x, int y) => x is >= 0 and < 292 && y is >= 0 and < 226 ? low[y * 292 + x] : 0;
         int High(int x, int y) => x >= 0 && x < fullWidth && y >= 0 && y < (east ? 314 : 316)
             ? high[y * fullWidth + x] : 0;
-        for (int y = 0; y < h; y++)
-        for (int x = 0; x < w; x++)
+        for (int y = y0; y < y0 + h; y++)
+        for (int x = x0; x < x0 + w; x++)
         {
             int bed = level switch { 3 => 30, 4 => 36, _ => 0 };
             int dy = level == 1 ? y : (int)Math.Round((y - bed) * 225d / 217);
@@ -156,14 +153,55 @@ internal sealed record WaterfallArt(int Level, bool East, int Width, int Height,
                     }
                 }
             }
-            output[y * w + x] = pixel;
+            output[(y - y0) * w + x - x0] = pixel;
         }
         return output;
     }
 
+    private static bool IsWater(int color)
+    {
+        int red = (color >> 16) & 255, green = (color >> 8) & 255, blue = color & 255;
+        return (uint)color >> 24 >= 200 && blue >= 65 && blue - red >= 35 && green - red >= 30;
+    }
+
+    // An atlas can be shared by up to four stages. Compare the same cell at
+    // each XML offset relative to its terrain before drawing any moving foam.
+    private static bool[] SharedChannel(int layer, bool east, int w, int h, int[] low, int[] high)
+    {
+        var allowed = new bool[w * h];
+        Array.Fill(allowed, true);
+
+        void Intersect(int stage, int x, int y)
+        {
+            var crop = Terrain(stage, east, w, h, low, high, x, y);
+            for (int i = 0; i < crop.Length; i++)
+                allowed[i] &= IsWater(crop[i]);
+        }
+
+        switch (layer)
+        {
+            case 2:
+                Intersect(2, east ? 94 : 98, east ? 104 : 106);
+                Intersect(3, east ? 93 : 99, east ? 136 : 135);
+                Intersect(4, east ? 95 : 96, east ? 137 : 141);
+                break;
+            case 3:
+                Intersect(3, east ? 127 : 84, east ? 59 : 58);
+                Intersect(4, east ? 129 : 82, east ? 60 : 62);
+                break;
+            case 4:
+                Intersect(4, east ? 46 : 148, east ? 109 : 110);
+                break;
+            case 5:
+                Intersect(4, east ? 98 : 123, 98);
+                break;
+        }
+        return allowed;
+    }
+
     // Positions are local to the intact fifth-stage raster. The XML reuses the lower
     // streams at different offsets as the station grows. Only paint the water channel.
-    internal static int[] Flow(int layer, bool east, int w, int h, int count, int[] high)
+    internal static int[] Flow(int layer, bool east, int w, int h, int count, int[] low, int[] high)
     {
         var (left, top) = (layer, east) switch
         {
@@ -176,6 +214,7 @@ internal sealed record WaterfallArt(int Level, bool East, int Width, int Height,
         int columns = count == 10 ? 4 : 3;
         int[] result = new int[columns * w * ((count + columns - 1) / columns) * h];
         int pitch = east ? 284 : 318;
+        var mask = SharedChannel(layer, east, w, h, low, high);
         for (int frame = 0; frame < count; frame++)
         {
             double t = frame / (double)count;
@@ -184,8 +223,7 @@ internal sealed record WaterfallArt(int Level, bool East, int Width, int Height,
             for (int x = 1; x < w - 1; x++)
             {
                 int c = high[(y + top) * pitch + x + left];
-                int blue = c & 255, green = (c >> 8) & 255, red = (c >> 16) & 255;
-                if ((uint)c >> 24 < 200 || blue < 65 || blue - red < 35 || green - red < 30) continue;
+                if (!mask[y * w + x] || !IsWater(c)) continue;
                 double a = (east ? w - 1 - x : x) / (double)w;
                 double v = y / (double)h;
                 if (layer == 4 && a < 0.14 && v < .70) continue;
