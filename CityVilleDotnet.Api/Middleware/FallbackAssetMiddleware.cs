@@ -45,30 +45,33 @@ public class FallbackAssetMiddleware(
 
     // Only the reviewed numbered routes may reuse an unnumbered icon. Keep the
     // glyphs independent of the host fonts and the archived PNGs read-only.
-    private static readonly Dictionary<string, (string Family, int Stage)> QuestStages =
-        new(StringComparer.OrdinalIgnoreCase)
+    private static readonly Dictionary<string, (string Family, int Stage)> QuestStages = BuildQuestStages();
+
+    private static Dictionary<string, (string Family, int Stage)> BuildQuestStages()
+    {
+        var routes = new Dictionary<string, (string, int)>(StringComparer.OrdinalIgnoreCase);
+        void Add(string family, int first, int last)
         {
-            ["/assets/missions/glass_factory1_icon.png"] = ("glass_factory", 1),
-            ["/assets/missions/glass_factory2_icon.png"] = ("glass_factory", 2),
-            ["/assets/missions/glass_factory_blue1_icon.png"] = ("glass_factory_blue", 1),
-            ["/assets/missions/glass_factory_blue2_icon.png"] = ("glass_factory_blue", 2),
-            ["/assets/missions/glass_factory_green1_icon.png"] = ("glass_factory_green", 1),
-            ["/assets/missions/glass_factory_green2_icon.png"] = ("glass_factory_green", 2),
-            ["/assets/missions/glass_factory_yellow1_icon.png"] = ("glass_factory_yellow", 1),
-            ["/assets/missions/glass_factory_yellow2_icon.png"] = ("glass_factory_yellow", 2),
-            ["/assets/missions/cruise_director1_icon.png"] = ("cruise_director", 1),
-            ["/assets/missions/cruise_director2_icon.png"] = ("cruise_director", 2),
-            ["/assets/missions/cruise_director3_icon.png"] = ("cruise_director", 3),
-            ["/assets/missions/cruise_director4_icon.png"] = ("cruise_director", 4),
-            ["/assets/missions/cityville_sign1_icon.png"] = ("cityville_sign", 1),
-            ["/assets/missions/cityville_sign2_icon.png"] = ("cityville_sign", 2),
-            ["/assets/missions/cityville_sign3_icon.png"] = ("cityville_sign", 3),
-            ["/assets/missions/mixed_tree1_icon.png"] = ("mixed_tree", 1),
-            ["/assets/missions/mixed_tree2_icon.png"] = ("mixed_tree", 2),
-            ["/assets/missions/mixed_tree3_icon.png"] = ("mixed_tree", 3),
-            ["/assets/missions/equality_plaza2_icon.png"] = ("equality_plaza", 2),
-            ["/assets/missions/equality_plaza3_icon.png"] = ("equality_plaza", 3),
-        };
+            for (var stage = first; stage <= last; stage++)
+                routes.Add($"/assets/missions/{family}{stage}_icon.png", (family, stage));
+        }
+
+        Add("glass_factory", 1, 2);
+        Add("glass_factory_blue", 1, 2);
+        Add("glass_factory_green", 1, 2);
+        Add("glass_factory_yellow", 1, 2);
+        Add("cruise_director", 1, 4);
+        Add("cityville_sign", 1, 3);
+        Add("mixed_tree", 1, 3);
+        Add("equality_plaza", 2, 3);
+        Add("vlad", 1, 4);
+        Add("super_solar_municipal", 1, 3);
+        Add("super_greenhouse", 1, 3);
+        Add("windfarm", 1, 3);
+        Add("new_staffing_agency", 1, 4);
+        Add("permit_factory", 1, 3);
+        return routes;
+    }
 
     private byte[]? NumberedQuestIcon(string path)
     {

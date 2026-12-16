@@ -38,6 +38,26 @@ public sealed class AssetRecoveryTests : IDisposable
     }
 
     [Theory]
+    [InlineData("vlad", 1)]
+    [InlineData("vlad", 2)]
+    [InlineData("vlad", 3)]
+    [InlineData("vlad", 4)]
+    [InlineData("super_solar_municipal", 1)]
+    [InlineData("super_solar_municipal", 2)]
+    [InlineData("super_solar_municipal", 3)]
+    [InlineData("super_greenhouse", 1)]
+    [InlineData("super_greenhouse", 2)]
+    [InlineData("super_greenhouse", 3)]
+    [InlineData("windfarm", 1)]
+    [InlineData("windfarm", 2)]
+    [InlineData("windfarm", 3)]
+    [InlineData("new_staffing_agency", 1)]
+    [InlineData("new_staffing_agency", 2)]
+    [InlineData("new_staffing_agency", 3)]
+    [InlineData("new_staffing_agency", 4)]
+    [InlineData("permit_factory", 1)]
+    [InlineData("permit_factory", 2)]
+    [InlineData("permit_factory", 3)]
     [InlineData("glass_factory", 1)]
     [InlineData("glass_factory", 2)]
     [InlineData("glass_factory_blue", 1)]
@@ -102,6 +122,19 @@ public sealed class AssetRecoveryTests : IDisposable
         Assert.Equal(200, response.StatusCode);
         Assert.Equal(family == "mixed_tree" ? "mission-stage" : "same-item-thumbnail", response.Headers["X-CityVille-Asset"].ToString());
         AssertIcon(response, 64);
+    }
+
+    [Theory]
+    [InlineData("vlad5_icon.png")]
+    [InlineData("vlad01_icon.png")]
+    [InlineData("vlad1_icon.jpg")]
+    [InlineData("windfarm4_icon.png")]
+    public async Task MissionStage_LeavesUnreviewedVariantsAlone(string filename)
+    {
+        WriteIcon("assets/missions/vlad0_icon.png", 64);
+        WriteIcon("assets/missions/windfarm0_icon.png", 64);
+        var response = await Request("/assets/missions/" + filename);
+        Assert.NotEqual("mission-stage", response.Headers["X-CityVille-Asset"].ToString());
     }
 
     [Fact]
