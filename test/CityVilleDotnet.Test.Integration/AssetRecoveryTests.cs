@@ -1060,6 +1060,61 @@ public sealed class AssetRecoveryTests : IDisposable
         Assert.NotEqual("generated-local", response.Headers["X-CityVille-Asset"].ToString());
     }
 
+    [Theory]
+    [InlineData("assets/missions/pilot_cheer.png", 121, 147)]
+    [InlineData("assets/missions/universities_NPCcongratulations_louise.png", 120, 161)]
+    [InlineData("assets/dialogs/dialogNPC_pilot.png", 167, 223)]
+    [InlineData("assets/feed_quests/feed_quest_bridge_04.png", 90, 90)]
+    [InlineData("assets/feed_virals/feed_naturalWondersVolcano.jpg", 90, 90)]
+    [InlineData("assets/feed_quests/feed_quest_timecapsule02_newspaper.png", 90, 90)]
+    public async Task MissionArt_RequiresReviewedSizeAndFormat(string path, int width, int height)
+    {
+        var format = path.EndsWith(".jpg", StringComparison.Ordinal) ? SKEncodedImageFormat.Jpeg : SKEncodedImageFormat.Png;
+        WriteMarketPanel(path, format, width - 1, height);
+        Assert.NotEqual("generated-local", (await Request("/" + path)).Headers["X-CityVille-Asset"].ToString());
+        WriteMarketPanel(path, format == SKEncodedImageFormat.Png ? SKEncodedImageFormat.Jpeg : SKEncodedImageFormat.Png, width, height);
+        Assert.NotEqual("generated-local", (await Request("/" + path)).Headers["X-CityVille-Asset"].ToString());
+        WriteMarketPanel(path, format, width, height);
+        Assert.Equal("generated-local", (await Request("/" + path)).Headers["X-CityVille-Asset"].ToString());
+        Assert.False((await Request("/" + path, 200)).Headers.ContainsKey("X-CityVille-Asset"));
+    }
+
+    [Theory]
+    [InlineData("/assets/badges/energy_badge.png", "assets/hud/visit_energy_icon.png", 25, 25)]
+    [InlineData("/assets/badges/payroll_neighborBadge_collect.png", "assets/effects/rollCall/payroll_guitarPick_rewardBundle.png", 25, 25)]
+    [InlineData("/assets/badges/govRun_checkInIcon.png", "assets/effects/rollCall/govRun_checkInIcon.png", 24, 24)]
+    [InlineData("/assets/badges/neighborVisit_neighborBadge_socialHelp.png", "assets/missions/handshake_icon.png", 25, 25)]
+    [InlineData("/assets/badges/pumpkin_badge_neighbor_card_icon.png", "assets/HalloweenDecoration/Halloween_pumpkin/Halloween_pumpkin_75_icon.png", 25, 25)]
+    [InlineData("/assets/badges/train_badge_25x25_icon.png", "assets/train/train_32x32.png", 25, 25)]
+    [InlineData("/assets/municipals/mun_clerkoffice/upgrades_clerkoffice_level3.png", "assets/municipals/mun_clerkoffice/mun_clerkoffice_high_SW.png", 104, 79)]
+    [InlineData("/assets/municipals/mun_museum/upgrades_museum_level3.png", "assets/municipals/mun_museum/mun_museum_high_SW.png", 104, 103)]
+    [InlineData("/assets/municipals/mun_postoffice/upgrades_postOffice_level1.png", "assets/municipals/mun_postoffice/mun_postoffice_SW.png", 104, 73)]
+    [InlineData("/assets/spaceShuttle/rocket_fuel_icon.png", "assets/spaceShuttle/rocket_fuel_doober.png", 64, 64)]
+    [InlineData("/assets/cityatnight/iconCoins75x75.png", "assets/missions/have_of_coins.png", 75, 75)]
+    [InlineData("/assets/cityatnight/iconEnergy75x75.png", "assets/hud/visit_energy_icon.png", 75, 75)]
+    [InlineData("/assets/cityatnight/iconGoods75x75.png", "assets/doobers/goods2_doober.png", 75, 75)]
+    [InlineData("/assets/cityatnight/iconPermits75x75.png", "assets/leaderboards/rewards/permits.png", 75, 75)]
+    public async Task LocalPreview_UsesReviewedSourceAfterMiss(string path, string source, int width, int height)
+    {
+        var file = Path.Combine(_root, source);
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        using var bitmap = new SKBitmap(10, 8);
+        bitmap.Erase(SKColors.Aqua);
+        using var frame = SKImage.FromBitmap(bitmap);
+        using var data = frame.Encode(SKEncodedImageFormat.Png, 100);
+        File.WriteAllBytes(file, data.ToArray());
+        var response = await Request(path);
+        Assert.Equal("neighbor-art", response.Headers["X-CityVille-Asset"].ToString());
+        using var icon = SKBitmap.Decode(((MemoryStream)response.Body).ToArray());
+        Assert.Equal((width, height), (icon.Width, icon.Height));
+        Assert.Equal(SKColors.Aqua, icon.GetPixel(width / 2, height / 2));
+        Assert.Equal(0, icon.GetPixel(0, 0).Alpha);
+        var head = await Request(path, method: "HEAD");
+        Assert.Equal(response.ContentLength, head.ContentLength);
+        Assert.Equal(0, head.Body.Length);
+        Assert.False((await Request(path, 200)).Headers.ContainsKey("X-CityVille-Asset"));
+    }
+
     [Fact]
     public async Task WaterfallPanel_OnlyAcceptsTheReviewedLocalJpeg()
     {

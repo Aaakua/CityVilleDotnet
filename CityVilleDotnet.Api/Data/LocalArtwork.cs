@@ -95,11 +95,22 @@ public static class LocalArtwork
                 "assets/market/promo/playerlove5_marketCard.jpg" or
                 "assets/market/promo/market2_promoPanel.winter3.png";
 
+    private static (int Width, int Height)? MissionArt(string path) => path switch
+    {
+        "assets/missions/pilot_cheer.png" => (121, 147),
+        "assets/missions/universities_NPCcongratulations_louise.png" => (120, 161),
+        "assets/dialogs/dialogNPC_pilot.png" => (167, 223),
+        "assets/feed_quests/feed_quest_bridge_04.png" => (90, 90),
+        "assets/feed_virals/feed_naturalWondersVolcano.jpg" => (90, 90),
+        "assets/feed_quests/feed_quest_timecapsule02_newspaper.png" => (90, 90),
+        _ => null
+    };
+
     private static bool ValidCard(Sprite entry, byte[] bytes)
     {
-        var size = entry.path == TimeCapsuleLetter.Blank ? (450, 350) :
+        var size = MissionArt(entry.path) ?? (entry.path == TimeCapsuleLetter.Blank ? (450, 350) :
             entry.path == WaterfallPanel ? (518, 269) :
-            QuestFeedCard(entry.path) ? (90, 90) : (207, 331);
+            QuestFeedCard(entry.path) ? (90, 90) : (207, 331));
         if ((entry.width, entry.height) != size) return false;
         using var codec = SkiaSharp.SKCodec.Create(new MemoryStream(bytes));
         var format = entry.path.EndsWith(".jpg", StringComparison.Ordinal)
@@ -131,7 +142,7 @@ public static class LocalArtwork
 
     internal static bool ReviewedPath(string path) =>
         MapLayer(path) is not null ||
-        path == TimeCapsuleLetter.Blank || path == WaterfallPanel || QuestFeedCard(path) || MarketCard(path) ||
+        MissionArt(path) != null || path == TimeCapsuleLetter.Blank || path == WaterfallPanel || QuestFeedCard(path) || MarketCard(path) ||
         path is "assets/missions/nameyourcity_icon.png" or
                 "assets/missions/collect_hotel_icon.png" or
                 "assets/feed_quests/feed_quest_q3_moreedgar01.png" or
@@ -178,7 +189,7 @@ public static class LocalArtwork
                 if (MapLayer(entry.path) is { } layer &&
                     (entry.width != layer.Width || entry.height != layer.Height ||
                      !bytes.AsSpan().StartsWith(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }))) continue;
-                if ((entry.path == TimeCapsuleLetter.Blank || entry.path == WaterfallPanel || QuestFeedCard(entry.path) || MarketCard(entry.path)) && !ValidCard(entry, bytes)) continue;
+                if ((MissionArt(entry.path) != null || entry.path == TimeCapsuleLetter.Blank || entry.path == WaterfallPanel || QuestFeedCard(entry.path) || MarketCard(entry.path)) && !ValidCard(entry, bytes)) continue;
                 using var bitmap = SkiaSharp.SKBitmap.Decode(bytes);
                 if (bitmap is null || bitmap.Width != entry.width || bitmap.Height != entry.height) continue;
                 result.TryAdd("/" + entry.path, file);

@@ -15,6 +15,45 @@ public class FallbackAssetMiddleware(
     IConfiguration configuration,
     ILogger<FallbackAssetMiddleware> logger)
 {
+    private static readonly Dictionary<string, (string Source, int Width, int Height)> LocalPreviews =
+        new(StringComparer.OrdinalIgnoreCase)
+        {
+            ["/assets/badges/energy_badge.png"] = ("/assets/hud/visit_energy_icon.png", 25, 25),
+            ["/assets/badges/payroll_neighborBadge_collect.png"] = ("/assets/effects/rollCall/payroll_guitarPick_rewardBundle.png", 25, 25),
+            ["/assets/badges/govRun_checkInIcon.png"] = ("/assets/effects/rollCall/govRun_checkInIcon.png", 24, 24),
+            ["/assets/badges/neighborVisit_neighborBadge_socialHelp.png"] = ("/assets/missions/handshake_icon.png", 25, 25),
+            ["/assets/badges/pumpkin_badge_neighbor_card_icon.png"] = ("/assets/HalloweenDecoration/Halloween_pumpkin/Halloween_pumpkin_75_icon.png", 25, 25),
+            ["/assets/badges/train_badge_25x25_icon.png"] = ("/assets/train/train_32x32.png", 25, 25),
+            ["/assets/municipals/mun_clerkoffice/upgrades_clerkoffice_level3.png"] = ("/assets/municipals/mun_clerkoffice/mun_clerkoffice_high_SW.png", 104, 79),
+            ["/assets/municipals/mun_museum/upgrades_museum_level3.png"] = ("/assets/municipals/mun_museum/mun_museum_high_SW.png", 104, 103),
+            ["/assets/municipals/mun_postoffice/upgrades_postOffice_level1.png"] = ("/assets/municipals/mun_postoffice/mun_postoffice_SW.png", 104, 73),
+            ["/assets/spaceShuttle/rocket_fuel_icon.png"] = ("/assets/spaceShuttle/rocket_fuel_doober.png", 64, 64),
+            ["/assets/cityatnight/iconCoins75x75.png"] = ("/assets/missions/have_of_coins.png", 75, 75),
+            ["/assets/cityatnight/iconEnergy75x75.png"] = ("/assets/hud/visit_energy_icon.png", 75, 75),
+            ["/assets/cityatnight/iconGoods75x75.png"] = ("/assets/doobers/goods2_doober.png", 75, 75),
+            ["/assets/cityatnight/iconPermits75x75.png"] = ("/assets/leaderboards/rewards/permits.png", 75, 75),
+        };
+
+    private byte[]? LocalPreview(string path)
+    {
+        if (!LocalPreviews.TryGetValue(path, out var spec) ||
+            FindCaseInsensitiveAsset(env.WebRootPath, spec.Source) is not { } file)
+            return null;
+        using var bitmap = SKBitmap.Decode(file);
+        if (bitmap is null || bitmap.Width < 1 || bitmap.Height < 1) return null;
+        float scale = Math.Min(1f, Math.Min((float)spec.Width / bitmap.Width, (float)spec.Height / bitmap.Height));
+        int width = Math.Max(1, (int)Math.Round(bitmap.Width * scale));
+        int height = Math.Max(1, (int)Math.Round(bitmap.Height * scale));
+        using var result = new SKBitmap(spec.Width, spec.Height);
+        using var canvas = new SKCanvas(result);
+        canvas.Clear(SKColors.Transparent);
+        canvas.DrawBitmap(bitmap, SKRect.Create((spec.Width - width) / 2, (spec.Height - height) / 2, width, height),
+            new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear));
+        using var frame = SKImage.FromBitmap(result);
+        using var data = frame.Encode(SKEncodedImageFormat.Png, 100);
+        return data.ToArray();
+    }
+
     private byte[]? TownHallPreview(string path)
     {
         const string folder = "/assets/municipals/mun_townhall/";
@@ -177,6 +216,16 @@ public class FallbackAssetMiddleware(
                 {
                     context.Response.Headers["X-CityVille-Asset"] = "generated-local";
                     await SendFallbackAsync(context, sprite, contentType);
+                    return;
+                }
+
+                if (extension == ".png" && LocalPreview(requestPath) is { } localPreview)
+                {
+                    SetFallbackHeaders(context, "image/png");
+                    context.Response.Headers["X-CityVille-Asset"] = "neighbor-art";
+                    context.Response.ContentLength = localPreview.Length;
+                    if (!HttpMethods.IsHead(context.Request.Method))
+                        await context.Response.Body.WriteAsync(localPreview, context.RequestAborted);
                     return;
                 }
 
