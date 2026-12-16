@@ -12,6 +12,55 @@ public static class LocalArtwork
 
     private const string WaterfallPanel = "assets/power_station/infographic_waterfallPowerStation_518x269.jpg";
 
+    private static bool QuestFeedCard(string path) =>
+        path is "assets/downtown/feed_quests/feed_cadence_90.jpg" or
+                "assets/feed_quests/feed_CVGpincollecting.jpg" or
+                "assets/feed_quests/feed_area51.jpg" or
+                "assets/feed_quests/feed_beachvacation.jpg" or
+                "assets/feed_quests/feed_casino.jpg" or
+                "assets/feed_quests/feed_cityvillegames.jpg" or
+                "assets/feed_quests/feed_detective.jpg" or
+                "assets/feed_quests/feed_dragonCastle.jpg" or
+                "assets/feed_quests/feed_eurostadium.jpg" or
+                "assets/feed_quests/feed_farmersMarketElderQuest.jpg" or
+                "assets/feed_quests/feed_glassfactory04.jpg" or
+                "assets/feed_quests/feed_gymnastics.jpg" or
+                "assets/feed_quests/feed_halloweensaga_a.jpg" or
+                "assets/feed_quests/feed_halloweensaga_b.jpg" or
+                "assets/feed_quests/feed_halloweensaga_c.jpg" or
+                "assets/feed_quests/feed_hanginggarden.jpg" or
+                "assets/feed_quests/feed_jackpot.jpg" or
+                "assets/feed_quests/feed_lakeFrontNeighborhood.jpg" or
+                "assets/feed_quests/feed_lakefront.jpg" or
+                "assets/feed_quests/feed_lakefrontPopSaga.jpg" or
+                "assets/feed_quests/feed_landfill.jpg" or
+                "assets/feed_quests/feed_minisaga_transportation.jpg" or
+                "assets/feed_quests/feed_nationalParks.jpg" or
+                "assets/feed_quests/feed_nessi.jpg" or
+                "assets/feed_quests/feed_nessiExpQuest.jpg" or
+                "assets/feed_quests/feed_newstaffingagency.jpg" or
+                "assets/feed_quests/feed_sagaAct2Coach.jpg" or
+                "assets/feed_quests/feed_sagaAct2_hostCVG.jpg" or
+                "assets/feed_quests/feed_santasleigh.jpg" or
+                "assets/feed_quests/feed_snowman.jpg" or
+                "assets/feed_quests/feed_spaceSaver_U.jpg" or
+                "assets/feed_quests/feed_spaceshipV2ExpQuest_meteor.jpg" or
+                "assets/feed_quests/feed_spaceshuttle.jpg" or
+                "assets/feed_quests/feed_subway.jpg" or
+                "assets/feed_quests/feed_taxis.jpg" or
+                "assets/feed_quests/feed_timedCore3_celebrate.jpg" or
+                "assets/feed_quests/feed_timedHighClick.jpg" or
+                "assets/feed_quests/feed_watercrops.jpg" or
+                "assets/feed_quests/feed_waterfallpower.jpg" or
+                "assets/feed_quests/feed_waterpark.jpg" or
+                "assets/feed_quests/feed_weddingV1.jpg" or
+                "assets/feed_quests/feed_whaleRescue01.jpg" or
+                "assets/feed_quests/feed_whaleRescue02.jpg" or
+                "assets/feed_quests/feed_winterwonderland.jpg" or
+                "assets/feed_quests/feed_zoningpermitbldg.jpg" or
+                "assets/feed_quests/frozen_landfill_feed.jpg" or
+                "assets/feed_quests/passportoffice_feed.jpg";
+
     private static bool MarketCard(string path) =>
         path is "assets/market/promo/announce_france.fancyMenShop.jpg" or
                 "assets/market/promo/market2_promoPanel.deco_builder_gold.jpg" or
@@ -48,7 +97,8 @@ public static class LocalArtwork
 
     private static bool ValidCard(Sprite entry, byte[] bytes)
     {
-        var size = entry.path == WaterfallPanel ? (518, 269) : (207, 331);
+        var size = entry.path == WaterfallPanel ? (518, 269) :
+            QuestFeedCard(entry.path) ? (90, 90) : (207, 331);
         if ((entry.width, entry.height) != size) return false;
         using var codec = SkiaSharp.SKCodec.Create(new MemoryStream(bytes));
         var format = entry.path.EndsWith(".jpg", StringComparison.Ordinal)
@@ -80,7 +130,7 @@ public static class LocalArtwork
 
     internal static bool ReviewedPath(string path) =>
         MapLayer(path) is not null ||
-        path == WaterfallPanel || MarketCard(path) ||
+        path == WaterfallPanel || QuestFeedCard(path) || MarketCard(path) ||
         path is "assets/missions/nameyourcity_icon.png" or
                 "assets/missions/collect_hotel_icon.png" or
                 "assets/feed_quests/feed_quest_q3_moreedgar01.png" or
@@ -127,7 +177,7 @@ public static class LocalArtwork
                 if (MapLayer(entry.path) is { } layer &&
                     (entry.width != layer.Width || entry.height != layer.Height ||
                      !bytes.AsSpan().StartsWith(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }))) continue;
-                if ((entry.path == WaterfallPanel || MarketCard(entry.path)) && !ValidCard(entry, bytes)) continue;
+                if ((entry.path == WaterfallPanel || QuestFeedCard(entry.path) || MarketCard(entry.path)) && !ValidCard(entry, bytes)) continue;
                 using var bitmap = SkiaSharp.SKBitmap.Decode(bytes);
                 if (bitmap is null || bitmap.Width != entry.width || bitmap.Height != entry.height) continue;
                 result.TryAdd("/" + entry.path, file);

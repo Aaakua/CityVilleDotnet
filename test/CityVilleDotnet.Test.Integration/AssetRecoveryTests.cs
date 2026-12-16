@@ -980,6 +980,86 @@ public sealed class AssetRecoveryTests : IDisposable
             Assert.Equal(80 + i, atlas.GetPixel(i % 4 * 60 + 58, i / 4 * 66).Red);
     }
 
+    [Theory]
+    [InlineData("assets/downtown/feed_quests/feed_cadence_90.jpg")]
+    [InlineData("assets/feed_quests/feed_CVGpincollecting.jpg")]
+    [InlineData("assets/feed_quests/feed_area51.jpg")]
+    [InlineData("assets/feed_quests/feed_beachvacation.jpg")]
+    [InlineData("assets/feed_quests/feed_casino.jpg")]
+    [InlineData("assets/feed_quests/feed_cityvillegames.jpg")]
+    [InlineData("assets/feed_quests/feed_detective.jpg")]
+    [InlineData("assets/feed_quests/feed_dragonCastle.jpg")]
+    [InlineData("assets/feed_quests/feed_eurostadium.jpg")]
+    [InlineData("assets/feed_quests/feed_farmersMarketElderQuest.jpg")]
+    [InlineData("assets/feed_quests/feed_glassfactory04.jpg")]
+    [InlineData("assets/feed_quests/feed_gymnastics.jpg")]
+    [InlineData("assets/feed_quests/feed_halloweensaga_a.jpg")]
+    [InlineData("assets/feed_quests/feed_halloweensaga_b.jpg")]
+    [InlineData("assets/feed_quests/feed_halloweensaga_c.jpg")]
+    [InlineData("assets/feed_quests/feed_hanginggarden.jpg")]
+    [InlineData("assets/feed_quests/feed_jackpot.jpg")]
+    [InlineData("assets/feed_quests/feed_lakeFrontNeighborhood.jpg")]
+    [InlineData("assets/feed_quests/feed_lakefront.jpg")]
+    [InlineData("assets/feed_quests/feed_lakefrontPopSaga.jpg")]
+    [InlineData("assets/feed_quests/feed_landfill.jpg")]
+    [InlineData("assets/feed_quests/feed_minisaga_transportation.jpg")]
+    [InlineData("assets/feed_quests/feed_nationalParks.jpg")]
+    [InlineData("assets/feed_quests/feed_nessi.jpg")]
+    [InlineData("assets/feed_quests/feed_nessiExpQuest.jpg")]
+    [InlineData("assets/feed_quests/feed_newstaffingagency.jpg")]
+    [InlineData("assets/feed_quests/feed_sagaAct2Coach.jpg")]
+    [InlineData("assets/feed_quests/feed_sagaAct2_hostCVG.jpg")]
+    [InlineData("assets/feed_quests/feed_santasleigh.jpg")]
+    [InlineData("assets/feed_quests/feed_snowman.jpg")]
+    [InlineData("assets/feed_quests/feed_spaceSaver_U.jpg")]
+    [InlineData("assets/feed_quests/feed_spaceshipV2ExpQuest_meteor.jpg")]
+    [InlineData("assets/feed_quests/feed_spaceshuttle.jpg")]
+    [InlineData("assets/feed_quests/feed_subway.jpg")]
+    [InlineData("assets/feed_quests/feed_taxis.jpg")]
+    [InlineData("assets/feed_quests/feed_timedCore3_celebrate.jpg")]
+    [InlineData("assets/feed_quests/feed_timedHighClick.jpg")]
+    [InlineData("assets/feed_quests/feed_watercrops.jpg")]
+    [InlineData("assets/feed_quests/feed_waterfallpower.jpg")]
+    [InlineData("assets/feed_quests/feed_waterpark.jpg")]
+    [InlineData("assets/feed_quests/feed_weddingV1.jpg")]
+    [InlineData("assets/feed_quests/feed_whaleRescue01.jpg")]
+    [InlineData("assets/feed_quests/feed_whaleRescue02.jpg")]
+    [InlineData("assets/feed_quests/feed_winterwonderland.jpg")]
+    [InlineData("assets/feed_quests/feed_zoningpermitbldg.jpg")]
+    [InlineData("assets/feed_quests/frozen_landfill_feed.jpg")]
+    [InlineData("assets/feed_quests/passportoffice_feed.jpg")]
+    public async Task ReviewedQuestFeed_RequiresSquareJpegAndYieldsToOriginal(string path)
+    {
+        var bytes = WriteMarketPanel(path, SKEncodedImageFormat.Jpeg, 90, 90);
+        var result = await Request("/" + path);
+        Assert.Equal(200, result.StatusCode);
+        Assert.Equal("image/jpeg", result.ContentType);
+        Assert.Equal("generated-local", result.Headers["X-CityVille-Asset"].ToString());
+        Assert.Equal("no-store", result.Headers.CacheControl.ToString());
+        Assert.Equal(bytes, ((MemoryStream)result.Body).ToArray());
+        var head = await Request("/" + path, method: "HEAD");
+        Assert.Equal((long)bytes.Length, head.ContentLength);
+        Assert.Equal(0, head.Body.Length);
+        var original = await Request("/" + path, 200);
+        Assert.False(original.Headers.ContainsKey("X-CityVille-Asset"));
+    }
+
+    [Theory]
+    [InlineData("feed_quests/feed_waterfallpower.jpg", false, 90, 90, false)]
+    [InlineData("feed_quests/feed_waterfallpower.jpg", true, 89, 90, false)]
+    [InlineData("feed_quests/feed_waterfallpower.jpg", true, 90, 91, false)]
+    [InlineData("feed_quests/feed_waterfallpower.jpg", true, 90, 90, true)]
+    [InlineData("feed_quests/feed_cadence_90.jpg", true, 90, 90, false)]
+    [InlineData("downtown/feed_quests/feed_waterfallpower.jpg", true, 90, 90, false)]
+    [InlineData("feed_quests/unreviewed.jpg", true, 90, 90, false)]
+    public async Task QuestFeed_RejectsInvalidCards(string relative, bool jpeg, int width, int height, bool stale)
+    {
+        var path = "assets/" + relative;
+        WriteMarketPanel(path, jpeg ? SKEncodedImageFormat.Jpeg : SKEncodedImageFormat.Png, width, height, stale);
+        var response = await Request("/" + path);
+        Assert.NotEqual("generated-local", response.Headers["X-CityVille-Asset"].ToString());
+    }
+
     [Fact]
     public async Task WaterfallPanel_OnlyAcceptsTheReviewedLocalJpeg()
     {
