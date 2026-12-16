@@ -111,7 +111,7 @@ internal sealed record WaterfallArt(int Level, bool East, int Width, int Height,
             int pixel = basePixel;
             int sx = x + (east ? 1 : 0);
             int sy = y + (level == 2 ? 97 : level == 3 ? 66 : 62);
-            int upper = High(sx, sy);
+            int upper = level == 1 ? 0 : High(sx, sy);
             if (level >= 2)
             {
                 // Rocks progressively appear at the foot of the lower falls.
