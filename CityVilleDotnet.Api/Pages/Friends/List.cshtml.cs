@@ -146,7 +146,7 @@ public class ListModel(UserManager<ApplicationUser> userManager, CityVilleDbCont
             .Include(x => x.FriendPlayer)
             .FirstOrDefaultAsync(x => x.Player!.Id == user.Id && x.FriendPlayer!.Username == userName, ct);
 
-        if (friendship is null)
+        if (friendship is not { Requested: true, Status: FriendshipStatus.Pending })
         {
             TempData["Error"] = localizer["FriendRequestNotFound"].Value;
             return RedirectToPage("/Friends/List");
@@ -157,7 +157,7 @@ public class ListModel(UserManager<ApplicationUser> userManager, CityVilleDbCont
             .Include(x => x.FriendPlayer)
             .FirstOrDefaultAsync(x => x.Player!.Id == friendship.FriendPlayer!.Id && x.FriendPlayer!.Id == user.Id, ct);
 
-        if (targetFriendship is null)
+        if (targetFriendship is not { Requested: false, Status: FriendshipStatus.Pending })
         {
             TempData["Error"] = localizer["FriendAcceptError"].Value;
             return RedirectToPage("/Friends/List");

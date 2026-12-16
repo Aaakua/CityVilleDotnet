@@ -285,7 +285,7 @@ public class GameModel(UserManager<ApplicationUser> userManager, CityVilleDbCont
                 "wilderness" => compatibilitySettings.IntroWildernessProbeUrl(Request),
                 _ => UseWildernessCompatibility ? compatibilitySettings.IntroWildernessProbeUrl(Request) : compatibilitySettings.Url(Request)
             },
-            ["quest_url"] = $"{Request.Scheme}://{Request.Host}{Request.PathBase}/questSettings.compat.xml?v=governor1",
+            ["quest_url"] = $"{Request.Scheme}://{Request.Host}{Request.PathBase}/questSettings.compat.xml?v=letter2",
             ["effects_config_url"] = $"{Request.Scheme}://{Request.Host}{Request.PathBase}/effectsConfig.xml",
             ["font_mapper_url"] = $"{Request.Scheme}://{Request.Host}{Request.PathBase}/FontMapper.swf",
             ["localization_url"] = $"{Request.Scheme}://{Request.Host}{Request.PathBase}/lang/locale_{locale}.swf",
