@@ -38,6 +38,57 @@ public sealed class AssetRecoveryTests : IDisposable
     }
 
     [Theory]
+    [InlineData("glass_factory", 1)]
+    [InlineData("glass_factory", 2)]
+    [InlineData("glass_factory_blue", 1)]
+    [InlineData("glass_factory_blue", 2)]
+    [InlineData("glass_factory_green", 1)]
+    [InlineData("glass_factory_green", 2)]
+    [InlineData("glass_factory_yellow", 1)]
+    [InlineData("glass_factory_yellow", 2)]
+    [InlineData("cruise_director", 1)]
+    [InlineData("cruise_director", 2)]
+    [InlineData("cruise_director", 3)]
+    [InlineData("cruise_director", 4)]
+    [InlineData("cityville_sign", 1)]
+    [InlineData("cityville_sign", 2)]
+    [InlineData("cityville_sign", 3)]
+    [InlineData("mixed_tree", 1)]
+    [InlineData("mixed_tree", 2)]
+    [InlineData("mixed_tree", 3)]
+    [InlineData("equality_plaza", 2)]
+    [InlineData("equality_plaza", 3)]
+    public async Task MissionStage_UsesOnlyMatchingOriginalAndPreservesBytes(string family, int stage)
+    {
+        var source = $"assets/missions/{family}0_icon.png";
+        var target = $"/assets/missions/{family}{stage}_icon.png";
+        WriteIcon(source, 64);
+        var file = Path.Combine(_root, source);
+        var before = File.ReadAllBytes(file);
+        var response = await Request(target);
+        Assert.Equal(200, response.StatusCode);
+        Assert.Equal("mission-stage", response.Headers["X-CityVille-Asset"].ToString());
+        Assert.Equal("no-store", response.Headers.CacheControl.ToString());
+        AssertIcon(response, 64);
+        using var original = SKBitmap.Decode(before);
+        using var rendered = SKBitmap.Decode(((MemoryStream)response.Body).ToArray());
+        var changes = 0;
+        for (var y = 0; y < 64; y++)
+        for (var x = 0; x < 64; x++)
+        {
+            if (original.GetPixel(x, y) == rendered.GetPixel(x, y)) continue;
+            Assert.True(x >= 39 && y >= 38);
+            changes++;
+        }
+        Assert.True(changes > 100);
+        Assert.Equal(before, File.ReadAllBytes(file));
+        var head = await Request(target, method: "HEAD");
+        Assert.Equal(response.ContentLength, head.ContentLength);
+        Assert.Equal(0, head.Body.Length);
+        Assert.False((await Request(target, 200)).Headers.ContainsKey("X-CityVille-Asset"));
+    }
+
+    [Theory]
     [InlineData("mixed_tree", 1)]
     [InlineData("mixed_tree", 2)]
     [InlineData("mixed_tree", 3)]
@@ -49,7 +100,7 @@ public sealed class AssetRecoveryTests : IDisposable
         WriteIcon($"assets/missions/{family}0_icon.png", 64);
         var response = await Request($"/assets/missions/{family}{stage}_icon.png");
         Assert.Equal(200, response.StatusCode);
-        Assert.Equal("same-item-thumbnail", response.Headers["X-CityVille-Asset"].ToString());
+        Assert.Equal(family == "mixed_tree" ? "mission-stage" : "same-item-thumbnail", response.Headers["X-CityVille-Asset"].ToString());
         AssertIcon(response, 64);
     }
 

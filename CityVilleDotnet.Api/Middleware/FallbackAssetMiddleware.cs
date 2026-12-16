@@ -43,6 +43,69 @@ public class FallbackAssetMiddleware(
         path.StartsWith("assets/roadattractions/dialogIcon/", StringComparison.OrdinalIgnoreCase) &&
         LocalPreviews.TryGetValue("/" + path, out var spec) && originals.Contains(spec.Source[1..]);
 
+    // Only the reviewed numbered routes may reuse an unnumbered icon. Keep the
+    // glyphs independent of the host fonts and the archived PNGs read-only.
+    private static readonly Dictionary<string, (string Family, int Stage)> QuestStages =
+        new(StringComparer.OrdinalIgnoreCase)
+        {
+            ["/assets/missions/glass_factory1_icon.png"] = ("glass_factory", 1),
+            ["/assets/missions/glass_factory2_icon.png"] = ("glass_factory", 2),
+            ["/assets/missions/glass_factory_blue1_icon.png"] = ("glass_factory_blue", 1),
+            ["/assets/missions/glass_factory_blue2_icon.png"] = ("glass_factory_blue", 2),
+            ["/assets/missions/glass_factory_green1_icon.png"] = ("glass_factory_green", 1),
+            ["/assets/missions/glass_factory_green2_icon.png"] = ("glass_factory_green", 2),
+            ["/assets/missions/glass_factory_yellow1_icon.png"] = ("glass_factory_yellow", 1),
+            ["/assets/missions/glass_factory_yellow2_icon.png"] = ("glass_factory_yellow", 2),
+            ["/assets/missions/cruise_director1_icon.png"] = ("cruise_director", 1),
+            ["/assets/missions/cruise_director2_icon.png"] = ("cruise_director", 2),
+            ["/assets/missions/cruise_director3_icon.png"] = ("cruise_director", 3),
+            ["/assets/missions/cruise_director4_icon.png"] = ("cruise_director", 4),
+            ["/assets/missions/cityville_sign1_icon.png"] = ("cityville_sign", 1),
+            ["/assets/missions/cityville_sign2_icon.png"] = ("cityville_sign", 2),
+            ["/assets/missions/cityville_sign3_icon.png"] = ("cityville_sign", 3),
+            ["/assets/missions/mixed_tree1_icon.png"] = ("mixed_tree", 1),
+            ["/assets/missions/mixed_tree2_icon.png"] = ("mixed_tree", 2),
+            ["/assets/missions/mixed_tree3_icon.png"] = ("mixed_tree", 3),
+            ["/assets/missions/equality_plaza2_icon.png"] = ("equality_plaza", 2),
+            ["/assets/missions/equality_plaza3_icon.png"] = ("equality_plaza", 3),
+        };
+
+    private byte[]? NumberedQuestIcon(string path)
+    {
+        if (!QuestStages.TryGetValue(path, out var icon)) return null;
+        var source = FindCaseInsensitiveAsset(env.WebRootPath, $"/assets/missions/{icon.Family}0_icon.png");
+        if (source is null) return null;
+        using var bitmap = SKBitmap.Decode(source);
+        if (bitmap is null || bitmap.Width != 64 || bitmap.Height != 64) return null;
+        var outline = icon.Stage switch
+        {
+            1 => "M3 1 L12 0 L12 17 L5 17 L5 6 L2 6 Z",
+            2 => "M0 5 Q2 -1 9 0 Q16 0 15 6 Q15 9 8 12 L15 12 L15 17 L0 17 L0 13 Q10 6 8 5 Q6 4 5 7 Z",
+            3 => "M0 4 Q3 -1 10 0 Q18 2 13 8 Q19 14 11 17 Q4 19 0 14 L4 11 Q10 15 9 11 L6 10 L6 7 Q11 6 8 5 Q6 4 4 7 Z",
+            4 => "M6 0 H13 V9 H16 V14 H13 V17 H7 V14 H0 V9 Z M7 5 L4 9 H7 Z",
+            _ => throw new InvalidOperationException()
+        };
+        using var digit = SKPath.ParseSvgPathData(outline);
+        digit.FillType = SKPathFillType.EvenOdd;
+        using var canvas = new SKCanvas(bitmap);
+        canvas.Translate(44, 41);
+        canvas.RotateDegrees(5);
+        using var paint = new SKPaint
+        {
+            Style = SKPaintStyle.Stroke, IsAntialias = true, StrokeWidth = 3.8f,
+            StrokeJoin = SKStrokeJoin.Round, Color = new SKColor(49, 26, 17)
+        };
+        canvas.DrawPath(digit, paint);
+        using var gradient = SKShader.CreateLinearGradient(new SKPoint(0, 0), new SKPoint(0, 17),
+            new SKColor[] { new(255, 244, 71), new(255, 159, 0) }, SKShaderTileMode.Clamp);
+        paint.Style = SKPaintStyle.Fill;
+        paint.Shader = gradient;
+        canvas.DrawPath(digit, paint);
+        using var frame = SKImage.FromBitmap(bitmap);
+        using var data = frame.Encode(SKEncodedImageFormat.Png, 100);
+        return data.ToArray();
+    }
+
     private byte[]? LocalPreview(string path)
     {
         if (!LocalPreviews.TryGetValue(path, out var spec) ||
@@ -225,6 +288,16 @@ public class FallbackAssetMiddleware(
                 {
                     context.Response.Headers["X-CityVille-Asset"] = "generated-local";
                     await SendFallbackAsync(context, sprite, contentType);
+                    return;
+                }
+
+                if (extension == ".png" && NumberedQuestIcon(requestPath) is { } numbered)
+                {
+                    SetFallbackHeaders(context, "image/png");
+                    context.Response.Headers["X-CityVille-Asset"] = "mission-stage";
+                    context.Response.ContentLength = numbered.Length;
+                    if (!HttpMethods.IsHead(context.Request.Method))
+                        await context.Response.Body.WriteAsync(numbered, context.RequestAborted);
                     return;
                 }
 
