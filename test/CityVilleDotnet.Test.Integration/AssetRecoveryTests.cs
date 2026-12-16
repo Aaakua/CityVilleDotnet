@@ -1076,6 +1076,26 @@ public sealed class AssetRecoveryTests : IDisposable
     [InlineData("assets/roadattractions/panda_balloon/deco_panda_balloon_L4_SW.png", 114, 182)]
     [InlineData("assets/roadattractions/panda_balloon/deco_panda_balloon_L4_SE.png", 114, 182)]
     [InlineData("assets/roadattractions/dialogIcon/deco_panda_balloon_L4_SW.png", 77, 104)]
+    [InlineData("assets/districts/dst_equality/dst_equality_civic_lv1_SW.png", 150, 158)]
+    [InlineData("assets/districts/dst_equality/dst_equality_civic_lv3_SW.png", 194, 215)]
+    [InlineData("assets/districts/dst_equality/dst_equality_civic_lv4_SW.png", 270, 285)]
+    [InlineData("assets/districts/dst_equality/dst_equality_business_lv2_SW.png", 256, 204)]
+    [InlineData("assets/districts/dst_equality/dst_equality_business_lv3_SW.png", 288, 233)]
+    [InlineData("assets/districts/dst_equality/dst_equality_business_lv4_SW.png", 288, 310)]
+    [InlineData("assets/districts/dst_equality/dst_equality_resident_lv2_SW.png", 418, 319)]
+    [InlineData("assets/districts/dst_equality/dst_equality_resident_lv3_SW.png", 418, 316)]
+    [InlineData("assets/districts/dst_equality/dst_equality_resident_lv4_SW_r1_c1.png", 209, 443)]
+    [InlineData("assets/districts/dst_equality/dst_equality_resident_lv4_SW_r1_c2.png", 209, 443)]
+    [InlineData("assets/districts/dst_equality/dst_equality_base_SW.png", 481, 240)]
+    [InlineData("assets/districts/dst_equality/dst_equality_resident_scaf_SW.png", 431, 364)]
+    [InlineData("assets/missions/mama_whale1_icon.png", 64, 64)]
+    [InlineData("assets/missions/mama_whale2_icon.png", 64, 64)]
+    [InlineData("assets/missions/mama_whale3_icon.png", 64, 64)]
+    [InlineData("assets/missions/equality_district1_icon.png", 64, 64)]
+    [InlineData("assets/missions/equality_district2_icon.png", 64, 64)]
+    [InlineData("assets/missions/equality_district3_icon.png", 64, 64)]
+    [InlineData("assets/missions/edgar_bridge3_icon.png", 64, 64)]
+    [InlineData("assets/missions/edgar_bridge4_icon.png", 64, 64)]
     [InlineData("assets/missions/pilot_cheer.png", 121, 147)]
     [InlineData("assets/missions/universities_NPCcongratulations_louise.png", 120, 161)]
     [InlineData("assets/dialogs/dialogNPC_pilot.png", 167, 223)]
@@ -1134,6 +1154,34 @@ public sealed class AssetRecoveryTests : IDisposable
         Assert.Equal(response.ContentLength, head.ContentLength);
         Assert.Equal(0, head.Body.Length);
         Assert.False((await Request(path, 200)).Headers.ContainsKey("X-CityVille-Asset"));
+    }
+
+    [Fact]
+    public void EqualityResidence_RequiresBothTilesAndPreservesTheSeam()
+    {
+        const string prefix = "assets/districts/dst_equality/dst_equality_resident_lv4_SW_r1_c";
+        const string donor = "assets/residences/res_equality_building02/res_equality_building02_SW.png";
+        WriteIcon(donor, 64);
+        WriteMarketPanel(prefix + "1.png", SKEncodedImageFormat.Png, 209, 443);
+        File.WriteAllText(Path.Combine(_root, "gameSettings.xml"), $"""
+            <gameSettings><items><item name="community_level3_district_equality">
+              <image name="static" width="418" height="416" direction="ALL">
+                <image type="building" url="{prefix}1.png" offsetX="36" offsetY="-27"/>
+                <image type="building" url="{prefix}2.png" offsetX="245" offsetY="-27"/>
+              </image>
+              <gates><gate cost="17"/></gates>
+            </item></items></gameSettings>
+            """);
+        System.Xml.Linq.XDocument ReadSettings() => System.Xml.Linq.XDocument.Load(new MemoryStream(
+            CityVilleDotnet.Api.Data.CompatibleGameSettings.Build(_root, NullLogger.Instance)));
+        Assert.Equal(donor, ReadSettings().Descendants("image").Single(e => e.Attribute("url") != null).Attribute("url")!.Value);
+        WriteIcon(prefix + "2.png", 64);
+        var result = ReadSettings();
+        var tiles = result.Descendants("image").Where(e => e.Attribute("url") != null).ToArray();
+        Assert.Equal(2, tiles.Length);
+        Assert.Equal("36", (string?)tiles[0].Attribute("offsetX"));
+        Assert.Equal("245", (string?)tiles[1].Attribute("offsetX"));
+        Assert.Equal("17", (string?)result.Descendants("gate").Single().Attribute("cost"));
     }
 
     [Fact]

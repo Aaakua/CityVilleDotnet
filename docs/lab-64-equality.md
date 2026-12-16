@@ -1,0 +1,5 @@
+# Lab 64 | Equality District and numbered mission icons
+
+Twelve reviewed layers cover the district plaza, scaffold, three civic stages, three commercial stages and three residential stages. The last residence uses two adjoining 209 by 443 tiles. Keep original group positions and phases when every layer is present, using original files first and verified local art second. Retain the older same-collection building fallback when a tile is missing.
+
+Eight mission icons use numbered adaptations of the local whale, district and bridge art. The staged artwork is approximate. Files and saves stay local. The grouped validation checks manifest type and dimensions, original priority, incomplete and complete residence layouts, 20 HTTP endpoints and the compatible XML. No change to construction costs, gates or mission rewards.

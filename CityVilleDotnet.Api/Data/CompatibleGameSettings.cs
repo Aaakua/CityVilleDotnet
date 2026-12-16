@@ -69,7 +69,7 @@ public static class CompatibleGameSettings
 
     // Optional visual substitutes derived from surviving art of the same item/collection.
     // Only replace entirely missing render groups. Retain object IDs, state, hotspots and gameplay.
-    private static void RepairEqualityAndBullVisuals(XDocument doc, HashSet<string> exact, ILogger logger)
+    private static void RepairEqualityAndBullVisuals(XDocument doc, HashSet<string> exact, IReadOnlyDictionary<string, string> localArt, ILogger logger)
     {
         void ReplaceMissing(XElement item, string path, int width, int height, int offsetX, int offsetY, bool building)
         {
@@ -77,7 +77,14 @@ public static class CompatibleGameSettings
             foreach (var group in item.Elements("image").Where(e => (string?)e.Attribute("name") == "static"))
             {
                 var urls = group.DescendantsAndSelf().Attributes("url").ToArray();
-                if (urls.Length == 0 || urls.Any(a => exact.Contains(a.Value))) continue;
+                if (urls.Length == 0) continue;
+                // A split residence needs both halves before the original layout can be used.
+                const string district = "assets/districts/dst_equality/";
+                if (urls.All(a => a.Value.StartsWith(district, StringComparison.Ordinal)))
+                {
+                    if (urls.All(a => exact.Contains(a.Value) || localArt.ContainsKey("/" + a.Value))) continue;
+                }
+                else if (urls.Any(a => exact.Contains(a.Value))) continue;
                 group.Elements("image").Remove();
                 group.Elements("asset").Remove();
                 group.Attribute("url")?.Remove();
@@ -127,7 +134,8 @@ public static class CompatibleGameSettings
                     {
                         const string ground = "assets/bases/base_tanconcrete/base_tanconcrete_12x12.png";
                         var layer = group.Elements("image").FirstOrDefault();
-                        if (layer is not null && exact.Contains(ground) && !exact.Contains((string?)layer.Attribute("url") ?? ""))
+                        if (layer?.Attribute("url") is { } url && exact.Contains(ground) &&
+                            !exact.Contains(url.Value) && !localArt.ContainsKey("/" + url.Value))
                             layer.SetAttributeValue("url", ground);
                     }
                     break;
@@ -854,9 +862,9 @@ public static class CompatibleGameSettings
         }).Select(p => Path.GetRelativePath(root, p).Replace('\\','/')).ToArray();
         var exact = assets.ToHashSet(StringComparer.OrdinalIgnoreCase);
         RepairDamVisuals(doc, exact, logger);
-        RepairEqualityAndBullVisuals(doc, exact, logger);
-        var balloonArt = LocalArtwork.Index(root, logger);
-        RepairFactoryParkAndBalloons(doc, exact, balloonArt, logger);
+        var verifiedArt = LocalArtwork.Index(root, logger);
+        RepairEqualityAndBullVisuals(doc, exact, verifiedArt, logger);
+        RepairFactoryParkAndBalloons(doc, exact, verifiedArt, logger);
         RepairOtherBalloons(doc, exact);
         RepairElectricCompany(doc, exact);
         RepairSimpleStaticOrientations(doc, exact, logger);
@@ -911,7 +919,7 @@ public static class CompatibleGameSettings
         RepairGlassDanceClubOverlays(doc, exact, logger);
         RepairArea51AndWeddingOverlays(doc, exact, logger);
         LocalArtwork.FilterMissingEffects(doc, exact);
-        LocalArtwork.RepairRescueArt(doc, exact, balloonArt);
+        LocalArtwork.RepairRescueArt(doc, exact, verifiedArt);
         RepairTicketBooth(doc, exact, root, logger);
         RepairBridgeVisualPairs(doc, exact, logger);
         logger.LogInformation("Visual compatibility XML: repaired {Count} animation references ({Angles} alternate orientations)", changed, otherAngles);
