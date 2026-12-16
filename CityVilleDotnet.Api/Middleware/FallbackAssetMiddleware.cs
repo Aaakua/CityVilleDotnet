@@ -18,6 +18,11 @@ public class FallbackAssetMiddleware(
     private static readonly Dictionary<string, (string Source, int Width, int Height)> LocalPreviews =
         new(StringComparer.OrdinalIgnoreCase)
         {
+            ["/assets/roadattractions/dialogIcon/deco_panda_balloon_L6_SW.png"] = ("/assets/roadattractions/panda_balloon/deco_panda_balloon_L5_SW.png", 77, 104),
+            ["/assets/roadattractions/dialogIcon/deco_labrador_balloon_s6_SW.png"] = ("/assets/roadattractions/labrador_balloon/deco_labrador_balloon_s5_SW.png", 77, 104),
+            ["/assets/roadattractions/dialogIcon/deco_t_rex_balloon_L6_SW.png"] = ("/assets/roadattractions/t_rex_balloon/deco_t_rex_balloon_L5_SW.png", 77, 104),
+            ["/assets/roadattractions/dialogIcon/deco_unicorn_balloon_L6_SW.png"] = ("/assets/roadattractions/pink_unicorn_balloon/deco_unicorn_balloon_L5_SW.png", 77, 104),
+            ["/assets/roadattractions/virals/viral_helium_64x64.png"] = ("/assets/roadattractions/virals/viral_helium_75x75_burst.png", 64, 64),
             ["/assets/badges/energy_badge.png"] = ("/assets/hud/visit_energy_icon.png", 25, 25),
             ["/assets/badges/payroll_neighborBadge_collect.png"] = ("/assets/effects/rollCall/payroll_guitarPick_rewardBundle.png", 25, 25),
             ["/assets/badges/govRun_checkInIcon.png"] = ("/assets/effects/rollCall/govRun_checkInIcon.png", 24, 24),
@@ -33,6 +38,10 @@ public class FallbackAssetMiddleware(
             ["/assets/cityatnight/iconGoods75x75.png"] = ("/assets/doobers/goods2_doober.png", 75, 75),
             ["/assets/cityatnight/iconPermits75x75.png"] = ("/assets/leaderboards/rewards/permits.png", 75, 75),
         };
+
+    internal static bool HasBalloonPreview(string path, HashSet<string> originals) =>
+        path.StartsWith("assets/roadattractions/dialogIcon/", StringComparison.OrdinalIgnoreCase) &&
+        LocalPreviews.TryGetValue("/" + path, out var spec) && originals.Contains(spec.Source[1..]);
 
     private byte[]? LocalPreview(string path)
     {
@@ -222,7 +231,8 @@ public class FallbackAssetMiddleware(
                 if (extension == ".png" && LocalPreview(requestPath) is { } localPreview)
                 {
                     SetFallbackHeaders(context, "image/png");
-                    context.Response.Headers["X-CityVille-Asset"] = "neighbor-art";
+                    context.Response.Headers["X-CityVille-Asset"] = requestPath.StartsWith("/assets/roadattractions/", StringComparison.OrdinalIgnoreCase)
+                        ? "balloon-art" : "neighbor-art";
                     context.Response.ContentLength = localPreview.Length;
                     if (!HttpMethods.IsHead(context.Request.Method))
                         await context.Response.Body.WriteAsync(localPreview, context.RequestAborted);

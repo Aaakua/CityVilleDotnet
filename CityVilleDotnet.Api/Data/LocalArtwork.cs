@@ -97,6 +97,21 @@ public static class LocalArtwork
 
     private static (int Width, int Height)? MissionArt(string path) => path switch
     {
+        "assets/roadattractions/panda_balloon/deco_panda_balloon_L1_SW.png" => (86, 138),
+        "assets/roadattractions/panda_balloon/deco_panda_balloon_L1_SE.png" => (86, 138),
+        "assets/roadattractions/dialogIcon/deco_panda_balloon_L1_SW.png" => (77, 104),
+        "assets/missions/panda_balloon1_icon.png" => (64, 64),
+        "assets/roadattractions/panda_balloon/deco_panda_balloon_L2_SW.png" => (96, 154),
+        "assets/roadattractions/panda_balloon/deco_panda_balloon_L2_SE.png" => (96, 154),
+        "assets/roadattractions/dialogIcon/deco_panda_balloon_L2_SW.png" => (77, 104),
+        "assets/missions/panda_balloon2_icon.png" => (64, 64),
+        "assets/roadattractions/panda_balloon/deco_panda_balloon_L3_SW.png" => (105, 168),
+        "assets/roadattractions/panda_balloon/deco_panda_balloon_L3_SE.png" => (105, 168),
+        "assets/roadattractions/dialogIcon/deco_panda_balloon_L3_SW.png" => (77, 104),
+        "assets/missions/panda_balloon3_icon.png" => (64, 64),
+        "assets/roadattractions/panda_balloon/deco_panda_balloon_L4_SW.png" => (114, 182),
+        "assets/roadattractions/panda_balloon/deco_panda_balloon_L4_SE.png" => (114, 182),
+        "assets/roadattractions/dialogIcon/deco_panda_balloon_L4_SW.png" => (77, 104),
         "assets/missions/pilot_cheer.png" => (121, 147),
         "assets/missions/universities_NPCcongratulations_louise.png" => (120, 161),
         "assets/dialogs/dialogNPC_pilot.png" => (167, 223),

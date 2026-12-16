@@ -1,0 +1,5 @@
+# Lab 63 | Balloon progression
+
+When a verified local stage exists, keep the panda's own map orientation, dialog and XML offsets. Four stages use eight map cutouts, four dialog images and three mission icons. Without this optional art the previous completed-balloon fallback remains available. Level six uses the same balloon as level five in the map XML for all four families. Fit that local sprite into its missing dialog preview. Fit the helium artwork to its 64 px slot. Original files have priority.
+
+These twenty visual substitutions do not change gates, costs or rewards. Local illustrations are approximations based on the small stage icons and the surviving completed balloon. Images and saves stay outside Git. Check the compatible XML for both directions, preview sizes, HTTP GET and HEAD and original priority in the grouped local run.

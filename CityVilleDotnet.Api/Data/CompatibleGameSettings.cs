@@ -140,7 +140,7 @@ public static class CompatibleGameSettings
 
     // Preserve real artwork whenever present. Substitute only a known original of the same
     // building family, and preserve the server's item definitions and construction requirements.
-    private static void RepairFactoryParkAndBalloons(XDocument doc, HashSet<string> exact, ILogger logger)
+    private static void RepairFactoryParkAndBalloons(XDocument doc, HashSet<string> exact, IReadOnlyDictionary<string, string> localArt, ILogger logger)
     {
         foreach (var container in doc.Descendants("items"))
         {
@@ -214,7 +214,13 @@ public static class CompatibleGameSettings
                     {
                         var sprite = group.Elements("image").FirstOrDefault(i => (string?)i.Attribute("type") == "building");
                         if (sprite is null) continue;
-                        if (!Exists((string?)sprite.Attribute("url")))
+                        var requested = (string?)sprite.Attribute("url");
+                        // Keep authored offsets when the exact stage is available locally.
+                        var available = requested != null &&
+                            ((family == "panda" && requested.StartsWith("assets/roadattractions/", StringComparison.Ordinal) &&
+                              localArt.ContainsKey("/" + requested)) ||
+                             Middleware.FallbackAssetMiddleware.HasBalloonPreview(requested, exact));
+                        if (!Exists(requested) && !available)
                         {
                             var donor = donorGroups.FirstOrDefault(x => (string?)x.Group.Attribute("direction") == (string?)group.Attribute("direction"));
                             if (donor.Sprite is null) donor = donorGroups[0];
@@ -849,7 +855,8 @@ public static class CompatibleGameSettings
         var exact = assets.ToHashSet(StringComparer.OrdinalIgnoreCase);
         RepairDamVisuals(doc, exact, logger);
         RepairEqualityAndBullVisuals(doc, exact, logger);
-        RepairFactoryParkAndBalloons(doc, exact, logger);
+        var balloonArt = LocalArtwork.Index(root, logger);
+        RepairFactoryParkAndBalloons(doc, exact, balloonArt, logger);
         RepairOtherBalloons(doc, exact);
         RepairElectricCompany(doc, exact);
         RepairSimpleStaticOrientations(doc, exact, logger);
@@ -904,7 +911,7 @@ public static class CompatibleGameSettings
         RepairGlassDanceClubOverlays(doc, exact, logger);
         RepairArea51AndWeddingOverlays(doc, exact, logger);
         LocalArtwork.FilterMissingEffects(doc, exact);
-        LocalArtwork.RepairRescueArt(doc, exact, LocalArtwork.Index(root, logger));
+        LocalArtwork.RepairRescueArt(doc, exact, balloonArt);
         RepairTicketBooth(doc, exact, root, logger);
         RepairBridgeVisualPairs(doc, exact, logger);
         logger.LogInformation("Visual compatibility XML: repaired {Count} animation references ({Angles} alternate orientations)", changed, otherAngles);

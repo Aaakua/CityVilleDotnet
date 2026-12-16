@@ -1061,6 +1061,21 @@ public sealed class AssetRecoveryTests : IDisposable
     }
 
     [Theory]
+    [InlineData("assets/roadattractions/panda_balloon/deco_panda_balloon_L1_SW.png", 86, 138)]
+    [InlineData("assets/roadattractions/panda_balloon/deco_panda_balloon_L1_SE.png", 86, 138)]
+    [InlineData("assets/roadattractions/dialogIcon/deco_panda_balloon_L1_SW.png", 77, 104)]
+    [InlineData("assets/missions/panda_balloon1_icon.png", 64, 64)]
+    [InlineData("assets/roadattractions/panda_balloon/deco_panda_balloon_L2_SW.png", 96, 154)]
+    [InlineData("assets/roadattractions/panda_balloon/deco_panda_balloon_L2_SE.png", 96, 154)]
+    [InlineData("assets/roadattractions/dialogIcon/deco_panda_balloon_L2_SW.png", 77, 104)]
+    [InlineData("assets/missions/panda_balloon2_icon.png", 64, 64)]
+    [InlineData("assets/roadattractions/panda_balloon/deco_panda_balloon_L3_SW.png", 105, 168)]
+    [InlineData("assets/roadattractions/panda_balloon/deco_panda_balloon_L3_SE.png", 105, 168)]
+    [InlineData("assets/roadattractions/dialogIcon/deco_panda_balloon_L3_SW.png", 77, 104)]
+    [InlineData("assets/missions/panda_balloon3_icon.png", 64, 64)]
+    [InlineData("assets/roadattractions/panda_balloon/deco_panda_balloon_L4_SW.png", 114, 182)]
+    [InlineData("assets/roadattractions/panda_balloon/deco_panda_balloon_L4_SE.png", 114, 182)]
+    [InlineData("assets/roadattractions/dialogIcon/deco_panda_balloon_L4_SW.png", 77, 104)]
     [InlineData("assets/missions/pilot_cheer.png", 121, 147)]
     [InlineData("assets/missions/universities_NPCcongratulations_louise.png", 120, 161)]
     [InlineData("assets/dialogs/dialogNPC_pilot.png", 167, 223)]
@@ -1080,6 +1095,11 @@ public sealed class AssetRecoveryTests : IDisposable
     }
 
     [Theory]
+    [InlineData("/assets/roadattractions/dialogIcon/deco_panda_balloon_L6_SW.png", "assets/roadattractions/panda_balloon/deco_panda_balloon_L5_SW.png", 77, 104)]
+    [InlineData("/assets/roadattractions/dialogIcon/deco_labrador_balloon_s6_SW.png", "assets/roadattractions/labrador_balloon/deco_labrador_balloon_s5_SW.png", 77, 104)]
+    [InlineData("/assets/roadattractions/dialogIcon/deco_t_rex_balloon_L6_SW.png", "assets/roadattractions/t_rex_balloon/deco_t_rex_balloon_L5_SW.png", 77, 104)]
+    [InlineData("/assets/roadattractions/dialogIcon/deco_unicorn_balloon_L6_SW.png", "assets/roadattractions/pink_unicorn_balloon/deco_unicorn_balloon_L5_SW.png", 77, 104)]
+    [InlineData("/assets/roadattractions/virals/viral_helium_64x64.png", "assets/roadattractions/virals/viral_helium_75x75_burst.png", 64, 64)]
     [InlineData("/assets/badges/energy_badge.png", "assets/hud/visit_energy_icon.png", 25, 25)]
     [InlineData("/assets/badges/payroll_neighborBadge_collect.png", "assets/effects/rollCall/payroll_guitarPick_rewardBundle.png", 25, 25)]
     [InlineData("/assets/badges/govRun_checkInIcon.png", "assets/effects/rollCall/govRun_checkInIcon.png", 24, 24)]
@@ -1104,7 +1124,8 @@ public sealed class AssetRecoveryTests : IDisposable
         using var data = frame.Encode(SKEncodedImageFormat.Png, 100);
         File.WriteAllBytes(file, data.ToArray());
         var response = await Request(path);
-        Assert.Equal("neighbor-art", response.Headers["X-CityVille-Asset"].ToString());
+        var expected = path.StartsWith("/assets/roadattractions/", StringComparison.Ordinal) ? "balloon-art" : "neighbor-art";
+        Assert.Equal(expected, response.Headers["X-CityVille-Asset"].ToString());
         using var icon = SKBitmap.Decode(((MemoryStream)response.Body).ToArray());
         Assert.Equal((width, height), (icon.Width, icon.Height));
         Assert.Equal(SKColors.Aqua, icon.GetPixel(width / 2, height / 2));
