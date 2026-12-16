@@ -13,7 +13,7 @@ public class GetMFSData(CityVilleDbContext context, IHttpContextAccessor httpCon
     {
         var player = await context.Set<Player>()
             .AsNoTracking()
-            .Include(u => u.Friends)
+            .Include(u => u.Friends.Where(f => f.Status == FriendshipStatus.Accepted))
             .ThenInclude(x => x.FriendPlayer)
             .FirstOrDefaultAsync(u => u.Id == playerId, cancellationToken);
 
@@ -26,7 +26,7 @@ public class GetMFSData(CityVilleDbContext context, IHttpContextAccessor httpCon
         return new CityVilleResponse().Data(new ASObject
         {
             ["nonAppFriends"] = AmfConverter.Convert(friends),
-            ["appFriends"] = new List<object>()
+            ["appFriends"] = AmfConverter.Convert(player.GetSocialNetworkUserFriendsList(baseUrl))
         });
     }
 }

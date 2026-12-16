@@ -553,6 +553,22 @@
             <headquarters>hq_bakery</headquarters>
             <commodity name="premium_goods" />
         </item>
+        <item name="mun_townhall" type="municipal" behavior="upgradable">
+            <gates><gate name="pre_upgrade" type="crew"><key name="required_crew" amount="6" cashCost="5"/></gate></gates>
+            <upgrade item="mun_townhall_2" cashcost="50">
+                <requirements><requirement type="population" value="500"/></requirements>
+            </upgrade>
+        </item>
+        <item name="mun_townhall_2" type="municipal" behavior="upgradable">
+            <gates><gate name="pre_upgrade" type="crew"><key name="required_crew" amount="10" cashCost="5"/></gate></gates>
+            <upgrade item="mun_townhall_3" cashcost="50">
+                <requirements>
+                    <requirement type="population" value="2000"/>
+                    <requirement type="upgrade_actions" value="5"/>
+                </requirements>
+            </upgrade>
+        </item>
+        <item name="mun_townhall_3" type="municipal" behavior="upgradable"/>
         <item name="test_gated_building" type="municipal" buyable="true">
             <requiredLevel>1</requiredLevel>
             <cost>1000</cost>

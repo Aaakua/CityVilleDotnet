@@ -155,6 +155,27 @@ public class GameModel(UserManager<ApplicationUser> userManager, CityVilleDbCont
                 .ToDictionary(name => name, name => player.CountInventoryItem(name)) });
     }
 
+    public async Task<IActionResult> OnGetTownHallAsync(CancellationToken ct)
+    {
+        Response.Headers.CacheControl = "no-store";
+        var user = await userManager.GetUserAsync(User);
+        if (user is null) return Unauthorized();
+        var hall = await dbContext.Set<World>().AsNoTracking()
+            .Where(w => w.Player!.AppUser!.Id == user.Id && w.Type == CityVilleDotnet.Domain.Enums.WorldType.Main)
+            .SelectMany(w => w.Objects.Where(o => !o.Deleted && o.StoredInId == null &&
+                    (o.ItemName == "mun_townhall" || o.ItemName == "mun_townhall_2" || o.ItemName == "mun_townhall_3")),
+                (w, o) => new { o.ItemName, w.Population, Staff = o.CrewMembers.Count, Actions = o.UpgradeActionCount ?? 0 })
+            .OrderByDescending(x => x.ItemName).FirstOrDefaultAsync(ct);
+        if (hall is null) return new JsonResult(new { level = 0 });
+        var level = hall.ItemName == "mun_townhall" ? 1 : hall.ItemName == "mun_townhall_2" ? 2 : 3;
+        var item = CityVilleDotnet.Common.Settings.GameSettingsManager.Instance.GetItem(hall.ItemName);
+        var gate = item?.GetGates().FirstOrDefault(g => g.Name == "pre_upgrade" && g.Type == "crew");
+        var staff = gate?.Keys.FirstOrDefault(k => k?.Name == "required_crew")?.Amount;
+        return new JsonResult(new { level, hall.Population, hall.Staff, hall.Actions, requiredStaff = staff,
+            requiredPopulation = item?.Upgrade?.Requirements?.GetValue("population"),
+            requiredActions = item?.Upgrade?.GetRequiredUpgradeActions() });
+    }
+
     private async Task<Player?> GetWallPlayer(CancellationToken ct)
     {
         var currentUser = await userManager.GetUserAsync(User);

@@ -19,6 +19,78 @@ namespace CityVilleDotnet.Test.Integration.WorldService;
 [Collection("Database")]
 public class UpgradeBuildingTest(DatabaseFixture fixture) : IntegrationTest(fixture)
 {
+    [Theory]
+    [InlineData("mun_townhall", 499, 6, 0, "mun_townhall")]
+    [InlineData("mun_townhall", 500, 5, 0, "mun_townhall")]
+    [InlineData("mun_townhall", 500, 6, 0, "mun_townhall_2")]
+    [InlineData("mun_townhall_2", 2000, 10, 4, "mun_townhall_2")]
+    [InlineData("mun_townhall_2", 1999, 10, 5, "mun_townhall_2")]
+    [InlineData("mun_townhall_2", 2000, 9, 5, "mun_townhall_2")]
+    [InlineData("mun_townhall_2", 2000, 10, 5, "mun_townhall_3")]
+    [InlineData("mun_townhall_3", 2000, 10, 5, "mun_townhall_3")]
+    public async Task TownHall_UsesStaffAndPopulationWithoutChargingCash(
+        string name, int population, int staff, int actions, string expected)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var hall = Faker.WorldObject(itemName: name, className: BuildingClassType.Municipal,
+            state: WorldObjectState.Planted, x: 1, y: 2, worldFlatId: 63);
+        for (int i = 0; i < staff; i++) hall.AddCrewMember(null);
+        hall.SetUpgradeAction(actions);
+        var player = Faker.Player(world: Faker.World(population: population, objects: [hall]));
+        player.SetCash(105);
+        Context.Add(player);
+        await Context.SaveChangesAsync(ct);
+        Context.ChangeTracker.Clear();
+        var result = await new UpgradeBuilding(Context).HandlePacket(CreateUpgradeBuildingRequest(1, 2), player.Id, ct);
+        Assert.Equal(name == expected ? (int)GameErrorType.InvalidState : 0, result["errorType"]);
+        Context.ChangeTracker.Clear();
+        var stored = await Context.Set<WorldObject>().Include(x => x.CrewMembers).SingleAsync(x => x.Id == hall.Id, ct);
+        Assert.Equal(expected, stored.ItemName);
+        Assert.Equal(staff, stored.CrewMembers.Count);
+        Assert.Equal(105, (await Context.Set<Player>().SingleAsync(x => x.Id == player.Id, ct)).Cash);
+    }
+
+    [Fact]
+    public async Task AcceptedFriend_IsPresentInBothNeighborAndInviteListsAfterReload()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var user = Faker.Player();
+        var friend = Faker.Player();
+        var pending = Faker.Player();
+        user.SendFriendRequest(friend);
+        user.SendFriendRequest(pending);
+        Context.AddRange(user, friend, pending);
+        await Context.SaveChangesAsync(ct);
+        Context.ChangeTracker.Clear();
+        var http = new Microsoft.AspNetCore.Http.DefaultHttpContext();
+        http.Request.Scheme = "http";
+        http.Request.Host = new Microsoft.AspNetCore.Http.HostString("localhost");
+        var mfs = new CityVilleDotnet.Api.Services.UserService.GetMFSData(Context,
+            new Microsoft.AspNetCore.Http.HttpContextAccessor { HttpContext = http });
+        async Task<List<object?>> Invitations(Guid id)
+        {
+            var result = await mfs.HandlePacket(Array.Empty<object>(), id, ct);
+            return (List<object?>)((FluorineFx.ASObject)result["data"])["appFriends"];
+        }
+        Assert.Empty(await Invitations(user.Id));
+        var links = await Context.Set<Friend>().Where(f => f.Player!.Id == friend.Id || f.FriendPlayer!.Id == friend.Id).ToListAsync(ct);
+        Assert.Equal(2, links.Count);
+        foreach (var link in links) link.Status = FriendshipStatus.Accepted;
+        await Context.SaveChangesAsync(ct);
+        Context.ChangeTracker.Clear();
+        foreach (var (owner, other) in new[] { (user, friend), (friend, user) })
+        {
+            var contact = Assert.IsType<FluorineFx.ASObject>(Assert.Single(await Invitations(owner.Id)));
+            Assert.Equal(other.Snuid, contact["zid"]);
+            Assert.Equal(other.Username, contact["name"]);
+            var init = new CityVilleDotnet.Api.Services.UserService.InitNeighbors(Context);
+            var result = await init.HandlePacket(Array.Empty<object>(), owner.Id, ct);
+            var neighbors = (List<object?>)((FluorineFx.ASObject)result["data"])["neighbors"];
+            Assert.Equal(2, neighbors.Count);
+            Assert.Contains(neighbors, row => Equals(((FluorineFx.ASObject)row!)["uid"], contact["uid"]));
+        }
+    }
+
     private static UpgradeBuildingRequest CreateUpgradeBuildingRequest(int x, int y)
     {
         return new UpgradeBuildingRequest

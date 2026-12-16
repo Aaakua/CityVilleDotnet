@@ -15,6 +15,32 @@ public class FallbackAssetMiddleware(
     IConfiguration configuration,
     ILogger<FallbackAssetMiddleware> logger)
 {
+    private byte[]? TownHallPreview(string path)
+    {
+        const string folder = "/assets/municipals/mun_townhall/";
+        var source = path[folder.Length..].ToLowerInvariant() switch
+        {
+            "upgrades_cityhall_level1.png" => "mun_townhall_SW.png",
+            "upgrades_cityhall_level2.png" => "mun_cityhall_mid_SW.png",
+            "upgrades_cityhall_level3.png" => "mun_cityhall_high_SW.png",
+            _ => null
+        };
+        if (source is null || FindCaseInsensitiveAsset(env.WebRootPath, folder + source) is not { } file)
+            return null;
+        using var bitmap = SKBitmap.Decode(file);
+        if (bitmap is null || bitmap.Width < 104 || bitmap.Height < 1 || bitmap.Height > bitmap.Width * 2)
+            return null;
+        int height = (int)Math.Round(104d * bitmap.Height / bitmap.Width);
+        using var result = new SKBitmap(104, height);
+        using var canvas = new SKCanvas(result);
+        canvas.Clear(SKColors.Transparent);
+        canvas.DrawBitmap(bitmap, SKRect.Create(0, 0, 104, height),
+            new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear));
+        using var frame = SKImage.FromBitmap(result);
+        using var data = frame.Encode(SKEncodedImageFormat.Png, 100);
+        return data.ToArray();
+    }
+
     private readonly MaterialIconVariants _materials = new(env.WebRootPath, logger);
     private readonly Lazy<Dictionary<string, string>> _localArt = new(() => LocalArtwork.Index(env.WebRootPath, logger));
     private readonly Dictionary<string, string> _fallbacks = new(configuration.GetSection("assetFallbacks").Get<Dictionary<string, string>>() ?? [], StringComparer.OrdinalIgnoreCase);
@@ -104,6 +130,17 @@ public class FallbackAssetMiddleware(
                     logger.LogDebug("Recovered asset with different casing: {RequestPath}", logPath);
                     context.Response.Headers["X-CityVille-Asset"] = "case-recovered";
                     await SendFallbackAsync(context, recoveredFile, contentType);
+                    return;
+                }
+
+                if (requestPath.StartsWith("/assets/municipals/mun_townhall/upgrades_", StringComparison.OrdinalIgnoreCase) &&
+                    TownHallPreview(requestPath) is { } preview)
+                {
+                    SetFallbackHeaders(context, "image/png");
+                    context.Response.Headers["X-CityVille-Asset"] = "town-hall-preview";
+                    context.Response.ContentLength = preview.Length;
+                    if (!HttpMethods.IsHead(context.Request.Method))
+                        await context.Response.Body.WriteAsync(preview, context.RequestAborted);
                     return;
                 }
 

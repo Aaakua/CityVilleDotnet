@@ -22,6 +22,9 @@ internal sealed class UpgradeBuilding(CityVilleDbContext context) : AmfService<U
             .Include(x => x.Worlds.Where(w => w.Type == w.Player!.LastPlayedWorldType))
             .ThenInclude(x => x.Objects)
             .ThenInclude(x => x.MechanicCounters)
+            .Include(x => x.Worlds.Where(w => w.Type == w.Player!.LastPlayedWorldType))
+            .ThenInclude(x => x.Objects)
+            .ThenInclude(x => x.CrewMembers)
             .Include(x => x.FeatureRollCounters)
             .Include(x => x.Collections).ThenInclude(x => x.Items)
             .Include(x => x.Coupons)
@@ -53,8 +56,21 @@ internal sealed class UpgradeBuilding(CityVilleDbContext context) : AmfService<U
         if (gameItem.Upgrade is null)
             return new CityVilleResponse().Error(GameErrorType.InvalidState);
 
-        // TODO: Check if crew members are purchased
-        // TODO: Check requirements (population, ...)
+        // Town hall upgrades reuse the existing staff. A crew gate has no inventory
+        // keys, but this does not make it a cash upgrade (a separate RPC).
+        var townHall = obj.ItemName is "mun_townhall" or "mun_townhall_2";
+        if (townHall)
+        {
+            var expected = obj.ItemName == "mun_townhall" ? "mun_townhall_2" : "mun_townhall_3";
+            var gates = gameItem.GetGates().Where(g => g.Name == "pre_upgrade").ToArray();
+            if (obj.ClassName != BuildingClassType.Municipal || gameItem.Upgrade.Name != expected ||
+                gates.Length != 1 || gates[0].Type != "crew" || gates[0].Keys.Count != 1 ||
+                gates[0].Keys[0] is not { Name: "required_crew", Amount: > 0 } staff ||
+                !int.TryParse(gameItem.Upgrade.Requirements?.GetValue("population"), out var minimum) || minimum <= 0)
+                return new CityVilleResponse().Error(GameErrorType.InvalidData);
+            if (world.GetCurrentPopulation() < minimum || obj.CrewMembers.Count < staff.Amount)
+                return new CityVilleResponse().Error(GameErrorType.InvalidState);
+        }
 
         var requiredLevel = gameItem.Upgrade.GetRequiredLevel();
 
@@ -138,7 +154,7 @@ internal sealed class UpgradeBuilding(CityVilleDbContext context) : AmfService<U
             return new CityVilleResponse().Error(GameErrorType.InvalidState);
 
         int? cashCost = null;
-        if (whaleStage == 0 && gateKeyCount == 0 && gameItem.Upgrade.CashCost is { } price && preyGroup is null)
+        if (!townHall && whaleStage == 0 && gateKeyCount == 0 && gameItem.Upgrade.CashCost is { } price && preyGroup is null)
         {
             if (!int.TryParse(price, out var parsed) || parsed < 0)
                 return new CityVilleResponse().Error(GameErrorType.InvalidData);

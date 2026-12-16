@@ -5,6 +5,8 @@ namespace CityVilleDotnet.Domain.GameEntities;
 
 public class SocialNetworkUserDto
 {
+    [JsonPropertyName("uid")] public string Uid => Snuid.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
     [JsonPropertyName("zid")] public int Zid { get; set; }
 
     [JsonPropertyName("snuid")] public int Snuid { get; set; }
