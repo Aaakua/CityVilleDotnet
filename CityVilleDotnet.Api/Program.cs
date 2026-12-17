@@ -211,6 +211,7 @@ app.Use(async (ctx, next) =>
                 ctx.Request.Method, ctx.Request.Path.Value, ctx.Response.StatusCode, timer.ElapsedMilliseconds);
     }
 });
+app.UseMiddleware<CachedImageRecovery>();
 app.UseStaticFiles(new StaticFileOptions
 {
     ContentTypeProvider = LegacyVideoAssets.CreateContentTypeProvider(),

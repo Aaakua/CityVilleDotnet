@@ -18,6 +18,13 @@ public class FallbackAssetMiddleware(
     private static readonly Dictionary<string, (string Source, int Width, int Height)> LocalPreviews =
         new(StringComparer.OrdinalIgnoreCase)
         {
+            ["/assets/hud/gift_button_ruby.png"] = ("/assets/consumables/ruby_mystery_gift_icon.png", 64, 64),
+            ["/assets/hud/Action_Menu/crate_cursortool_icon.png"] = ("/assets/doobers/goods_doober.png", 65, 65),
+            ["/assets/hud/Action_Menu/premium_crate_cursortool_icon.png"] = ("/assets/doobers/premium_goods_doober.png", 65, 65),
+            ["/assets/feed_virals/viral_ignition_button_90x90.png"] = ("/assets/crafting/cars/ignition_button.png", 90, 90),
+            ["/assets/feed_virals/viral_bucket_seats_90x90.png"] = ("/assets/crafting/cars/bucket_seats.png", 90, 90),
+            ["/assets/feed_virals/viral_off_road_tires_90x90.png"] = ("/assets/crafting/cars/off_road_tires.png", 90, 90),
+            ["/assets/feed_virals/viral_gps_system_90x90.png"] = ("/assets/crafting/cars/gps_system.png", 90, 90),
             ["/assets/roadattractions/dialogIcon/deco_panda_balloon_L6_SW.png"] = ("/assets/roadattractions/panda_balloon/deco_panda_balloon_L5_SW.png", 77, 104),
             ["/assets/roadattractions/dialogIcon/deco_labrador_balloon_s6_SW.png"] = ("/assets/roadattractions/labrador_balloon/deco_labrador_balloon_s5_SW.png", 77, 104),
             ["/assets/roadattractions/dialogIcon/deco_t_rex_balloon_L6_SW.png"] = ("/assets/roadattractions/t_rex_balloon/deco_t_rex_balloon_L5_SW.png", 77, 104),
@@ -322,7 +329,9 @@ public class FallbackAssetMiddleware(
                 {
                     SetFallbackHeaders(context, "image/png");
                     context.Response.Headers["X-CityVille-Asset"] = requestPath.StartsWith("/assets/roadattractions/", StringComparison.OrdinalIgnoreCase)
-                        ? "balloon-art" : "neighbor-art";
+                        ? "balloon-art" : requestPath.StartsWith("/assets/hud/", StringComparison.OrdinalIgnoreCase) ||
+                          requestPath.StartsWith("/assets/feed_virals/", StringComparison.OrdinalIgnoreCase)
+                            ? "item-preview" : "neighbor-art";
                     context.Response.ContentLength = localPreview.Length;
                     if (!HttpMethods.IsHead(context.Request.Method))
                         await context.Response.Body.WriteAsync(localPreview, context.RequestAborted);

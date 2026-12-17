@@ -1254,6 +1254,13 @@ public sealed class AssetRecoveryTests : IDisposable
     [InlineData("/assets/cityatnight/iconEnergy75x75.png", "assets/hud/visit_energy_icon.png", 75, 75)]
     [InlineData("/assets/cityatnight/iconGoods75x75.png", "assets/doobers/goods2_doober.png", 75, 75)]
     [InlineData("/assets/cityatnight/iconPermits75x75.png", "assets/leaderboards/rewards/permits.png", 75, 75)]
+    [InlineData("/assets/hud/gift_button_ruby.png", "assets/consumables/ruby_mystery_gift_icon.png", 64, 64)]
+    [InlineData("/assets/hud/Action_Menu/crate_cursortool_icon.png", "assets/doobers/goods_doober.png", 65, 65)]
+    [InlineData("/assets/hud/Action_Menu/premium_crate_cursortool_icon.png", "assets/doobers/premium_goods_doober.png", 65, 65)]
+    [InlineData("/assets/feed_virals/viral_ignition_button_90x90.png", "assets/crafting/cars/ignition_button.png", 90, 90)]
+    [InlineData("/assets/feed_virals/viral_bucket_seats_90x90.png", "assets/crafting/cars/bucket_seats.png", 90, 90)]
+    [InlineData("/assets/feed_virals/viral_off_road_tires_90x90.png", "assets/crafting/cars/off_road_tires.png", 90, 90)]
+    [InlineData("/assets/feed_virals/viral_gps_system_90x90.png", "assets/crafting/cars/gps_system.png", 90, 90)]
     public async Task LocalPreview_UsesReviewedSourceAfterMiss(string path, string source, int width, int height)
     {
         var file = Path.Combine(_root, source);
@@ -1264,7 +1271,8 @@ public sealed class AssetRecoveryTests : IDisposable
         using var data = frame.Encode(SKEncodedImageFormat.Png, 100);
         File.WriteAllBytes(file, data.ToArray());
         var response = await Request(path);
-        var expected = path.StartsWith("/assets/roadattractions/", StringComparison.Ordinal) ? "balloon-art" : "neighbor-art";
+        var expected = path.StartsWith("/assets/roadattractions/", StringComparison.Ordinal) ? "balloon-art" :
+            path.StartsWith("/assets/hud/") || path.StartsWith("/assets/feed_virals/") ? "item-preview" : "neighbor-art";
         Assert.Equal(expected, response.Headers["X-CityVille-Asset"].ToString());
         using var icon = SKBitmap.Decode(((MemoryStream)response.Body).ToArray());
         Assert.Equal((width, height), (icon.Width, icon.Height));
@@ -1447,6 +1455,27 @@ public sealed class AssetRecoveryTests : IDisposable
 
 
     public void Dispose() => Directory.Delete(_root, recursive: true);
+
+    [Theory]
+    [InlineData("assets/power_station/energy_infographic.png")]
+    [InlineData("assets/announcements/announce_farming.png")]
+    [InlineData("assets/hashed/3f1a07dc069824ce9087e4dcb136c3d4.png")]
+    public async Task CacheRecovery_LeavesReplacementFilesAlone(string path)
+    {
+        var file = Path.Combine(_root, path);
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        File.WriteAllBytes(file, new byte[128]);
+        using var provider = new PhysicalFileProvider(_root);
+        var env = new TestEnvironment { WebRootFileProvider = provider };
+        var called = false;
+        var middleware = new CachedImageRecovery(_ => { called = true; return Task.CompletedTask; }, env);
+        var context = new DefaultHttpContext();
+        context.Request.Path = "/" + path;
+        context.Request.Method = "GET";
+        await middleware.InvokeAsync(context);
+        Assert.True(called);
+        Assert.False(context.Response.Headers.ContainsKey("X-CityVille-Asset"));
+    }
 
     private sealed class TestEnvironment : IWebHostEnvironment
     {
