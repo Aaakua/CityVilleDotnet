@@ -76,6 +76,14 @@ public class FallbackAssetMiddleware(
         Add("catamaran", 1, 3);
         Add("dcentral_park", 2, 3);
         Add("giant_mall", 1, 3);
+        Add("aircraft_plane", 2, 3);
+        Add("alien", 1, 3);
+        Add("beach_party", 1, 4);
+        Add("bella_shopping_bag", 1, 3);
+        Add("briefcase", 3, 3);
+        Add("casino", 2, 2);
+        Add("city_at_night_saga1_", 1, 3);
+        Add("country_club", 1, 3);
         return routes;
     }
 
