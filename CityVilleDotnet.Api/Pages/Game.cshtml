@@ -343,14 +343,17 @@
         } finally { clearTimeout(timer); }
     }
     const cvEs = @Json.Serialize(Model.GameLocale.StartsWith("es"));
+    let cvCityPanelBusy = false;
     async function cvTownHall() {
-        if (cvFeedBusy || cvSocialDialog.open) return;
+        if (cvFeedBusy || cvSocialDialog.open || cvCityPanelBusy) return;
+        cvCityPanelBusy = true;
+        const title = cvEs ? "Mejoras del ayuntamiento" : "Town hall upgrades";
         try {
             const h = await cvSocialFetch("GET", null, "TownHall");
-            if (!h.level) return cvNotice(cvEs ? "Coloca el ayuntamiento en tu ciudad." : "Place the town hall in your city.");
             if (cvSocialDialog.open) return;
-            cvDialog(cvEs ? "Mejoras del ayuntamiento" : "Town hall upgrades", "",
+            cvDialog(title, h.level ? "" : (cvEs ? "Coloca el ayuntamiento en tu ciudad." : "Place the town hall in your city."),
                 [[cvSocial[7], () => cvSocialDialog.close()]]);
+            if (!h.level) return;
             const strip = document.createElement("div");
             strip.className = "d-flex align-items-end justify-content-around my-3 gap-1";
             for (let i = 1; i <= 3; i++) {
@@ -359,7 +362,8 @@
                 if (i === h.level) card.style.background = "#d3f6ed";
                 const picture = new Image();
                 picture.src = "@Url.Content("~/assets/municipals/mun_townhall/upgrades_cityHall_level")" + i + ".png";
-                picture.alt = "";
+                picture.alt = (cvEs ? "Ayuntamiento de nivel " : "Town hall level ") + i;
+                picture.onerror = () => { picture.hidden = true; picture.style.display = "none"; };
                 picture.style.cssText = "display:block;width:min(104px,22vw);height:auto;margin:auto";
                 card.append(picture, (cvEs ? "Nivel " : "Level ") + i + (i === h.level ? " ✓" : ""));
                 strip.append(card);
@@ -383,20 +387,26 @@
             }
             cvSocialBody.append(cvEs ? "Cuando cumplas los requisitos, selecciona el ayuntamiento en el mapa para continuar." :
                 "Once eligible, select the town hall on the map to continue.");
-        } catch { cvNotice(cvSocial[12]); }
+        } catch {
+            if (!cvSocialDialog.open) cvDialog(title, cvSocial[12], [[cvSocial[7], () => cvSocialDialog.close()]]);
+        } finally { cvCityPanelBusy = false; }
     }
     async function cvNeighbors() {
-        if (cvFeedBusy || cvSocialDialog.open) return;
+        const title = cvEs ? "Vecinos" : "Neighbors";
+        if (cvFeedBusy || cvSocialDialog.open || cvCityPanelBusy) return;
+        cvCityPanelBusy = true;
         try {
             const data = await cvSocialFetch("GET", null, "SocialInbox");
             if (cvSocialDialog.open) return;
             const names = data.friends.map(f => f.name);
             const actions = [[cvSocial[7], () => cvSocialDialog.close()]];
             actions.push([cvEs ? "Recargar el juego" : "Reload game", () => location.reload()]);
-            cvDialog(cvEs ? "Vecinos" : "Neighbors", (names.join("\n") || cvSocial[1]) +
+            cvDialog(title, (names.join("\n") || (cvEs ? "Aún no tienes vecinos confirmados." : "You have no confirmed neighbors yet.")) +
                 (cvEs ? "\n\nSi aceptaron una solicitud durante la partida, termina tus acciones y recarga para actualizar la barra." :
                     "\n\nIf someone accepted during play, finish your actions and reload to refresh the bar."), actions);
-        } catch { cvNotice(cvSocial[12]); }
+        } catch {
+            if (!cvSocialDialog.open) cvDialog(title, cvSocial[12], [[cvSocial[7], () => cvSocialDialog.close()]]);
+        } finally { cvCityPanelBusy = false; }
     }
     async function cvOpenWall() {
         if (cvFeedBusy) return;

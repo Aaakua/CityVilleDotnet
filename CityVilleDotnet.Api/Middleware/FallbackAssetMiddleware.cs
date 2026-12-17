@@ -70,6 +70,12 @@ public class FallbackAssetMiddleware(
         Add("windfarm", 1, 3);
         Add("new_staffing_agency", 1, 4);
         Add("permit_factory", 1, 3);
+        Add("airport_globe", 2, 4);
+        Add("amphitheater", 1, 3);
+        Add("bus_station", 2, 3);
+        Add("catamaran", 1, 3);
+        Add("dcentral_park", 2, 3);
+        Add("giant_mall", 1, 3);
         return routes;
     }
 
