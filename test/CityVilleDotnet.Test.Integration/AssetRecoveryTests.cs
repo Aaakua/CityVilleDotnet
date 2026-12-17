@@ -1477,6 +1477,37 @@ public sealed class AssetRecoveryTests : IDisposable
         Assert.False(context.Response.Headers.ContainsKey("X-CityVille-Asset"));
     }
 
+    [Theory]
+    [InlineData("/assets/residences/res_waterfall_expansion_house01/fountain_38x42.png", "assets/decorations/deco_fountain_anim/fountain_38x42.png")]
+    [InlineData("/assets/residences/res_waterfall_expansion_house03/fountain_38x42.png", "assets/decorations/deco_fountain_anim/fountain_38x42.png")]
+    [InlineData("/assets/Holiday2013Sage/saga3/3D_Holiday_Saga_Aurora_Castle/3D_Holiday_Saga_Aurora_Castle_animate/SE/3D_Holiday_Saga_Aurora_Castle_48_156x128_1_SE.png", "assets/residences/res_Aurora_Castle/3D_Holiday_Saga_Aurora_Castle_48_156x128_1_SE.png")]
+    [InlineData("/assets/Holiday2013Sage/saga3/3D_Holiday_Saga_Aurora_Castle/3D_Holiday_Saga_Aurora_Castle_animate/SE/3D_Holiday_Saga_Aurora_Castle_48_156x128_2_SE.png", "assets/residences/res_Aurora_Castle/3D_Holiday_Saga_Aurora_Castle_48_156x128_2_SE.png")]
+    [InlineData("/assets/Holiday2013Sage/saga3/3D_Holiday_Saga_Aurora_Castle/3D_Holiday_Saga_Aurora_Castle_animate/SE/3D_Holiday_Saga_Aurora_Castle_48_188x140_1_SE.png", "assets/residences/res_Aurora_Castle/3D_Holiday_Saga_Aurora_Castle_48_188x140_1_SE.png")]
+    [InlineData("/assets/Holiday2013Sage/saga3/3D_Holiday_Saga_Aurora_Castle/3D_Holiday_Saga_Aurora_Castle_animate/SE/3D_Holiday_Saga_Aurora_Castle_48_188x140_2_SE.png", "assets/residences/res_Aurora_Castle/3D_Holiday_Saga_Aurora_Castle_48_188x140_2_SE.png")]
+    [InlineData("/assets/Holiday2013Sage/saga3/3D_Holiday_Saga_Aurora_Castle/3D_Holiday_Saga_Aurora_Castle_animate/SE/3D_Holiday_Saga_Aurora_Castle_48_220x136_1_SE.png", "assets/residences/res_Aurora_Castle/3D_Holiday_Saga_Aurora_Castle_48_220x136_1_SE.png")]
+    [InlineData("/assets/Holiday2013Sage/saga3/3D_Holiday_Saga_Aurora_Castle/3D_Holiday_Saga_Aurora_Castle_animate/SE/3D_Holiday_Saga_Aurora_Castle_48_220x136_2_SE.png", "assets/residences/res_Aurora_Castle/3D_Holiday_Saga_Aurora_Castle_48_220x136_2_SE.png")]
+    [InlineData("/assets/Holiday2013Sage/saga3/3D_Holiday_Saga_Aurora_Castle/3D_Holiday_Saga_Aurora_Castle_animate/SW/3D_Holiday_Saga_Aurora_Castle_48_156x128_1_SW.png", "assets/residences/res_Aurora_Castle/3D_Holiday_Saga_Aurora_Castle_48_156x128_1_SW.png")]
+    [InlineData("/assets/Holiday2013Sage/saga3/3D_Holiday_Saga_Aurora_Castle/3D_Holiday_Saga_Aurora_Castle_animate/SW/3D_Holiday_Saga_Aurora_Castle_48_188x140_1_SW.png", "assets/residences/res_Aurora_Castle/3D_Holiday_Saga_Aurora_Castle_48_188x140_1_SW.png")]
+    [InlineData("/assets/Holiday2013Sage/saga3/3D_Holiday_Saga_Aurora_Castle/3D_Holiday_Saga_Aurora_Castle_animate/SW/3D_Holiday_Saga_Aurora_Castle_48_188x140_2_SW.png", "assets/residences/res_Aurora_Castle/3D_Holiday_Saga_Aurora_Castle_48_188x140_2_SW.png")]
+    [InlineData("/assets/Holiday2013Sage/saga3/3D_Holiday_Saga_Aurora_Castle/3D_Holiday_Saga_Aurora_Castle_animate/SW/3D_Holiday_Saga_Aurora_Castle_48_220x136_1_SW.png", "assets/residences/res_Aurora_Castle/3D_Holiday_Saga_Aurora_Castle_48_220x136_1_SW.png")]
+    [InlineData("/assets//BS0202_PrecinctOffice_Anim_SE_Anim.png", "assets/bldg_mun/Level_2_PrecinctOffice/BS0202_PrecinctOffice_Anim_SE_Anim.png")]
+    [InlineData("/assets//BS0202_PrecinctOffice_Anim_SW_Anim.png", "assets/bldg_mun/Level_2_PrecinctOffice/BS0202_PrecinctOffice_Anim_SW_Anim.png")]
+    [InlineData("/assets//char_deliveryVan_Move_NE_Anim.png", "assets/NPC/Car_deliveryvan/char_deliveryVan_Move_NE_Anim.png")]
+    [InlineData("/assets//char_deliveryVan_Move_NW_Anim.png", "assets/NPC/Car_deliveryvan/char_deliveryVan_Move_NW_Anim.png")]
+    [InlineData("/assets//char_deliveryVan_Move_SE_Anim.png", "assets/NPC/Car_deliveryvan/char_deliveryVan_Move_SE_Anim.png")]
+    [InlineData("/assets//char_deliveryVan_Move_SW_Anim.png", "assets/NPC/Car_deliveryvan/char_deliveryVan_Move_SW_Anim.png")]
+    [InlineData("/assets/Holiday2013Sage/saga3/3D_Holiday_Saga_Aurora_Castle/3D_Holiday_Saga_Aurora_Castle_animate/SW/3D_Holiday_Saga_Aurora_Castle_48_156x128_2_SW.png", "assets/residences/res_Aurora_Castle/3D_Holiday_Saga_Aurora_Castle_48_156x128_2_SW.png")]
+    [InlineData("/assets/Holiday2013Sage/saga3/3D_Holiday_Saga_Aurora_Castle/3D_Holiday_Saga_Aurora_Castle_animate/SW/3D_Holiday_Saga_Aurora_Castle_48_220x136_2_SW.png", "assets/residences/res_Aurora_Castle/3D_Holiday_Saga_Aurora_Castle_48_220x136_2_SW.png")]
+    public async Task ReviewedAtlas_RejectsUnknownSheetAndRespectsOriginal(string path, string src)
+    {
+        var file = Path.Combine(_root, src);
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        File.WriteAllBytes(file, new byte[256]);
+        Assert.Null(ReviewedAtlases.Find(_root, path));
+        var response = await Request(path, 200);
+        Assert.False(response.Headers.ContainsKey("X-CityVille-Asset"));
+    }
+
     private sealed class TestEnvironment : IWebHostEnvironment
     {
         public string ApplicationName { get; set; } = "AssetRecoveryTests";

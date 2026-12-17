@@ -383,6 +383,16 @@ public class FallbackAssetMiddleware(
 
                 // Preserve the complete filename and object folder. Only known historical directory
                 // moves or a non-seasonal equivalent of a winter image are accepted.
+                if (extension == ".png" && ReviewedAtlases.Find(env.WebRootPath, requestPath) is { } atlas)
+                {
+                    SetFallbackHeaders(context, "image/png");
+                    context.Response.Headers["X-CityVille-Asset"] = "reviewed-atlas";
+                    context.Response.ContentLength = atlas.Length;
+                    if (!HttpMethods.IsHead(context.Request.Method))
+                        await context.Response.Body.WriteAsync(atlas, context.RequestAborted);
+                    return;
+                }
+
                 var relocated = FindKnownFolderAlias(env.WebRootPath, requestPath);
                 if (relocated is not null)
                 {
