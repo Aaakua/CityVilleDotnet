@@ -212,16 +212,11 @@ app.Use(async (ctx, next) =>
     }
 });
 app.UseMiddleware<CachedImageRecovery>();
+var installedAssets = new InstalledAssetIndex(app.Environment.WebRootPath);
 app.UseStaticFiles(new StaticFileOptions
 {
     ContentTypeProvider = LegacyVideoAssets.CreateContentTypeProvider(),
-    OnPrepareResponse = ctx =>
-    {
-        if (ctx.Context.Request.Path.StartsWithSegments("/assets"))
-        {
-            ctx.Context.Response.Headers.CacheControl = "public, max-age=2592000";
-        }
-    }
+    OnPrepareResponseAsync = installedAssets.PrepareAsync
 });
 app.UseMiddleware<FallbackAssetMiddleware>();
 app.UseRateLimiter();

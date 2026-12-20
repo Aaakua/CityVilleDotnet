@@ -856,10 +856,12 @@ public static class CompatibleGameSettings
     public static byte[] Build(string root, ILogger logger)
     {
         var doc = XDocument.Load(Path.Combine(root, "gameSettings.xml"), LoadOptions.PreserveWhitespace);
+        var installed = new CityVilleDotnet.Api.Middleware.InstalledAssetIndex(root);
         var assets = Directory.EnumerateFiles(Path.Combine(root, "assets"), "*", new EnumerationOptions
         {
             RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint, IgnoreInaccessible = true
-        }).Select(p => Path.GetRelativePath(root, p).Replace('\\','/')).ToArray();
+        }).Select(p => Path.GetRelativePath(root, p).Replace('\\','/'))
+          .Where(p => !installed.IsInstalledCopy(p, Path.Combine(root, p))).ToArray();
         var exact = assets.ToHashSet(StringComparer.OrdinalIgnoreCase);
         RepairDamVisuals(doc, exact, logger);
         var verifiedArt = LocalArtwork.Index(root, logger);
