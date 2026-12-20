@@ -1,0 +1,5 @@
+# Lab 71 · HUD artwork
+
+The local pack covers 23 icon and altIcon paths across 17 components. There are 74 uncommented references across the three local settings XML files. Thirteen new illustrations and ten adaptations of local materials are substitutes. Assets and the SHA-256 manifest stay outside Git. No change to event eligibility, rewards or gameplay.
+
+Run `node tools/check-lab-hud.mjs D:/CityVille2012-Lab/wwwroot 5222` after installing this revision of the local pack. For an isolated preview use its own root and port 5248. This probe checks separate visual states, hashes, dimensions, type, provenance and response headers. A recovered original should replace its local copy and retire the corresponding manifest entry and probe expectation. Rendering and clicking in an eligible session require separate testing. AI assistance was used for art, code and documentation.
