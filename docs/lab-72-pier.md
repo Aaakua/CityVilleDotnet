@@ -1,0 +1,5 @@
+# Lab 72 · Pier gate and map art
+
+The Pier_CompositeGate iconURL in the local settings omits the extension. After an unhandled GET or HEAD, the middleware accepts only the exact pier icon path and checks its PNG sibling. It never returns the extensionless Flash cache container. Check HTTP status, type, length, hash, no-store and the pier-icon-png header. Confirm the actual client request in an eligible session before claiming the dialog is fixed.
+
+The local art overlay covers 22 directional map paths using 18 same-name images and four goblin fort views from matching local variants. Treat these as substitutes until provenance is confirmed. Verify direction, dimensions, XML offsets and installed manifest hashes on the local machine. No game assets, credentials or save data belong in Git. AI assistance was used for code, tests and notes.

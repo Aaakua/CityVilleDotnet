@@ -1341,6 +1341,50 @@ public sealed class AssetRecoveryTests : IDisposable
         Assert.Equal("image/jpeg", result.ContentType);
     }
 
+    private const string PierPath = "/assets/storage/storage_pier/storage_pier_icon";
+
+    [Theory]
+    [InlineData("GET")]
+    [InlineData("HEAD")]
+    public async Task PierGateUsesOnlyThePngSibling(string method)
+    {
+        WriteIcon(PierPath.TrimStart('/') + ".png", 75);
+        var file = Path.Combine(_root, PierPath.TrimStart('/'));
+        File.WriteAllText(file, "TCSO");
+        var bytes = File.ReadAllBytes(file + ".png");
+        var result = await Request(PierPath, method: method);
+        Assert.Equal(200, result.StatusCode);
+        Assert.Equal("image/png", result.ContentType);
+        Assert.Equal("pier-icon-png", result.Headers["X-CityVille-Asset"].ToString());
+        Assert.Equal("no-store", result.Headers.CacheControl.ToString());
+        Assert.Equal(bytes.LongLength, result.ContentLength);
+        Assert.Equal(method == "HEAD" ? Array.Empty<byte>() : bytes, ((MemoryStream)result.Body).ToArray());
+    }
+
+    [Fact]
+    public async Task PierGateRejectsMissingOrInvalidData()
+    {
+        Assert.Equal(404, (await Request(PierPath)).StatusCode);
+        WriteIcon(PierPath.TrimStart('/') + ".png", 75);
+        var file = Path.Combine(_root, PierPath.TrimStart('/') + ".png");
+        File.WriteAllBytes(file, File.ReadAllBytes(file)[..36]);
+        Assert.Equal(404, (await Request(PierPath)).StatusCode);
+        File.WriteAllText(file, new string('x', 100));
+        Assert.Equal(404, (await Request(PierPath)).StatusCode);
+    }
+
+    [Theory]
+    [InlineData("POST", "", 404)]
+    [InlineData("GET", "_other", 404)]
+    [InlineData("GET", "", 200)]
+    public async Task PierGateRespectsMethodPathAndExistingResponses(string method, string suffix, int status)
+    {
+        WriteIcon(PierPath.TrimStart('/') + ".png", 75);
+        var result = await Request(PierPath + suffix, status, method);
+        Assert.Equal(status, result.StatusCode);
+        Assert.False(result.Headers.ContainsKey("X-CityVille-Asset"));
+    }
+
     private async Task<HttpResponse> Request(string path, int downstreamStatus = 404, string method = "GET")
     {
         var context = new DefaultHttpContext();

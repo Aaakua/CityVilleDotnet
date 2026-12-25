@@ -242,6 +242,27 @@ public class FallbackAssetMiddleware(
             context.Request.Path.StartsWithSegments("/assets"))
         {
             var requestPath = context.Request.Path.Value!;
+            // Pier_CompositeGate requests this exact stem. The extensionless file
+            // can be a Flash cache container and must never be sent as an image.
+            const string pier = "/assets/storage/storage_pier/storage_pier_icon";
+            if (requestPath == pier)
+            {
+                var png = FindCaseInsensitiveAsset(env.WebRootPath, pier + ".png");
+                if (png is null || new FileInfo(png).Length is < 33 or > 524288) return;
+                var data = await File.ReadAllBytesAsync(png, context.RequestAborted);
+                if (!data.AsSpan().StartsWith(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 })) return;
+                using var codec = SKCodec.Create(new MemoryStream(data));
+                if (codec is null || codec.Info.Width is < 1 or > 512 || codec.Info.Height is < 1 or > 512) return;
+                using var bitmap = new SKBitmap(codec.Info);
+                if (codec.GetPixels(bitmap.Info, bitmap.GetPixels()) != SKCodecResult.Success) return;
+                SetFallbackHeaders(context, "image/png");
+                context.Response.Headers["X-CityVille-Asset"] = "pier-icon-png";
+                context.Response.ContentLength = data.Length;
+                if (!HttpMethods.IsHead(context.Request.Method))
+                    await context.Response.Body.WriteAsync(data, context.RequestAborted);
+                return;
+            }
+
             var logPath = requestPath.Sanitize();
             var extension = Path.GetExtension(logPath).ToLowerInvariant();
             var contentType = extension switch
